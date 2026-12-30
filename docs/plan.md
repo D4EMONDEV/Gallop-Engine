@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 7 500 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 8 200 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 ## Les dossiers
@@ -35,10 +35,32 @@ Une partie qui tient en un fichier est à la racine : `scene.gp`, et non `scene/
    plus simplement. Les matières réalistes, la lumière du ciel, le brouillard, le halo et les bords lissés y étaient déjà. Il reste, pour égaler Devex : l'ombre douce dans les recoins, et des couleurs réglées comme au cinéma.
 3. **La physique.** Boîtes, boules, capsules et décors qui tombent, roulent et s'empilent ; articulations, rayons, zones. En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. C'est l'étape qui
    éprouvera le plus la vitesse de Gallop.
-4. **L'éditeur.** Objets modèles que l'on pose en plusieurs exemplaires, explorateur de fichiers avec images, courbes, essais dans l'éditeur.
+4. **L'éditeur.** Une nouvelle interface, complète : voir plus bas. Objets modèles que l'on pose en plusieurs exemplaires, explorateur de fichiers avec images, courbes, essais dans l'éditeur.
 5. **Animation, sons, particules.** Mélanger des animations, un son placé dans l'espace, du feu et de la fumée.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
-8. **Livrer un jeu.** Une archive prête pour Linux, puis Windows quand Gallop y appellera des bibliothèques.
+8. **Livrer un jeu.** Une archive prête pour Linux, et une pour Windows.
+
+## L'éditeur que l'on veut
+
+Celui d'aujourd'hui sert à travailler, mais son interface est provisoire. Le but est un vrai éditeur, que l'on garde ouvert toute la journée, sous Linux comme sous Windows.
+
+- **Des panneaux à onglets**, que l'on déplace, agrandit et ferme ; chaque projet garde sa disposition.
+- **Plusieurs scènes ouvertes**, une par onglet, et des vues 2D, 3D et Script.
+- **Un champ de recherche partout** : objets, fichiers, réglages, messages.
+- **Une icône et une couleur par sorte d'objet**, un œil pour le cacher.
+- **Des réglages rangés par composant**, que l'on replie, avec des nombres que l'on fait glisser.
+- **Un journal que l'on filtre**, des mesures, une ligne d'animation, sous la vue.
+- **Un thème** : une couleur de fond, une couleur vive, et tout le reste s'en déduit. Une police nette, livrée avec l'éditeur.
+
+## Sous Windows
+
+Un programme en Gallop pour Windows ne peut pas encore appeler une bibliothèque. C'est ce qui manque en premier, et cela se règle dans Gallop :
+
+1. **Gallop** : `extern` pour un `.exe`. Gallop sait déjà appeler les DLL de Windows pour lui-même, avec des nombres entiers. Il reste les nombres à virgule, les struct, les fonctions que l'on donne à la bibliothèque, et le nom de la DLL.
+2. **Le paquet `native`** : `SDL3.dll`, `vulkan-1.dll` et `opengl32.dll` à la place des noms de Linux. `SDL3.dll` accompagne le jeu ; `vulkan-1.dll` vient avec le pilote de la carte.
+3. **Le moteur**, à six endroits : le dossier personnel (`main.gp`), celui des réglages et la commande qui lance le jeu (`editor/project.gp`), les polices (`editor/panels.gp`, `render/front.gp`), et l'ouverture de VS Code
+   (`editor/editor.gp`).
+4. **Les essais** : sous Wine d'abord, sans fenêtre, puis sur un vrai Windows.
 
 Il n'y a pas d'équivalent de `managed/` : Devex a C# pour écrire un jeu sans refaire le moteur. Ici, le jeu et le moteur sont dans le même langage, et tout se reconstruit en moins d'une seconde.
