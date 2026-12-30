@@ -1,5 +1,0 @@
-// Le jeu, sans l'éditeur : « gallop run » le lance, « gallop build » en fait un programme.
-import engine.game;
-import components;
-
-method(int) main(args: string[]) { return runGame("Première salle", "scenes/salle.json", args, w => know(w)); }

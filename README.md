@@ -2,13 +2,13 @@
 
 Un moteur de jeu en 3D et son éditeur, entièrement en [Gallop](https://github.com/D4EMONDEV/Gallop-Language) : la fenêtre par SDL3, le dessin par Vulkan, sans une ligne de C. Linux seulement.
 
-![L'éditeur : les objets à gauche, la scène au milieu, les réglages de la boule choisie à droite](editeur.png)
+![L'éditeur : les objets à gauche, la scène au milieu, les réglages de la boule choisie à droite](docs/images/editeur.png)
 
 ```bash
 gallop run
 ```
 
-ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- examples/premiere-salle` ouvre l'exemple.
+ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- samples/premiere-salle` ouvre l'exemple.
 
 ## L'éditeur
 
@@ -34,7 +34,7 @@ revient avec le message.
 Un jeu est un projet Gallop ordinaire. Un objet est vide ; on lui ajoute des composants, ceux du moteur ou les siens :
 
 ```gallop
-import engine;
+import engine.scene;
 
 // Tourne sur lui-même, comme une toupie.
 class Spin extends Component {
@@ -45,6 +45,8 @@ class Spin extends Component {
     }
 }
 ```
+
+`engine.scene` suffit au plus simple ; `engine.core` ajoute les vecteurs, `engine.ui` de quoi écrire à l'écran, `engine.physics` les murs et le joueur, `engine.platform.input` les touches. Gallop dit lequel il manque.
 
 C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, avec son commentaire pour explication, et l'enregistre dans la scène. Il écrit pour cela `components.gp`, à ne pas changer.
 
@@ -58,7 +60,7 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | `Walker` | marcher, courir, sauter, regarder autour de soi |
 
 Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().open("scenes/niveau 2.json")` passe à une autre scène, et
-`say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. [L'exemple](examples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score.
+`say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. [L'exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score.
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
@@ -72,22 +74,31 @@ Sur la puce graphique d'un portable de 2020, en 1440 × 860, une image de l'édi
 | 2 000 | 10 ms | 0,2 ms | 14 ms |
 | 10 000 | 15 ms | 1,9 ms | 79 ms |
 
-Il faut 16 ms pour 60 images par seconde. Le jeu et l'éditeur se construisent en 0,6 s.
+Il faut 16 ms pour 60 images par seconde. Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 
 ## Les fichiers
 
+À la racine, un fichier par partie du moteur : ce qu'un jeu importe. Dans les dossiers, ce qui la fait marcher. **Chacune ne se sert que de celles qui la précèdent** dans ce tableau, et un essai y veille.
+
 | | |
 |---|---|
-| `engine.gp` | le monde, les objets, les composants, les chocs, les scènes : tout ce qu'un jeu importe |
-| `view.gp` | montre un monde avec le paquet `scene` |
-| `game.gp` | un jeu dans sa fenêtre |
-| `editor.gp`, `stage.gp`, `inspector.gp` | l'éditeur, sa vue 3D et ses poignées, ses réglages |
-| `guide.gp` | lit les composants dans les sources : champs, types, commentaires |
-| `project.gp` | crée, construit et relance un jeu |
+| `core.gp` | vecteurs, angles, places, caméra |
+| `platform/` | la fenêtre, le clavier et la souris, par SDL3 |
+| `animation/` | les os et les mouvements d'un personnage |
+| `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples |
+| `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
+| `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
+| `ui.gp` | ce qu'un jeu écrit par-dessus la 3D |
+| `scene.gp` | le monde, les objets, les composants, les scènes enregistrées |
+| `physics.gp` | ce qui arrête, et ce qui marche |
+| `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre |
+| `editor/` | l'éditeur : ses panneaux, sa vue 3D et ses poignées, ses réglages, et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
+| `shaders/`, `samples/`, `tests/`, `docs/` | |
 
-La 3D vient du paquet `scene`, la fenêtre et les boutons du paquet `panels` ; pour l'instant, le moteur les prend dans `../gallop-scene` et `../gallop-panels`.
+Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test tests.gp` essaie l'éditeur avec un robot qui clique, tire et tape dans une fenêtre cachée. `./prepare.sh` prépare les shaders après un changement ; il faut `glslc`.
+`gallop test` lance les 53 essais, en 7 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+changement ; il faut `glslc`.
 
-Ce que ce moteur révèle de Gallop, bugs compris, est dans [JOURNAL-GALLOP.md](JOURNAL-GALLOP.md).
+La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

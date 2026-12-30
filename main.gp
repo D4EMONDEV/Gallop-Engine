@@ -3,11 +3,12 @@
 //     gallop run                          les derniers jeux, et de quoi en commencer un
 //     gallop run -- ~/Jeux/labyrinthe     ouvre celui-ci dans l'éditeur
 //     gallop run -- --new ~/Jeux/labyrinthe
-import engine;
-import game;
-import project;
-import panels.screen;
-import panels;
+import core;
+import editor.panels;
+import editor.project;
+import platform.input;
+import platform.screen;
+import runtime;
 
 method(int) main(args: string[]) { return guarded(() => {
     if (args.length == 2 && args[0] == "--new") { createProject(args[1]); return launch(fullPath(args[1])!); }
@@ -98,6 +99,6 @@ private class Welcome {
     }
 
     // Une image de cette fenêtre, sans l'ouvrir : « gallop run -- --photo accueil.png ».
-    method photo(path: string) { for (let i in 1..2) { screen.read(); frame(); } screen.front.photo(path); frame(); }
+    method photo(path: string) { for (let i in 1..2) { screen.read(); frame(); } ui.front.photo(path); frame(); }
 }
 
