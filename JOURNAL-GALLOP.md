@@ -87,21 +87,28 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 21 | un import ne donne pas ce que le fichier importé importe | un jeu doit écrire `import engine; import screen; import world; import vectors;` |
 | 22 | un champ `weak` peut toujours être `null` | dans un composant, on écrit `entity().turn.y`, une méthode qui vérifie, au lieu de `entity.turn.y` |
 | 23 | un objet ne sait pas dire le nom de sa classe | ce nom est écrit une fois, dans `world.know<Spin>("Spin")`, et l'éditeur s'en charge |
-| 27 | `%` refuse les décimaux | ramener un angle entre 0 et 360 : `x - floor(x / 360) * 360` |
+| 27 | `%` refuse les décimaux | ramener un angle entre 0 et 360 : `x - floor(x / 360) * 360` — **corrigé** |
 | 28 | une constante ne peut pas être un dictionnaire | `let NAMES: string[string] = ["Box": "Cube"]` est refusé en dehors d'une méthode : il faut un `match` |
 | 29 | une constante `let NOMS = ["a", "b"]` est un tableau de taille fixe, qu'une méthode qui attend `string[]` refuse | `choice(NOMS.copy())`. Le message donne la solution |
 | 30 | une méthode nommée comme une de Gallop la cache dans toute sa classe | avec `method start()` dans `Editor`, `start(() => ...)` ne lance plus de tâche : « « start() » n'attend aucun argument ». Renommée `launch` |
 | 31 | importer un paquet pour une seule exception amène tous ses noms | `import scene;` pour `SceneError` rend `Solid` ambigu ; le message le dit bien, et `engine.Solid` suffit |
 | 32 | un type C mal recopié ne se voit pas | `private method(double) sqrtf(x: double);` au lieu de `float` : `sqrtf(9)` répond 9.0, sans un mot. J'y ai perdu du temps avec `SDL_GetWindowPixelDensity` |
+| 37 | une bibliothèque qui plante emportait tout ce que le programme avait affiché, sans dire quelle fonction | `strlen(8)` : « Le programme s'est arrêté d'un coup », et l'affichage perdu. Il montre maintenant la fonction et sa ligne — **corrigé** |
+| 38 | une classe dont on ne crée aucun objet restait dans le programme | le triangle de Vulkan pesait 1 182 Ko, et 211 après la correction — **corrigé** |
+| 39 | un programme cherchait au départ toutes les fonctions annoncées, même jamais appelées | les 2 978 d'OpenGL pour en appeler 25 — **corrigé** |
+| 40 | une fonction du C dont on n'a que l'adresse ne s'appelle pas | les 410 fonctions des extensions de Vulkan : lancer de rayons, messages de vérification — **à décider** |
+| 41 | un paquet ne peut pas montrer plusieurs fichiers par un seul `import` | rangé en dossiers, le moteur demanderait à un jeu `import engine.scene;`, `import engine.physics;`... au lieu de `import engine;` — **à décider** |
+| 42 | `indexOf` et `startsWith` partent toujours du début | pour lire un fichier, il faut couper le texte, donc le recopier |
+| 43 | `char` ne sait pas s'il est une lettre ou un chiffre | `c >= 'a' && c <= 'z' \|\| ...`, réécrit dans chaque lecteur de fichier |
 
 ### Messages d'erreur qui pourraient aider davantage
 
 | | Ce que l'on écrit | Ce que répond Gallop |
 |---|---|---|
-| 33 | `"bonjour".slice(0, 3)` | « string » n'a pas de méthode « slice » ; rien sur `substring` |
-| 34 | `return t.sortBy(x => x);` | « Cet appel ne renvoie aucune valeur » ; rien sur le tableau, trié sur place |
-| 35 | `max(1, 2, 3)` | « écris « max(a, b) » » ; rien sur `[1, 2, 3].max()` |
-| 36 | `start(() => 12)`, caché par une méthode de la classe | rien ne dit que celui de Gallop existe aussi |
+| 33 | `"bonjour".slice(0, 3)` | « string » n'a pas de méthode « slice » ; rien sur `substring` — **corrigé** |
+| 34 | `return t.sortBy(x => x);` | « Cet appel ne renvoie aucune valeur » ; rien sur le tableau, trié sur place — **corrigé** |
+| 35 | `max(1, 2, 3)` | « écris « max(a, b) » » ; rien sur `[1, 2, 3].max()` — **corrigé** |
+| 36 | `start(() => 12)`, caché par une méthode de la classe | rien ne dit que celui de Gallop existe aussi — **corrigé** |
 
 Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 
