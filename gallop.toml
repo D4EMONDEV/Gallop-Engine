@@ -1,3 +1,7 @@
-name = "gallop-engine"
-version = "0.1.0"
-description = "Un moteur de jeu en 3D, entièrement en Gallop"
+name = "engine"
+version = "0.3.0"
+description = "Un moteur de jeu en 3D et son éditeur, entièrement en Gallop"
+
+[packages]
+scene = { path = "../gallop-scene" }
+panels = { path = "../gallop-panels" }

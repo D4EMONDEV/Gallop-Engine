@@ -59,16 +59,19 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 
 | | Ce qui manque | Pour le moteur | Contournement |
 |---|---|---|---|
-| 2 | `Window` ne laisse pas la carte graphique dessiner directement dedans : l'image de `scene` repasse par le processeur | 10,4 ms par image vide en 1920 × 1080, 25,7 ms en 4K, sur 16 permises | ouvrir sa propre fenêtre par `extern "libSDL3.so.0"` et Vulkan : fait dans le moteur, `gpu.gp` |
+| 2 | `Window` ne laisse pas la carte graphique dessiner directement dedans : l'image de `scene` repasse par le processeur | 9 ms par image vide en 1280 × 720, 25,7 en 4K, sur 16 permises | **réglé** dans les paquets : `scene.front` dessine directement (5 ms, panneaux compris), `panels` ouvre la fenêtre |
 | 3 | pas de manette | aucun jeu à la manette | SDL3 par `extern` : l'appel répond, pas essayé avec une vraie manette |
-| 4 | pas de souris capturée, et `mouseX` s'arrête au bord | pas de vue à la première personne | fait dans le moteur : `screen.hold(true)` |
-| 5 | `Key` ne connaît une touche que par sa lettre, pas par sa place, et confond le pavé numérique avec les chiffres | ZQSD et WASD demandent deux réglages | fait dans le moteur : `Spot.Forward` |
+| 4 | pas de souris capturée, et `mouseX` s'arrête au bord | pas de vue à la première personne | **réglé** dans le paquet `panels` : `screen.hold(true)` |
+| 5 | `Key` ne connaît une touche que par sa lettre, pas par sa place, et confond le pavé numérique avec les chiffres | ZQSD et WASD demandent deux réglages | **réglé** dans le paquet `panels` : `Spot.Forward` |
 | 6 | sons : `.wav` seulement, volume fixé au départ, ni gauche/droite, ni hauteur | musique lourde, pas de son placé dans l'espace | un mélangeur à écrire dans le moteur |
-| 7 | `fromJson` refuse un tableau d'objets de plusieurs classes (`Part[]`) | c'est la forme même d'une scène sauvée | ranger `{ kind, data }` et un `match` par classe : essayé, marche, mais à tenir à la main |
-| 8 | un programme ne peut pas demander la liste des champs d'une classe | un éditeur qui montre les réglages d'un objet | chaque composant décrit lui-même ses champs |
+| 7 | `fromJson` refuse un tableau d'objets de plusieurs classes (`Part[]`) | c'est la forme même d'une scène sauvée | ranger `{ kind, data }`, et donner au monde une fonction par classe : `world.know<Spin>("Spin")`, que l'éditeur écrit lui-même |
+| 8 | un programme ne peut pas demander la liste des champs d'une classe, ni les cas d'un enum | un éditeur qui montre les réglages d'un objet | l'éditeur lit les sources du jeu (`guide.gp`, 150 lignes). Il y gagne les commentaires, qu'il montre en explication |
 | 9 | une tâche reçoit toujours une copie | partager la physique entre les cœurs à chaque image : 1 ms pour envoyer 100 000 struct, 2 ms pour 100 000 objets, avant tout calcul | garder les tâches pour charger des fichiers ; gros calculs sur la carte |
 | 16 | un programme pour Windows ne peut pas appeler de bibliothèque en C (`extern`), d'après la référence de Gallop | un moteur qui parle lui-même à SDL3 et à Vulkan reste sous Linux | aucun |
 | 19 | un type générique ne se limite pas : `<T extends Component>` est refusé | `entity.add(12)` donne une erreur à l'intérieur du moteur, et non chez celui qui s'est trompé | aucun |
+| 24 | une faute (place hors d'un tableau, `!` sur null...) arrête tout le programme, et ne se rattrape pas : c'est voulu | l'éditeur s'arrête avec le jeu | un second programme surveille : il relance l'éditeur là où il en était, avec le message. Une demi-seconde, rien de perdu |
+| 25 | un programme ne sait pas dans quel dossier il est lui-même | le lanceur doit retrouver les sources du moteur | il retient ce dossier dans un fichier de réglages |
+| 26 | `runProgram` ne rend que le code de fin, pas ce que le programme a écrit | montrer les erreurs de `gallop build` dans le journal | passer par `sh`, vers un fichier : `sh -c "gallop build ... > build.txt 2>&1"` |
 
 ## Gênes
 
@@ -83,9 +86,24 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 20 | un constructeur ne peut pas en appeler un autre | les deux constructeurs de `Game` répètent quatre lignes |
 | 21 | un import ne donne pas ce que le fichier importé importe | un jeu doit écrire `import engine; import screen; import world; import vectors;` |
 | 22 | un champ `weak` peut toujours être `null` | dans un composant, on écrit `entity().turn.y`, une méthode qui vérifie, au lieu de `entity.turn.y` |
-| 23 | un objet ne sait pas dire le nom de sa classe | chaque composant écrit `kind()`, qui répète ce nom, pour être sauvé |
+| 23 | un objet ne sait pas dire le nom de sa classe | ce nom est écrit une fois, dans `world.know<Spin>("Spin")`, et l'éditeur s'en charge |
+| 27 | `%` refuse les décimaux | ramener un angle entre 0 et 360 : `x - floor(x / 360) * 360` |
+| 28 | une constante ne peut pas être un dictionnaire | `let NAMES: string[string] = ["Box": "Cube"]` est refusé en dehors d'une méthode : il faut un `match` |
+| 29 | une constante `let NOMS = ["a", "b"]` est un tableau de taille fixe, qu'une méthode qui attend `string[]` refuse | `choice(NOMS.copy())`. Le message donne la solution |
+| 30 | une méthode nommée comme une de Gallop la cache dans toute sa classe | avec `method start()` dans `Editor`, `start(() => ...)` ne lance plus de tâche : « « start() » n'attend aucun argument ». Renommée `launch` |
+| 31 | importer un paquet pour une seule exception amène tous ses noms | `import scene;` pour `SceneError` rend `Solid` ambigu ; le message le dit bien, et `engine.Solid` suffit |
+| 32 | un type C mal recopié ne se voit pas | `private method(double) sqrtf(x: double);` au lieu de `float` : `sqrtf(9)` répond 9.0, sans un mot. J'y ai perdu du temps avec `SDL_GetWindowPixelDensity` |
 
-Les lignes 10, 13, 14, 19 et 20 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
+### Messages d'erreur qui pourraient aider davantage
+
+| | Ce que l'on écrit | Ce que répond Gallop |
+|---|---|---|
+| 33 | `"bonjour".slice(0, 3)` | « string » n'a pas de méthode « slice » ; rien sur `substring` |
+| 34 | `return t.sortBy(x => x);` | « Cet appel ne renvoie aucune valeur » ; rien sur le tableau, trié sur place |
+| 35 | `max(1, 2, 3)` | « écris « max(a, b) » » ; rien sur `[1, 2, 3].max()` |
+| 36 | `start(() => 12)`, caché par une méthode de la classe | rien ne dit que celui de Gallop existe aussi |
+
+Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 
 ## Ce qui marche bien
 
@@ -95,4 +113,8 @@ Les lignes 10, 13, 14, 19 et 20 touchent à l'écriture du langage : ce sont des
 - **Compilation** : un programme 3D avec `scene` se construit en 0,2 s. Relancer le jeu à chaque changement est donc réaliste.
 - **Vulkan en pur Gallop** : le moteur dessine dans sa fenêtre sans une ligne de C, et la couche de vérification de Vulkan ne trouve rien à redire, même en passant en plein écran.
 - **Le comptage des références range tout dans l'ordre** : chaque objet de la carte désigne `Device`, qui disparaît donc en dernier. Rien à écrire pour cela, et aucune fuite.
+- **Une interface entière en fonctions** : boutons, champs, listes et menus tiennent en 600 lignes, et les fonctions `s => ...` s'y prêtent très bien.
+- **L'éditeur ne fuit pas** : mémoire stable après 800 images, 100 parties, 400 changements et 200 annulations, alors qu'un monde et ses objets se tiennent l'un l'autre.
+- **Le JSON** : 12 Mo relus en 70 ms. Annuler un changement, c'est relire toute la scène, et cela ne se voit pas.
+- **Deux paquets, un même nom** : `engine.Lamp` et `scene.Lamp` cohabitent dans un fichier.
 - **Les messages d'import** : « ce nom vient de screen.gp, ajoute « import screen; » ».

@@ -1,0 +1,153 @@
+// Ce que les sources d'un jeu disent de ses composants : leurs champs, leurs types, et les commentaires écrits à côté. L'éditeur les montre à qui
+// règle un objet, et n'a donc rien d'autre à apprendre d'un nouveau composant.
+
+class FieldInfo {
+    let name: string;
+    let type: string;
+    let help: string;
+}
+
+class KindInfo {
+    let name: string;
+    let base: string;                       // la classe dont il hérite
+    let help: string;
+    let file: string;
+    let line: int;
+    let isAbstract: bool;
+    let fields: FieldInfo[] = [];
+}
+
+class Guide {
+    let kinds: KindInfo[string] = [];
+    let enums: string[][string] = [];       // les cas des enums sans données
+
+    // Retient ce que contient ce fichier.
+    method read(file: string, text: string) {
+        var help = "";                      // le commentaire juste au-dessus
+        var depth = 0;
+        var kind: KindInfo? = null;
+        var list: string? = null;           // l'enum en cours
+        var cases = "";
+        for (let i, line in text.split("\n")) {
+            let cut = cutComment(line);
+            let code = cut[0].trim();
+            let note = cut[1];
+            if (code == "") { help = if (note == "") "" else if (help == "") note else help + " " + note; continue; }
+            let words = code.replace("{", " { ").replace(":", " : ").replace(",", " , ").split(" ").filter(w => w != "");
+            if (depth == 0) {
+                let at = words.indexOf("class");
+                if (at != null && words[0] != "private" && words.length > at + 3 && words[at + 2] == "extends") {
+                    let k = KindInfo { name: words[at + 1], base: words[at + 3], help: help, file: file, line: i + 1, isAbstract: words.contains("abstract") };
+                    kinds[k.name] = k;
+                    kind = k;
+                } else if (words[0] == "struct" && words.length > 1) {
+                    let k = KindInfo { name: words[1], base: "", help: help, file: file, line: i + 1, isAbstract: true };
+                    kinds[k.name] = k;
+                    kind = k;
+                } else if (words[0] == "enum" && words.length > 2) { list = words[1]; cases = ""; }
+            } else if (depth == 1 && kind != null && (words[0] is "var" or "let" && words.length > 3 && words[2] == ":" || kind.base == "" && words.length > 2 && words[1] == ":")) {
+                let type = code.substring(code.indexOf(":")! + 1, code.indexOf("=") ?? (code.indexOf(";") ?? code.length)).trim();
+                kind.fields.push(FieldInfo { name: if (words[1] == ":") words[0] else words[1], type: type, help: if (note != "") note else help });
+            }
+            if (let name = list) {
+                cases += " " + code;
+                if (cases.contains("}")) {
+                    let inside = cases.substring(cases.indexOf("{")! + 1, cases.indexOf("}")!);
+                    if (!inside.contains("(")) { enums[name] = inside.split(",").map(c => c.trim()).filter(c => c != ""); }
+                    list = null;
+                }
+            }
+            for (let c in code) { if (c == '{') { depth++; } else if (c == '}') { depth--; } }
+            if (depth <= 0) { depth = 0; kind = null; }
+            help = "";
+        }
+    }
+
+    // Est-ce un composant, même d'assez loin ?
+    method(bool) isPart(name: string) {
+        var k = name;
+        for (let i in 1..50) {
+            if (k == "Component") { return true; }
+            k = kinds[k]?.base ?? return false;
+        }
+        return false;
+    }
+
+    // Les champs de ce composant, ceux dont il hérite d'abord.
+    method(FieldInfo[]) fieldsOf(name: string) {
+        let k = kinds[name] ?? return [];
+        return fieldsOf(k.base) + k.fields;
+    }
+    method(FieldInfo?) field(kind: string, name: string) { return fieldsOf(kind).find(f => f.name == name); }
+
+    // Ceux que l'on peut donner à un objet, venus de ces fichiers.
+    method(KindInfo[]) parts(isWanted: (KindInfo) => bool) {
+        let all: KindInfo[] = [];
+        for (let name, k in kinds) { if (!k.isAbstract && name != "Unknown" && isPart(name) && isWanted(k)) { all.push(k); } }
+        all.sortBy(k => k.name);
+        return all;
+    }
+}
+
+// Les fichiers d'un projet, à partir de son dossier, sans ce qui est caché ni ses paquets.
+method(string[]) filesOf(folder: string) {
+    let from = if (folder.endsWith("/")) folder else folder + "/";
+    return (listAllFiles(from) ?? []).map(f => if (f.startsWith(from)) f.substring(from.length, f.length) else f)
+        .filter(f => !f.startsWith("packages/") && !f.startsWith(".") && !f.contains("/."));
+}
+
+// Une ligne, et le commentaire qui la finit.
+private method(string[2]) cutComment(line: string) {
+    var isText = false;
+    var before = ' ';
+    for (let i, c in line) {
+        if (c == '"' && before != '\\') { isText = !isText; }
+        if (c == '/' && before == '/' && !isText) { return [line.substring(0, i - 1), line.substring(i + 1, line.length).trim()]; }
+        before = c;
+    }
+    return [line, ""];
+}
+
+test "le guide lit les composants, leurs champs et leurs commentaires" {
+    let g = Guide { };
+    g.read("jeu.gp", """
+        import engine;
+
+        enum Mood { Calm, Angry,
+            Asleep }
+        enum Shape { Round(r: double) }
+
+        // Un ennemi.
+        // Il court.
+        class Enemy extends Walker {
+            var life: int = 3;              // ses points de vie
+            var mood: Mood = Mood.Calm;
+            // Où il va : "là-bas"
+            var goal: Vec3 = Vec3 { };
+            private var time: double = 0;
+            override method update(seconds: double) { var n: int = 1; }
+        }
+        private class Hidden extends Component { }
+        class Boss extends Enemy { }
+        class Other { }
+        """);
+    g.read("engine.gp", "class Walker extends Component { }");
+    check(g.kinds["Enemy"]!.help == "Un ennemi. Il court.");
+    check(g.fieldsOf("Boss").map(f => f.name) == ["life", "mood", "goal"]);
+    check(g.field("Boss", "life")!.help == "ses points de vie");
+    check(g.field("Boss", "goal")!.help == "Où il va : \"là-bas\"");
+    check(g.field("Boss", "mood")!.type == "Mood");
+    check(g.enums["Mood"] == ["Calm", "Angry", "Asleep"]);
+    check(g.enums["Shape"] == null);
+    check(g.isPart("Boss") && !g.isPart("Hidden") && !g.isPart("Other"));
+    check(g.parts(k => k.file == "jeu.gp").map(k => k.name) == ["Boss", "Enemy"]);
+}
+
+test "le guide connaît les composants du moteur" {
+    let g = Guide { };
+    g.read("engine.gp", readFile(inside("engine.gp"))!);
+    check(g.parts(k => true).map(k => k.name) == ["Eye", "Figure", "Lamp", "Shape", "Solid", "Walker"]);
+    check(g.enums["Form"]!.length == 5);
+    check(g.kinds["Sky"]!.fields[0].name == "isReal" && g.kinds["Sky"]!.fields.length == 9);
+    check(g.field("Walker", "jump")!.help.contains("6"));
+}

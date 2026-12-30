@@ -1,158 +1,103 @@
-// La première salle : un parcours de sauts, avec des pièces à ramasser.
+// Gallop Engine : un moteur de jeu en 3D et son éditeur, entièrement en Gallop.
 //
-//     gallop run                       jouer
-//     gallop run -- --photo vue.png    une image, sans ouvrir de fenêtre
-//     gallop run -- --mesure 10000     la vitesse, avec autant de cubes en plus
-//     gallop run -- --garde salle.json écrire la scène dans un fichier
+//     gallop run                          les derniers jeux, et de quoi en commencer un
+//     gallop run -- ~/Jeux/labyrinthe     ouvre celui-ci dans l'éditeur
+//     gallop run -- --new ~/Jeux/labyrinthe
 import engine;
-import screen;
-import world;
-import vectors;
+import game;
+import project;
+import panels.screen;
+import panels;
 
-// Tourne sur lui-même.
-class Spin extends Component {
-    var speed: double = 90;                 // en degrés par seconde
-    override method(string) kind() { return "Spin"; }
-    override method update(seconds: double) { entity().turn.y += speed * seconds; }
-}
-
-// Une pièce : elle disparaît quand le joueur la touche.
-class Coin extends Component {
-    override method(string) kind() { return "Coin"; }
-    override method update(seconds: double) {
-        let player = world().find("Joueur") ?? return;
-        if (player.place.minus(entity().place).length() < 1.1) { entity().remove(); }
+method(int) main(args: string[]) { return guarded(() => {
+    if (args.length == 2 && args[0] == "--new") { createProject(args[1]); return launch(fullPath(args[1])!); }
+    if (args.length == 1 && !args[0].startsWith("-")) {
+        let folder = fullPath(args[0]) ?? throw EngineError { message: "le dossier « ${args[0]} » n'existe pas" };
+        if (!isProject(folder)) { throw EngineError { message: "« ${folder} » n'est pas un jeu : son gallop.toml ne se sert pas du paquet engine" }; }
+        return launch(folder);
     }
-}
+    if (args.length == 2 && args[0] == "--photo") { Welcome(true).photo(args[1]); return 0; }
+    if (args.length > 0) { eprintln("gallop-engine [dossier du jeu] | --new dossier"); return 1; }
+    writeSettings(readSettings());
+    let folder = Welcome(false).run() ?? return 0;
+    return launch(folder);
+}); }
 
-// Qui tombe dans le vide revient au départ.
-class Return extends Component {
-    var from: Vec3 = Vec3 { };
-    override method(string) kind() { return "Return"; }
-    override method update(seconds: double) {
-        let me = entity();
-        if (me.place.y > -20) { return; }
-        me.place = from;
-        if (let w = me.get<Walker>()) { w.velocity = Vec3 { }; }
+// La première fenêtre : les jeux que l'on a ouverts, et de quoi en commencer un.
+private class Welcome {
+    private let screen: Screen;
+    private let ui: Ui;
+    private var chosen: string? = null;
+    private var name: string = "";
+    private var place: string = (getEnv("HOME") ?? "") + "/Jeux";
+    private var other: string = "";
+    private var problem: string = "";
+
+    constructor(isHidden: bool) {
+        let s = Screen("Gallop Engine", 860, 560, isHidden);
+        screen = s;
+        ui = Ui(s);
     }
-}
 
-method block(w: World, name: string, place: Vec3, size: Vec3, color: Color, grid: double) {
-    let e = w.add(name, place);
-    e.add(Shape { size: size, color: color, grid: grid });
-    e.add(Solid { size: size });
-}
-
-method coin(w: World, place: Vec3) {
-    let e = w.add("Pièce", place);
-    e.turn.z = 45;
-    e.add(Shape { size: vec(0.35, 0.35, 0.35), color: Color.Gold });
-    e.add(Spin { speed: 140 });
-    e.add(Coin { });
-}
-
-method firstRoom(w: World) {
-    let stone = rgb(206, 200, 188);
-    let brick = rgb(186, 108, 82);
-    let wood = rgb(160, 118, 76);
-    block(w, "Sol", vec(0, -0.5, 0), vec(30, 1, 30), stone, 0.35);
-    block(w, "Mur du fond", vec(0, 1.5, -15.25), vec(31, 5, 0.5), brick, 0.25);
-    block(w, "Mur de gauche", vec(-15.25, 1.5, 0), vec(0.5, 5, 30), brick, 0.25);
-    block(w, "Mur de droite", vec(15.25, 1.5, 0), vec(0.5, 5, 30), brick, 0.25);
-    for (let i in 0..5) {                                   // les marches, de plus en plus hautes
-        let y = 0.7 * (i + 1);
-        block(w, "Marche ${i + 1}", vec(-8 + i * 2.6, y / 2, -6 - (i % 2) * 2), vec(1.8, y, 1.8), wood, 0.2);
-        coin(w, vec(-8 + i * 2.6, y + 0.7, -6 - (i % 2) * 2));
+    method(string?) run() {
+        while (screen.isOpen && chosen == null) { screen.read(); frame(); }
+        return chosen;
     }
-    block(w, "Balcon", vec(10, 3.9, -10), vec(6, 0.4, 6), rgb(120, 150, 130), 0.3);
-    for (let x in [8.0, 10.0, 12.0]) { coin(w, vec(x, 4.8, -11)); }
-    for (let i in 0..2) {
-        let ball = w.add("Boule", vec(-9 + i * 2.2, 0.8, 1 - i));
-        ball.add(Shape { form: Form.Ball, size: vec(1.6, 1.6, 1.6), color: [Color.Red, Color.LightBlue, Color.White][i] });
-        ball.add(Solid { size: vec(1.2, 1.6, 1.2) });
-    }
-    let start = vec(0, 1, 9);
-    let me = w.add("Joueur", start);
-    me.add(Walker { });
-    me.add(Eye { height: 0.7 });
-    me.add(Return { from: start });
-}
 
-method know(w: World) {
-    w.know("Spin", d => fromJson<Spin>(d));
-    w.know("Coin", d => fromJson<Coin>(d));
-    w.know("Return", d => fromJson<Return>(d));
-}
+    private method frame() {
+        for (let f in screen.dropped) { choose(f); }
+        ui.begin();
+        let all = area(0, 0, ui.width, ui.height);
+        ui.rect(all, Ink.Panel.color());
+        ui.shoe(46, 48, 17);
+        ui.text(82, 22, "Gallop Engine", 26, Ink.Text.color());
+        ui.text(83, 56, "Un moteur de jeu entièrement en Gallop", SMALL, Ink.Pale.color());
 
-method(int) main(args: string[]) {
-    let option = if (args.length > 0) args[0] else "";
-    let value = if (args.length > 1) args[1] else "";
-    try {
-        let game = Game("Première salle", 1280, 720, option != "");
-        let w = game.world;
-        know(w);
-        firstRoom(w);
-        match (option) {
-            "" => play(game);
-            "--photo" => { game.advance(0.5); game.photo(if (value == "") "apercu.png" else value); }
-            "--garde" => w.save(if (value == "") "salle.json" else value);
-            "--mesure" => {
-                let more = value.toInt() ?? 0;
-                for (let i in 0..<more) {
-                    let e = w.add("Cube", vec(i % 100 * 0.3 - 15, 6 + i / 10000 * 0.5, i / 100 % 100 * 0.3 - 15));
-                    e.add(Shape { size: vec(0.2, 0.2, 0.2), color: rgb(i % 256, 120, 200) });
-                    e.add(Spin { });
-                }
-                println("${game.cardName()}, ${more} cubes de plus : ${game.measure(200)} ms par image");
+        let inner = area(28, 100, ui.width - 56, ui.height - 128);
+        let left = inner.share(0, 2, 28);
+        ui.label(left.atTop(ROW), "Tes jeux", NORMAL, Ink.Pale.color());
+        let recent = readSettings().projects.filter(p => folderExists(p));
+        if (recent.length == 0) { ui.label(area(left.x, left.y + 34, left.width, ROW), "Aucun pour l'instant.", NORMAL, Ink.Faint.color()); }
+        ui.scroll("recent", left.belowTop(32), recent.length * 54.0, (offset, b) => {
+            for (let i, p in recent) {
+                let a = area(b.x, b.y + i * 54 - offset, b.width - 10, 48);
+                let isHot = ui.isOver(a) && !ui.isBusy();
+                ui.box(a, (if (isHot) Ink.Hover else Ink.Raised).color(), 6);
+                if (isHot) { ui.show(Pointer.Hand); }
+                ui.label(area(a.x + 14, a.y + 5, a.width - 28, 20), nameOf(p), 14, Ink.Text.color());
+                ui.label(area(a.x + 14, a.y + 25, a.width - 28, 18), p, SMALL, Ink.Faint.color());
+                if (ui.wasClicked(a)) { choose(p); }
             }
-            else => { eprintln("Je ne connais que --photo, --mesure et --garde."); return 1; }
+        });
+
+        let right = inner.share(1, 2, 28);
+        var y = right.y;
+        let line = (tall: double) => { let a = area(right.x, y, right.width, tall); y += tall + 8; return a; };
+        ui.label(line(ROW), "Un nouveau jeu", NORMAL, Ink.Pale.color());
+        ui.field("name", line(28), name, "Son nom", s => { name = s; });
+        let title = ui.valueOf("name", name).trim();
+        ui.field("place", line(28), place, "Le dossier où le ranger", s => { place = s; });
+        let b = line(32);
+        if (ui.button(b, "Créer", true, title != "")) {
+            let folder = "${place}/${title}";
+            try { createFolder(place); createProject(folder); chosen = fullPath(folder); } catch (e: EngineError) { problem = e.message; }
         }
-    } catch (e: EngineError) {
-        eprintln(e.message);
-        return 1;
+        y += 24;
+        ui.label(line(ROW), "Un jeu qui existe", NORMAL, Ink.Pale.color());
+        ui.field("other", line(28), other, "Son dossier, ou dépose-le dans la fenêtre", s => { other = s; });
+        let old = ui.valueOf("other", other);
+        if (ui.button(line(32), "Ouvrir", false, old != "")) { choose(old); }
+        y += 10;
+        ui.within(area(right.x, y, right.width, 60), () => ui.text(right.x, y, problem, SMALL, Ink.Bad.color()));
+        ui.end();
     }
-    return 0;
+
+    private method choose(folder: string) {
+        let f = fullPath(folder) ?? { problem = "Ce dossier n'existe pas"; return; };
+        if (isProject(f)) { chosen = f; } else { problem = "Ce dossier ne contient pas de jeu fait avec Gallop Engine"; }
+    }
+
+    // Une image de cette fenêtre, sans l'ouvrir : « gallop run -- --photo accueil.png ».
+    method photo(path: string) { for (let i in 1..2) { screen.read(); frame(); } screen.front.photo(path); frame(); }
 }
 
-method play(game: Game) {
-    let w = game.world;
-    let total = w.every<Coin>().length;
-    var last = -1;
-    game.run(() => {
-        let found = total - w.every<Coin>().length;
-        if (found != last) {
-            last = found;
-            game.rename(if (found == total) "Première salle : gagné !" else "Première salle : ${found} pièces sur ${total}");
-        }
-    });
-}
-
-test "la première salle se garde et se relit" {
-    let w = World(Input { });
-    know(w);
-    firstRoom(w);
-    let other = World(Input { });
-    know(other);
-    other.fromText(w.toText());
-    check(other.toText() == w.toText());
-    check(other.every<Coin>().length == 9);
-}
-
-test "marcher sur une pièce la ramasse" {
-    let w = World(Input { });
-    know(w);
-    firstRoom(w);
-    w.find("Joueur")!.place = w.find("Pièce")!.place;
-    w.update(1.0 / 60);
-    check(w.every<Coin>().length == 8);
-}
-
-test "tomber dans le vide ramène au départ" {
-    let w = World(Input { });
-    know(w);
-    firstRoom(w);
-    let me = w.find("Joueur")!;
-    me.place = vec(0, -30, 60);
-    w.update(1.0 / 60);
-    check(me.place.y > 0 && me.place.z == 9);
-}
