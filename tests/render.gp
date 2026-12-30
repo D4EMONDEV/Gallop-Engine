@@ -1,4 +1,4 @@
-// Dessiner pour de bon, dans une fenêtre que l'on ne voit pas, et relire les pixels :
+// Dessiner pour de bon, dans une fenêtre que l'on ne voit pas, et relire les pixels.
 import asset.files;
 import asset.model;
 import asset.shapes;

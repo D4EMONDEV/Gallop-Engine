@@ -1,4 +1,4 @@
-// Le monde, ses objets et leurs chocs, essayés sans fenêtre ni carte graphique :
+// Le monde, ses objets et leurs chocs, essayés sans fenêtre ni carte graphique.
 import asset.files;
 import core;
 import physics;

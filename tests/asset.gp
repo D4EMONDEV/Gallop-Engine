@@ -1,4 +1,4 @@
-// Lire des modèles, sans rien dessiner :
+// Lire des modèles, sans rien dessiner.
 import animation.skeleton;
 import asset.files;
 import asset.model;
