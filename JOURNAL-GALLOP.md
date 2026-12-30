@@ -1,0 +1,98 @@
+# Ce que le moteur apprend sur Gallop
+
+Chaque bug, manque ou gêne rencontré en écrivant le moteur est noté ici, avec de quoi le refaire. Rien n'est corrigé dans Gallop sans ton accord.
+
+- **Bug** : Gallop se trompe.
+- **Manque** : on ne peut pas le faire, ou seulement en contournant.
+- **Gêne** : cela marche, mais c'est long à écrire ou lent.
+
+Mesures du 30 décembre 2026, avec Gallop 0.3.0, sur l'ordinateur portable branché.
+
+Les trois bugs ci-dessous sont **corrigés** depuis le soir du 30 décembre 2026, dans le Gallop installé sur cet ordinateur. La version 0.3.0 publiée, elle, les a encore : il faudra la suivante pour construire le moteur.
+
+## Bugs
+
+### 17. Le compilateur plante (le plus grave) : corrigé
+
+```gallop
+method(int) one<T>(x: T) { return 1; }
+class World {
+    method go() { println(one("a")); }
+    method(int) every<T>() { return 1; }
+}
+method main() { World { }.go(); }
+```
+
+`gallop check` ne trouve rien, puis `gallop run` et `gallop build` s'arrêtent sur `compiler/m_program.gp:536`, « Cette valeur est null, et « ! » disait le contraire ».
+
+- **Quand** : une classe a une méthode générique, et une de ses méthodes appelle une méthode générique écrite en dehors. `fromJson<Spin>(...)` en est une : c'est ainsi que je suis tombé dessus.
+- **Pourquoi** : en arrivant à une méthode générique, le compilateur oubliait ce que demandaient les méthodes écrites avant elle dans le même type. Mettre `every` en premier suffisait à l'éviter,
+  et une struct ou un enum plantaient de même. Un essai mélange maintenant l'ordre des méthodes de tous les programmes de test de Gallop.
+- **Dans le moteur** : `World` appelle de nouveau `fromJson` directement. Les petites méthodes qui contournaient le bug (`readShape`, `readWorld`...) ont disparu.
+
+### 18. `toJson` refuse une classe `abstract` qui n'a qu'un champ `weak` : corrigé
+
+```gallop
+abstract class Part { weak var owner: Part? = null; }
+class Health extends Part { var hp: int = 3; }
+method main() { let p: Part = Health { }; println(toJson(p)); }
+```
+
+Il répond que ses champs sont « tous « private » ». Sans le champ `weak`, la même classe s'écrit bien : `{"hp":3}`. Elle est acceptée maintenant, puisque ce sont les champs de la vraie classe qui
+comptent. Un objet qui n'a que des champs `weak` s'écrit `{}`.
+
+### 1. Deux messages d'erreur se renvoient l'un à l'autre : corrigé
+
+```gallop
+struct Part { life: double = 1; }
+method main() {
+    let ps = [Part { }; 3];
+    for (let p in ps) { p.life -= 1; }
+}
+```
+
+Gallop répond « Solution : déclare-le avec « var » ». On écrit donc `for (var p in ps)`, et il répond « Solution : écris « for (let p in ...) » ». On tourne en rond.
+
+Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l'élément. Solution : écris « for (let i, p in ps) », puis change « ps[i] ». »
+
+## Manques
+
+| | Ce qui manque | Pour le moteur | Contournement |
+|---|---|---|---|
+| 2 | `Window` ne laisse pas la carte graphique dessiner directement dedans : l'image de `scene` repasse par le processeur | 10,4 ms par image vide en 1920 × 1080, 25,7 ms en 4K, sur 16 permises | ouvrir sa propre fenêtre par `extern "libSDL3.so.0"` et Vulkan : fait dans le moteur, `gpu.gp` |
+| 3 | pas de manette | aucun jeu à la manette | SDL3 par `extern` : l'appel répond, pas essayé avec une vraie manette |
+| 4 | pas de souris capturée, et `mouseX` s'arrête au bord | pas de vue à la première personne | fait dans le moteur : `screen.hold(true)` |
+| 5 | `Key` ne connaît une touche que par sa lettre, pas par sa place, et confond le pavé numérique avec les chiffres | ZQSD et WASD demandent deux réglages | fait dans le moteur : `Spot.Forward` |
+| 6 | sons : `.wav` seulement, volume fixé au départ, ni gauche/droite, ni hauteur | musique lourde, pas de son placé dans l'espace | un mélangeur à écrire dans le moteur |
+| 7 | `fromJson` refuse un tableau d'objets de plusieurs classes (`Part[]`) | c'est la forme même d'une scène sauvée | ranger `{ kind, data }` et un `match` par classe : essayé, marche, mais à tenir à la main |
+| 8 | un programme ne peut pas demander la liste des champs d'une classe | un éditeur qui montre les réglages d'un objet | chaque composant décrit lui-même ses champs |
+| 9 | une tâche reçoit toujours une copie | partager la physique entre les cœurs à chaque image : 1 ms pour envoyer 100 000 struct, 2 ms pour 100 000 objets, avant tout calcul | garder les tâches pour charger des fichiers ; gros calculs sur la carte |
+| 16 | un programme pour Windows ne peut pas appeler de bibliothèque en C (`extern`), d'après la référence de Gallop | un moteur qui parle lui-même à SDL3 et à Vulkan reste sous Linux | aucun |
+| 19 | un type générique ne se limite pas : `<T extends Component>` est refusé | `entity.add(12)` donne une erreur à l'intérieur du moteur, et non chez celui qui s'est trompé | aucun |
+
+## Gênes
+
+| | | Mesure ou exemple |
+|---|---|---|
+| 10 | les calculs de vecteurs s'écrivent en méthodes | `pos.plus(speed.times(dt))`, là où l'on pense `pos + speed * dt` |
+| 11 | la même ligne est plus lente que champ par champ | 0,40 ms contre 0,15 pour 100 000 struct |
+| 12 | les images tournées par le processeur sont lentes | 1 000 images de 32 × 32 : 31 ms, contre 2,7 sans les tourner |
+| 13 | pas de valeur par défaut pour un paramètre | `spawn(x, y, scale)` demande une seconde méthode |
+| 14 | une struct ne peut pas remplir une interface | un composant est donc forcément une classe |
+| 15 | pas de tableau de références `weak` | une petite classe `Link { weak var to: Node? = null; }` dans un tableau : essayé, marche ; une struct, elle, refuse `weak` |
+| 20 | un constructeur ne peut pas en appeler un autre | les deux constructeurs de `Game` répètent quatre lignes |
+| 21 | un import ne donne pas ce que le fichier importé importe | un jeu doit écrire `import engine; import screen; import world; import vectors;` |
+| 22 | un champ `weak` peut toujours être `null` | dans un composant, on écrit `entity().turn.y`, une méthode qui vérifie, au lieu de `entity.turn.y` |
+| 23 | un objet ne sait pas dire le nom de sa classe | chaque composant écrit `kind()`, qui répète ce nom, pour être sauvé |
+
+Les lignes 10, 13, 14, 19 et 20 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
+
+## Ce qui marche bien
+
+- **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.
+- **Signaux** : un `Signal<T>` qui garde des fonctions tient en quatre lignes, sans fuite.
+- **Vitesse** : 100 000 objets mis à jour en 0,3 ms, 100 000 composants par une méthode `abstract` en 0,7 ms.
+- **Compilation** : un programme 3D avec `scene` se construit en 0,2 s. Relancer le jeu à chaque changement est donc réaliste.
+- **Vulkan en pur Gallop** : le moteur dessine dans sa fenêtre sans une ligne de C, et la couche de vérification de Vulkan ne trouve rien à redire, même en passant en plein écran.
+- **Le comptage des références range tout dans l'ordre** : chaque objet de la carte désigne `Device`, qui disparaît donc en dernier. Rien à écrire pour cela, et aucune fuite.
+- **Les messages d'import** : « ce nom vient de screen.gp, ajoute « import screen; » ».

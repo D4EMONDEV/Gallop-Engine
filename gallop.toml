@@ -1,0 +1,3 @@
+name = "gallop-engine"
+version = "0.1.0"
+description = "Un moteur de jeu en 3D, entièrement en Gallop"
