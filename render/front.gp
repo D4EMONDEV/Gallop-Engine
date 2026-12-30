@@ -361,7 +361,7 @@ class Front {
             o.moveOther(c.images[i], VK_IMAGE_LAYOUT_UNDEFINED, DRAWN);
             o.beginFlat(c.views[i], c.width, c.height, [background.red() / 255.0, background.green() / 255.0, background.blue() / 255.0, 1]);
             o.use(PAINT, painting!);
-            o.tell(forms, PLACING, [float(c.width), float(c.height)]);
+            o.tell(forms, PLACING, 0, [float(c.width), float(c.height)]);
             o.list(0, store);
             for (let r in runs) {
                 o.give(PAINT, forms, 0, r.table);

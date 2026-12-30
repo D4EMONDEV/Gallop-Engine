@@ -1,6 +1,7 @@
 // Pour un shader qui place les coins d'un solide : ce qu'il reçoit, et comment il rend sa réponse.
 #include "frame.glsl"
-layout(constant_id = 0) const bool isShadow = false;        // on dessine ce que voit la lumière, et non la caméra
+layout(constant_id = 0) const bool isShadow = false;        // on dessine ce que voit une lumière, et non la caméra
+layout(push_constant, row_major) uniform Shade { layout(offset = 64) mat4 toLight; };
 
 // Pour chaque solide : trois lignes qui le tournent, l'agrandissent et le déplacent, sa couleur, puis le reste.
 layout(location = 3) in vec4 toX;
@@ -32,5 +33,5 @@ void show(vec3 p, vec3 n, vec2 at, vec4 c) {
     isLit = more.z;
     material = matter;
     extra = shine;
-    gl_Position = (isShadow ? toShadows : toScreen) * vec4(p, 1);
+    gl_Position = (isShadow ? toLight : toScreen) * vec4(p, 1);
 }

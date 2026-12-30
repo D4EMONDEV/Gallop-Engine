@@ -165,7 +165,32 @@ class Stage {
         }
     }
 
+    // Ce qu'éclaire une lampe : le faisceau d'un projecteur, ou la portée qu'on lui a choisie.
+    private method glow(ui: Ui, e: Entity, l: Lamp, color: Color) {
+        let from = e.worldPlace();
+        if (l.beam > 0) {
+            let way = l.way();
+            let side = way.cross(if (abs(way.y) > 0.99) vec(1, 0, 0) else vec(0, 1, 0)).unit();
+            let long = if (l.reach > 0) l.reach else 4.0;
+            let wide = long * tan(radians(max(1, min(l.beam, 160)) / 2));
+            let end = from.plus(way.times(long));
+            let over = side.cross(way);
+            loop(ui, end, side.times(wide), over.times(wide), color);
+            for (let v in [side, over, side.times(-1), over.times(-1)]) { edge(ui, from, end.plus(v.times(wide)), 1.6, color); }
+        } else if (l.reach > 0) {
+            let sides = [vec(l.reach, 0, 0), vec(0, l.reach, 0), vec(0, 0, l.reach)];
+            for (let i in 0..2) { loop(ui, from, sides[i], sides[(i + 1) % 3], color); }
+        }
+    }
+
+    // Un rond autour de `middle`, dont `a` et `b` sont deux rayons.
+    private method loop(ui: Ui, middle: Vec3, a: Vec3, b: Vec3, color: Color) {
+        let at = (i: int) => middle.plus(a.times(cos(i * PI / 24))).plus(b.times(sin(i * PI / 24)));
+        for (let i in 0..<48) { edge(ui, at(i), at(i + 1), 1.6, color); }
+    }
+
     private method outline(ui: Ui, e: Entity, color: Color) {
+        if (let l = e.get<Lamp>()) { glow(ui, e, l, color); }
         let pose = e.pose();
         var low = vec(-0.5, -0.5, -0.5);
         var high = vec(0.5, 0.5, 0.5);

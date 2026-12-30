@@ -54,7 +54,7 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 |---|---|
 | `Shape` | ce que l'on voit : un cube, une boule, un cylindre, un cône ou un sol, sa couleur, sa matière, une image collée dessus |
 | `Figure` | un modèle `.glb`, `.gltf` ou `.obj`, et son animation |
-| `Lamp` | une lampe |
+| `Lamp` | une lampe qui éclaire tout autour, ou un projecteur : sa force, sa couleur, son faisceau, sa portée, et si elle fait de l'ombre |
 | `Solid` | ce qui arrête les autres |
 | `Eye` | la caméra |
 | `Walker` | marcher, courir, sauter, regarder autour de soi |
@@ -64,17 +64,38 @@ Un composant connaît son objet par `entity()`, le monde par `world()` : `world(
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
+## La lumière
+
+![Deux lampes, une orange et une bleue, et les ombres d'un cube, d'une boule, d'un cylindre et de dix piquets](docs/images/lampes.png)
+
+- **Le soleil** fait des ombres jusqu'à 160 mètres, dans quatre images : la plus précise pour ce qui est tout près.
+- **Les lampes** peuvent être des centaines. L'image est découpée en petites boîtes, et chaque pixel ne regarde que les lampes de la sienne : 127 au plus, les autres n'y éclairent pas.
+- **Leurs ombres** se partagent 64 images : 6 pour une lampe, 1 pour un projecteur. Les plus grandes à l'écran passent d'abord, et les autres éclairent sans faire d'ombre. Une ombre peut donc apparaître quand on approche.
+- **Ce qui ne se voit pas** n'est pas dessiné, et ce qui est tout petit l'est avec moins de triangles, que le moteur choisit seul.
+
 ## La vitesse
 
 Sur la puce graphique d'un portable de 2020, en 1440 × 860, une image de l'éditeur entier :
 
 | Objets, chacun avec trois composants | Une image | Un pas de jeu | Relire la scène |
 |---:|---:|---:|---:|
-| 100 | 6 ms | 0,02 ms | 1 ms |
-| 2 000 | 10 ms | 0,2 ms | 14 ms |
-| 10 000 | 15 ms | 1,9 ms | 79 ms |
+| 100 | 5 ms | 0,02 ms | 1 ms |
+| 2 000 | 12 ms | 0,2 ms | 14 ms |
+| 10 000 | 23 ms | 1,9 ms | 79 ms |
 
-Il faut 16 ms pour 60 images par seconde. Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
+Il faut 16 ms pour 60 images par seconde.
+
+Et une ville de 2 000 formes, en 1280 × 720, avec le soleil et ses ombres :
+
+| Lampes | Avant le 31 décembre | Aujourd'hui, ombres des lampes comprises |
+|---:|---:|---:|
+| aucune | 12 ms | 13 ms |
+| 10 | 15 ms | 16 ms |
+| 50 | 30 ms | 20 ms |
+| 200 | 81 ms | 24 ms |
+| 1 000, la nuit | 371 ms | 59 ms |
+
+Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 
 ## Les fichiers
 
@@ -98,7 +119,7 @@ Il faut 16 ms pour 60 images par seconde. Un jeu se construit en 0,8 s, et l'éd
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 53 essais, en 7 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 66 essais, en 8 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

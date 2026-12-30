@@ -197,7 +197,7 @@ class Editor {
 
     // Le menu des nouveaux objets.
     private method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "", "Modèle...", "Lampe", "", "Joueur", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "", "Modèle...", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
             if (names[i] == "Modèle...") { askFile(area(x, y, 200, ROW), false, f => change("Ajouter un modèle", "", () => { added(baseOf(f), parent, vec(1, 1, 1), ["Figure"]).get<Figure>()!.file = f; })); return; }
             change("Ajouter « ${names[i]} »", "", () => {
@@ -212,6 +212,13 @@ class Editor {
                         e.get<Shape>()!.hasGrid = true;
                     }
                     "Lampe" => { let e = added("Lampe", parent, vec(1, 1, 1), ["Lamp"]); if (parent == null) { e.place.y += 3; } }
+                    "Projecteur" => {
+                        let e = added("Projecteur", parent, vec(1, 1, 1), ["Lamp"]);
+                        let l = e.get<Lamp>()!;
+                        l.beam = 45;
+                        l.power = 20;
+                        if (parent == null) { e.place.y += 4; }
+                    }
                     "Joueur" => {
                         let e = added("Joueur", parent, vec(1, 1, 1), ["Walker", "Eye"]);
                         e.place.y += 0.9;

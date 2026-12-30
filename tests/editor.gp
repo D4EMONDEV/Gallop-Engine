@@ -200,6 +200,20 @@ test "ajouter un objet, puis enregistrer et rouvrir" {
     });
 }
 
+test "ajouter un projecteur, qui éclaire vers le bas ou du côté où on le tourne" {
+    robot(r => {
+        r.click(228, 58);
+        r.click(260, 270);                                                  // « Projecteur »
+        let e = r.named("Projecteur");
+        let l = e.get<Lamp>()!;
+        check(l.beam == 45 && l.hasShadows && e.place.y == 4 && l.way().minus(vec(0, -1, 0)).length() < 1e-9);
+        e.turn = vec(90, 0, 0);
+        check(l.way().minus(vec(0, 0, -1)).length() < 1e-9);
+        r.wait(1);                                                          // et son faisceau se dessine
+        if (let p = getEnv("PHOTO")) { r.photo(p); }
+    });
+}
+
 test "demander un nom : créer, ou renoncer" {
     robot(r => {
         let file = r.folder + "/door.gp";

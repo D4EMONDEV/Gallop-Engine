@@ -5,7 +5,8 @@ import render.vulkan.device;
 
 let LIGHTS = VK_FORMAT_R16G16B16A16_SFLOAT;         // une lumière, qui peut dépasser 1
 let COLORS = VK_FORMAT_B8G8R8A8_UNORM;              // les pixels d'une image
-let DEPTHS = VK_FORMAT_D32_SFLOAT;                  // des distances
+let DEPTHS = VK_FORMAT_D32_SFLOAT;                  // des distances,
+let SHADOWS = VK_FORMAT_D16_UNORM;                  // et celles que voit une lumière : deux fois moins de mémoire
 
 private let IS_VISIBLE = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
@@ -67,7 +68,7 @@ class Sheet {
         this.width = width;
         this.height = height;
         this.levels = levels;
-        isDepth = format == DEPTHS;
+        isDepth = format is DEPTHS or SHADOWS;
         let i = vkCreateImage(d.code, VkImageCreateInfo {
             imageType: VK_IMAGE_TYPE_2D, format: format, extent: VkExtent3D { width: width, height: height, depth: 1 }, mipLevels: levels, arrayLayers: 1, samples: samples, usage: use
         });
@@ -88,7 +89,7 @@ class Sheet {
 // De quoi regarder cette image, ou y dessiner.
 method(int) viewOf(d: Device, image: int, format: int, levels: int) {
     return vkCreateImageView(d.code, VkImageViewCreateInfo { image: image, viewType: VK_IMAGE_VIEW_TYPE_2D, format: format, subresourceRange: VkImageSubresourceRange {
-        aspectMask: if (format == DEPTHS) VK_IMAGE_ASPECT_DEPTH_BIT else VK_IMAGE_ASPECT_COLOR_BIT, levelCount: levels, layerCount: 1
+        aspectMask: if (format is DEPTHS or SHADOWS) VK_IMAGE_ASPECT_DEPTH_BIT else VK_IMAGE_ASPECT_COLOR_BIT, levelCount: levels, layerCount: 1
     } });
 }
 

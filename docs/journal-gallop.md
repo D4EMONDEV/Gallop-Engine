@@ -105,6 +105,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 46 | `gallop publish` ne disait pas pourquoi un paquet restait sur l'ordinateur | sans fichier d'entrée du même nom, `native` n'allait pas au registre, et rien ne l'expliquait — **corrigé** |
 | 47 | `gallop test`, dans un projet, donnait 0 aux champs `static` de certains fichiers | ceux que le premier fichier du projet n'importait pas : le test s'arrêtait sur une mémoire interdite. Trouvé en essayant `native` — **corrigé** |
 | 48 | on ne peut pas ranger l'adresse d'une méthode dans une struct du C | Vulkan l'attend dans `pfnUserCallback`. `native` 1.1.0 l'obtient par un détour : `PFN_vkDebugUtilsMessengerCallbackEXT(hear)` |
+| 49 | dans une classe, une méthode à elle cache toutes celles du projet qui portent le même nom | `along(1, 2.0)`, du fichier `core`, devient introuvable dès que la classe a un `along(ui, i)`. Pour celles de Gallop, comme `min`, le nombre d'arguments départage déjà. Contourné |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -114,6 +115,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 34 | `return t.sortBy(x => x);` | « Cet appel ne renvoie aucune valeur » ; rien sur le tableau, trié sur place — **corrigé** |
 | 35 | `max(1, 2, 3)` | « écris « max(a, b) » » ; rien sur `[1, 2, 3].max()` — **corrigé** |
 | 36 | `start(() => 12)`, caché par une méthode de la classe | rien ne dit que celui de Gallop existe aussi — **corrigé** |
+| 50 | `enum Vue { Pres; Loin; }` | « Il n'y a pas de « ; » après les cas d'un enum. Solution : retire-le. » ; or, entre deux cas, il faut le remplacer par une virgule |
 
 Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 

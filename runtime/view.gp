@@ -40,7 +40,7 @@ class View {
                 match (p) {
                     Shape(shape) => add(f, e, shape);
                     Figure(figure) => add(f, e, figure);
-                    Lamp(l) => f.lights.push(Light { place: e.worldPlace(), power: l.power, color: l.color });
+                    Lamp(l) => f.lights.push(Light { place: e.worldPlace(), power: l.power, color: l.color, reach: l.reach, way: l.way(), beam: l.beam, hasShadows: l.hasShadows });
                     else => { }
                 }
             }

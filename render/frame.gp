@@ -31,7 +31,18 @@ class Frame {
 }
 
 // Une lampe. À un mètre d'elle, elle éclaire de `power` ; deux fois plus loin, quatre fois moins.
-struct Light { place: Vec3; power: double; color: Color; }
+struct Light {
+    place: Vec3;
+    power: double;
+    color: Color;
+    reach: double = 0;                      // jusqu'où elle éclaire, en mètres ; 0 : aussi loin que cela se voit
+    way: Vec3 = Vec3 { x: 0, y: -1, z: 0 };         // pour un projecteur, vers où il éclaire,
+    beam: double = 0;                       // et de combien il s'ouvre, en degrés ; 0 : elle éclaire tout autour
+    hasShadows: bool = true;                // seules les plus proches en font : il y a 64 images pour elles, dont 6 par lampe et 1 par projecteur
+
+    method(double) end() { return if (reach > 0) reach else sqrt(max(power, 0) * 225); }
+    method(double) opening() { return if (beam <= 0) 0 else max(1, min(beam, 160)); }
+}
 
 // Un modèle quelque part, et ce qui l'habille.
 class Item {

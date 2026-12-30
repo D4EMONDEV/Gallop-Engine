@@ -413,10 +413,15 @@ class Figure extends Component {
     method(double) moment() { return time; }
 }
 
-// Une lumière, qui éclaire autour d'elle.
+// Une lumière, qui éclaire tout autour d'elle ; ou un projecteur, qui éclaire vers le bas tant qu'on ne le tourne pas.
 class Lamp extends Component {
     var color: Color = Color.Rgb(255, 220, 170, 255);
     var power: double = 3;                  // sa force à un mètre : deux fois plus loin, elle éclaire quatre fois moins
+    var beam: double = 0;                   // pour en faire un projecteur : de combien il s'ouvre, en degrés, comme 45
+    var reach: double = 0;                  // jusqu'où elle éclaire, en mètres ; 0 : aussi loin que cela se voit
+    var hasShadows: bool = true;            // ce qu'elle éclaire fait de l'ombre
+
+    method(Vec3) way() { return entity().pose().way(vec(0, -1, 0)).unit(vec(0, -1, 0)); }
 }
 
 // L'œil du joueur. Le premier du monde est celui qui sert.

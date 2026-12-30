@@ -1,0 +1,40 @@
+// Quelles lampes atteignent chaque boîte de ce que l'on voit : voir lamps.glsl.
+#version 450
+#include "frame.glsl"
+#include "lamps.glsl"
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 6, std430) writeonly buffer Near { uint near[]; };
+
+// La lumière d'un projecteur touche-t-elle cette boule ?
+bool isLit(vec3 toBall, float radius, vec3 way, float edge, float reach) {
+    float ahead = dot(toBall, way);
+    float aside = sqrt(max(dot(toBall, toBall) - ahead * ahead, 0));
+    return edge * aside - ahead * sqrt(max(1 - edge * edge, 0)) <= radius && ahead <= radius + reach && ahead >= -radius;
+}
+
+void main() {
+    uint cell = gl_GlobalInvocationID.x;
+    if (cell >= CELLS.x * CELLS.y * CELLS.z) { return; }
+    uvec3 at = uvec3(cell % CELLS.x, cell / CELLS.x % CELLS.y, cell / (CELLS.x * CELLS.y));
+
+    // Cette boîte, vue de la caméra : vers la droite, vers le bas, et devant elle.
+    mat4 m = transpose(toScreen);
+    float wide = length(m[0].xyz), high = length(m[1].xyz);
+    mat3 seen = mat3(m[0].xyz / wide, m[1].xyz / high, m[3].xyz);
+    vec2 a = (vec2(at.xy) / CELLS.xy * 2 - 1) / vec2(wide, high), b = (vec2(at.xy + 1) / CELLS.xy * 2 - 1) / vec2(wide, high);
+    float near0 = cellStart(at.z), far = cellStart(at.z + 1);
+    vec3 low = vec3(min(a * near0, a * far), near0), top = vec3(max(b * near0, b * far), far);
+    vec3 middle = (low + top) / 2, side = (top - low) / 2;
+
+    uint count = 0;
+    for (uint i = 0; i < uint(lampCount) && count < MOST - 1; i++) {
+        Lamp l = lamps[i];
+        vec3 p = (l.place - eye) * seen;
+        vec3 gap = max(abs(p - middle) - side, 0);
+        if (dot(gap, gap) > l.reach * l.reach) { continue; }
+        if (l.edge > -2 && !isLit(middle - p, length(side), l.way * seen, l.edge, l.reach)) { continue; }
+        count++;
+        near[cell * MOST + count] = i;
+    }
+    near[cell * MOST] = count;
+}

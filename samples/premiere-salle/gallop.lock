@@ -2,5 +2,5 @@
 # Gardez-le dans git, pour que tout le monde ait les mêmes.
 
 [native]
-version = "1.0.0"
-sha256 = "10e13c4c3fc7fb0a70e1b6dc3f305d854dc1f5235551a4abafd3070b9921fbd1"
+version = "1.1.0"
+sha256 = "003ebed2f2fade7ba3c2e2856ad8564bdcf7410dd9188668f03e311955ddb5e6"

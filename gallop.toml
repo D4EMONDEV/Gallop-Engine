@@ -3,4 +3,4 @@ version = "0.4.0"
 description = "Un moteur de jeu en 3D et son éditeur, entièrement en Gallop"
 
 [packages]
-native = "1.0.0"
+native = "1.1.0"

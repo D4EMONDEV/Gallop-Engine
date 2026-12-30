@@ -15,6 +15,7 @@ private method(string?) nameOf(name: string) {
         "angle" => "Vue, en degrés"; "body" => "Corps"; "speed" => "Vitesse"; "run" => "Course"; "jump" => "Saut"; "gravity" => "Pesanteur";
         "sensitivity" => "Souris"; "isReal" => "Vrai ciel"; "sunHeight" => "Hauteur du soleil"; "sunTurn" => "Côté du soleil";
         "hasShadows" => "Ombres"; "ambient" => "Lumière à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
+        "beam" => "Faisceau"; "reach" => "Portée";
         else => null;
     };
 }

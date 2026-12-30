@@ -114,9 +114,9 @@ class Orders {
         hides(true);
     }
 
-    // Commence à noter les distances que voit la lumière.
-    method beginShadows(depths: Sheet) {
-        beginOn(depths.width, depths.height, null, VkRenderingAttachmentInfo {
+    // Commence à noter les distances que voit une lumière, dans ce coin de l'image.
+    method beginShadows(depths: Sheet, width: int, height: int) {
+        beginOn(width, height, null, VkRenderingAttachmentInfo {
             imageView: depths.view, imageLayout: MEASURED, loadOp: VK_ATTACHMENT_LOAD_OP_CLEAR, storeOp: VK_ATTACHMENT_STORE_OP_STORE, clearValue: far(1)
         });
         hides(true);
@@ -132,8 +132,13 @@ class Orders {
     private method beginOn(width: int, height: int, colors: VkRenderingAttachmentInfo?, depths: VkRenderingAttachmentInfo?) {
         let area = VkRect2D { extent: VkExtent2D { width: width, height: height } };
         vkCmdBeginRendering(code, VkRenderingInfo { renderArea: area, layerCount: 1, pColorAttachments: if (colors == null) [] else [colors], pDepthAttachment: depths });
-        vkCmdSetViewport(code, 0, [VkViewport { width: width, height: height, maxDepth: 1 }]);
-        vkCmdSetScissor(code, 0, [area]);
+        this.area(0, 0, width, height);
+    }
+
+    // Ne dessine plus que dans ce rectangle, qui devient toute l'image.
+    method area(x: int, y: int, width: int, height: int) {
+        vkCmdSetViewport(code, 0, [VkViewport { x: x, y: y, width: width, height: height, maxDepth: 1 }]);
+        vkCmdSetScissor(code, 0, [VkRect2D { offset: VkOffset2D { x: x, y: y }, extent: VkExtent2D { width: width, height: height } }]);
     }
     private static method(VkClearValue) colored(c: double[]) { return VkClearValue { color: VkClearColorValue { float32: c.map(x => float(x)) } }; }
     private static method(VkClearValue) far(depth: double) { return VkClearValue { depthStencil: VkClearDepthStencilValue { depth: depth } }; }
@@ -148,9 +153,10 @@ class Orders {
         tables.push(table);
         vkCmdBindDescriptorSets(code, kind, forms.code, place, [table.code], []);
     }
-    method tell(forms: Handle, stage: int, values: float[]) {
+    // Donne ces nombres à cette étape, à partir de l'octet `place`.
+    method tell(forms: Handle, stage: int, place: int, values: float[]) {
         let m = Memory { };
-        vkCmdPushConstants(code, forms.code, stage, 0, values.length * 4, m.floats(values));
+        vkCmdPushConstants(code, forms.code, stage, place, values.length * 4, m.floats(values));
     }
 
     // Où sont les coins, les formes et les triangles ; puis les os.
@@ -169,4 +175,7 @@ class Orders {
 
     // Calcule une image de cette taille, par carrés de 8 pixels.
     method compute(width: int, height: int) { vkCmdDispatch(code, (width + 7) / 8, (height + 7) / 8, 1); }
+
+    // Lance ce calcul autant de fois.
+    method count(times: int) { vkCmdDispatch(code, times, 1, 1); }
 }

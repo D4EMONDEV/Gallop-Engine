@@ -58,10 +58,10 @@ method(Handle) Card.form(kinds: int[], stages: int) {
 }
 
 // Toutes les tables d'un shader, une par « set », et combien d'octets on donne directement à cette étape ; 0 : aucun.
-method(Handle) Card.forms(all: Handle[], stage: int, size: int) {
-    return Handle(device, vkCreatePipelineLayout(device.code, VkPipelineLayoutCreateInfo {
-        pSetLayouts: all.map(f => f.code), pPushConstantRanges: if (size == 0) [] else [VkPushConstantRange { stageFlags: stage, size: size }]
-    }), (d, c) => vkDestroyPipelineLayout(d, c, null));
+method(Handle) Card.forms(all: Handle[], stage: int, size: int) { return forms(all, if (size == 0) [] else [VkPushConstantRange { stageFlags: stage, size: size }]); }
+method(Handle) Card.forms(all: Handle[], ranges: VkPushConstantRange[]) {
+    return Handle(device, vkCreatePipelineLayout(device.code, VkPipelineLayoutCreateInfo { pSetLayouts: all.map(f => f.code), pPushConstantRanges: ranges }),
+        (d, c) => vkDestroyPipelineLayout(d, c, null));
 }
 
 enum Given { Bytes(kind: int, store: Store), Picture(sheet: Sheet, look: Handle), Blank(sheet: Sheet) }
@@ -145,7 +145,7 @@ method(Handle) Card.drawing(vertex: Handle, fragment: Handle?, forms: Handle, fr
         fields.pushAll([VkVertexInputAttributeDescription { location: 10, binding: 2, format: four }, VkVertexInputAttributeDescription { location: 11, binding: 2, format: four, offset: 16 }]);
     }
     return finished(this, VkGraphicsPipelineCreateInfo {
-        pNext: VkPipelineRenderingCreateInfo { pColorAttachmentFormats: if (isShadow) [] else [LIGHTS], depthAttachmentFormat: DEPTHS },
+        pNext: VkPipelineRenderingCreateInfo { pColorAttachmentFormats: if (isShadow) [] else [LIGHTS], depthAttachmentFormat: if (isShadow) SHADOWS else DEPTHS },
         pStages: stages,
         pVertexInputState: VkPipelineVertexInputStateCreateInfo { pVertexBindingDescriptions: bindings, pVertexAttributeDescriptions: fields },
         pInputAssemblyState: VkPipelineInputAssemblyStateCreateInfo { topology: VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST },

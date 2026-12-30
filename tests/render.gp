@@ -161,6 +161,90 @@ test "une lampe éclaire ce qui est près d'elle, de sa couleur" {
     check(light(see(false).colorAt(28, 50)) == 0);
 }
 
+test "un projecteur n'éclaire que devant lui, et une lampe, pas plus loin que sa portée" {
+    let s = Studio();
+    let see = (l: Light) => s.see(f => {
+        f.ambient = 0;
+        f.sun = vec(0, 0, -1);
+        f.add(cubeModel(), at(0, 0, 0, 3.6, 3.6, 0.1), Color.White);
+        f.lights.push(l);
+    });
+    let beam = see(Light { place: vec(0.9, 0, 2), power: 4, color: Color.White, way: vec(0, 0, -1), beam: 40 });
+    check(light(beam.colorAt(70, 50)) > 400 && light(beam.colorAt(30, 50)) == 0 && light(beam.colorAt(70, 88)) == 0);
+    let short = see(Light { place: vec(0, 0, 0.5), power: 1, color: Color.White, reach: 1 });
+    check(light(short.colorAt(50, 50)) > 500 && light(short.colorAt(80, 50)) == 0);
+    check(light(see(Light { place: vec(0, 0, 0.5), power: 1, color: Color.White }).colorAt(80, 50)) > 100);
+}
+
+test "des centaines de lampes éclairent chacune sa place" {
+    let s = Studio();
+    let c = s.see(f => {
+        f.ambient = 0;
+        f.sun = vec(0, 0, -1);
+        f.add(cubeModel(), at(0, 0, 0, 3.6, 3.6, 0.1), Color.White);
+        for (let i in 0..<900) {
+            let x = i % 30; let y = i / 30;
+            f.lights.push(Light { place: vec(-1.74 + x * 0.12, -1.74 + y * 0.12, 0.1), power: 0.004, color: if (x < 15) Color.Red else Color.Blue, reach: 0.3 });
+        }
+    });
+    for (let y in 14..86 by 8) {
+        for (let x in 14..86 by 8) {
+            let p = c.colorAt(x, y);
+            if (abs(x - 50) > 9) { check(if (x < 50) p.red() > 80 && p.red() > p.blue() * 2 else p.blue() > 80 && p.blue() > p.red() * 2); }
+        }
+    }
+}
+
+test "une lampe et un projecteur font de l'ombre, sauf si on ne veut pas" {
+    let s = Studio();
+    // Une plaque cache le milieu du mur.
+    let see = (l: Light) => s.see(f => {
+        f.camera = Camera { place: vec(0, 3, 4), pitch: -37, angle: 50 };
+        f.ambient = 0;
+        f.sun = vec(0, 0, -1);
+        f.add(cubeModel(), at(0, 0, 0, 6, 6, 0.1), Color.White);
+        f.add(cubeModel(), at(0, 0, 1, 1, 1, 0.1), Color.White);
+        f.lights.push(l);
+    });
+    let c = Camera { place: vec(0, 3, 4), pitch: -37, angle: 50 };
+    let lightAt = (from: Canvas, p: Vec3) => { let a = c.onImage(p, SIDE, SIDE)!; return light(from.colorAt(round(a.x), round(a.y))); };
+    for (let beam in [0.0, 60.0]) {
+        var l = Light { place: vec(0, 0, 3), power: 6, color: Color.White, way: vec(0, 0, -1), beam: beam };
+        let shot = see(l);
+        check(lightAt(shot, vec(0, 0.6, 0.05)) == 0 && lightAt(shot, vec(0, 1.1, 0.05)) > 300);
+        l.hasShadows = false;
+        check(lightAt(see(l), vec(0, 0.6, 0.05)) > 300);
+    }
+}
+
+test "une grande scène a des ombres de près comme de loin, même faites par ce que l'on ne voit pas" {
+    let s = Studio();
+    for (let far in [3.0, 12.0, 40.0, 90.0]) {
+        // Le même mur et la même plaque, de plus en plus loin et de plus en plus grands : l'image ne change pas.
+        let k = far / 5;
+        let c = s.see(f => {
+            f.sun = vec(1, 0, 1);
+            f.ambient = 0;
+            f.add(cubeModel(), at(0, 0, 5 - far, 3.6 * k, 3.6 * k, 0.01 * k), Color.White);
+            f.add(cubeModel(), at(3 * k, 0, 5 - far + 3 * k, 1 * k, 1 * k, 0.01), Color.White);       // sur le côté : la caméra ne la voit pas
+            f.add(cubeModel(), at(0, -100, 0, 300, 1, 300), Color.White);
+        });
+        check(light(c.colorAt(50, 50)) == 0 && light(c.colorAt(50, 30)) > 500 && light(c.colorAt(25, 50)) > 500 && light(c.colorAt(78, 50)) > 500);
+    }
+}
+
+test "ce qui est tout petit se dessine à sa place et de sa couleur" {
+    let s = Studio();
+    let c = s.see(f => {
+        for (let i in 0..<100) { f.add(ballModel(), at(-1.8 + i % 10 * 0.4, -1.8 + i / 10 * 0.4, 0, 0.3, 0.3, 0.3), if (i % 2 == 0) Color.Red else Color.Blue).glow(1); }
+        f.add(ballModel(), at(0, 0, 60, 1, 1, 1), Color.Green);             // derrière nous
+    });
+    for (let i in 0..<100) {
+        let p = c.colorAt(round(50 + (-1.8 + i % 10 * 0.4) * 21.4), round(50 - (-1.8 + i / 10 * 0.4) * 21.4));
+        check(isNear(p, if (i % 2 == 0) Color.Red else Color.Blue, 40));
+    }
+}
+
 test "l'exposition, et ce qui éblouit" {
     let s = Studio();
     let at = (exposure: double) => s.see(f => { f.exposure = exposure; box(f, 0, 0, 0, 2, rgb(120, 60, 0)).glow(1); }).colorAt(50, 50);

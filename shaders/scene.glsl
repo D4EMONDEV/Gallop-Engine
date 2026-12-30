@@ -17,11 +17,13 @@ layout(location = 6) flat in vec4 extra;        // la lumière qu'il ajoute, et 
 layout(location = 0) out vec4 result;           // la couleur trouvée ; au-delà de 1, elle éblouit
 
 #include "frame.glsl"                           // eye, time, sun, ambient...
-layout(set = 0, binding = 1) uniform sampler2DShadow shadows;
+#include "lamps.glsl"
+layout(set = 0, binding = 1) uniform sampler2DShadow sunShadows;
 layout(set = 0, binding = 2) uniform sampler2D around;      // ce qui entoure la scène, en lumière
 layout(set = 0, binding = 3) uniform sampler2D behind;      // ce qui est derrière un verre
-struct Lamp { vec3 place; float power; vec3 color; float unused; };
-layout(set = 0, binding = 4, std430) readonly buffer Lamps { Lamp lamps[]; };
+layout(set = 0, binding = 6, std430) readonly buffer Near { uint near[]; };         // les lampes de chaque boîte
+layout(set = 0, binding = 7) uniform sampler2DShadow lampShadows;                   // 64 petites images, huit par huit
+layout(set = 0, binding = 8, std430, row_major) readonly buffer Views { mat4 views[]; };
 layout(set = 1, binding = 0) uniform sampler2D picture;     // l'image collée : texture(picture, spot)
 layout(push_constant) uniform Values { float values[16]; };     // vos nombres : waves.values = [2, 0.5];
 
@@ -36,20 +38,45 @@ vec3 facing() {
     return dot(n, plane) < 0 ? -n : n;
 }
 
-// 1 si la lumière arrive jusqu'ici, 0 si quelque chose la cache.
-float reached(vec3 n) {
-    if (shadowStep == 0) { return 1; }
-    float slope = 1 - max(dot(n, sun), 0);
-    vec3 s = (toShadows * vec4(place + n * shadowStep * (1 + 2 * slope), 1)).xyz;
-    if (abs(s.x) >= 1 || abs(s.y) >= 1) { return 1; }
-    vec2 at = s.xy * 0.5 + 0.5;
-    float depth = s.z - shadowStep / shadowDepth;
+// La part de lumière qui passe, en regardant neuf pixels d'une image d'ombres autour de `at`, sans sortir de ce carré.
+float lightAt(sampler2DShadow from, vec2 at, float depth, vec2 low, vec2 high) {
+    vec2 pixel = 1.0 / vec2(textureSize(from, 0));
     float sum = 0;
-    vec2 pixel = 1.0 / vec2(textureSize(shadows, 0));
     for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) { sum += textureLod(shadows, vec3(at + vec2(x, y) * pixel, depth), 0); }
+        for (int x = -1; x <= 1; x++) { sum += textureLod(from, vec3(clamp(at + vec2(x, y) * pixel, low + pixel / 2, high - pixel / 2), depth), 0); }
     }
     return sum / 9;
+}
+
+// 1 si le soleil arrive jusqu'ici, 0 si quelque chose le cache. La première image où l'on est, donc la plus fine ; près de son bord, elle cède la place à la suivante.
+float reached(vec3 n) {
+    float slope = 1 - max(dot(n, sun), 0);
+    float seen = 0, left = 1;
+    for (int i = 0; i < int(partCount) && left > 0; i++) {
+        vec4 part = sunParts[i];
+        vec3 s = (toSun * vec4(place + n * part.w * (1 + 2 * slope), 1)).xyz;
+        vec2 at = (s.xy - part.xy) / part.z;
+        float edge = max(abs(at.x), abs(at.y));
+        if (edge >= 0.99) { continue; }
+        float share = partCount == 1 ? left : min(left, 1 - smoothstep(0.88, 0.99, edge));
+        vec2 corner = vec2(i % 2, i / 2) / 2;
+        seen += share * lightAt(sunShadows, corner + (at * 0.5 + 0.5) / 2, s.z - part.w / sunDepth - 2.0 / 65536, corner, corner + 0.5);
+        left -= share;
+    }
+    return seen + left;
+}
+
+// De même pour la lumière d'une lampe. `from` va de la lampe à cet endroit.
+float reached(Lamp l, vec3 from, vec3 n) {
+    vec3 a = abs(from);
+    int side = l.edge > -2 ? 0 : a.x >= a.y && a.x >= a.z ? (from.x > 0 ? 0 : 1) : a.y >= a.z ? (from.y > 0 ? 2 : 3) : (from.z > 0 ? 4 : 5);
+    int tile = int(l.first) + side;
+    float wide = l.edge > -2 ? 2 * sqrt(1 - l.edge * l.edge) / l.edge : 2;
+    float step = wide * max(a.x, max(a.y, a.z)) * 8 / textureSize(lampShadows, 0).x;        // la taille d'un pixel, à cette distance
+    vec3 back = normalize(from);
+    vec4 s = views[tile] * vec4(place + n * step * (1 + 2 * (1 - max(dot(n, -back), 0))) - back * step, 1);
+    vec2 corner = vec2(tile % 8, tile / 8) / 8;
+    return lightAt(lampShadows, corner + (s.xy / s.w * 0.5 + 0.5) / 8, s.z / s.w, corner, corner + 0.125);
 }
 
 // Ce que le brouillard laisse voir d'ici.
@@ -78,8 +105,21 @@ vec3 shineOf(vec3 n, vec3 toEye, vec3 from, float rough, vec3 mirror) {
     return f * (a * a / (d * d) * seen * nl);
 }
 
-// Une lampe éclaire de moins en moins en s'éloignant : quatre fois moins deux fois plus loin.
-float reachOf(Lamp l, vec3 to) { return l.power / (dot(to, to) + 0.01); }
+// Ce qu'une lampe envoie sur cette surface, et d'où : de moins en moins en s'éloignant, quatre fois moins deux fois plus loin, puis plus rien.
+vec3 lightOf(Lamp l, vec3 n, out vec3 toLamp) {
+    vec3 to = l.place - place;
+    float far = dot(to, to), most = l.reach * l.reach;
+    toLamp = to / sqrt(max(far, 1e-6));
+    if (far >= most || dot(n, toLamp) <= 0) { return vec3(0); }
+    float fade = 1 - far * far / (most * most);
+    float power = fade * fade / (far + 0.01);
+    if (l.edge > -2) { power *= smoothstep(l.edge, mix(l.edge, 1, 0.3), dot(l.way, -toLamp)); }
+    if (power > 0.0001 && l.first >= 0) { power *= reached(l, -to, n); }
+    return l.color * power;
+}
+
+// La boîte où est ce pixel, dans la liste des lampes ; elle commence par combien il y en a.
+uint nearHere() { return cellOf(gl_FragCoord.xy, 1 / gl_FragCoord.w) * MOST; }
 
 // Une surface polie, en métal ou non, en verre ou non.
 vec4 polished(vec3 base, vec3 n, float opacity) {
@@ -89,9 +129,13 @@ vec4 polished(vec3 base, vec3 n, float opacity) {
     vec3 matte = material.z > 0 ? vec3(0) : base * (1 - metal);
     float direct = max(dot(n, sun), 0) > 0 ? reached(n) * (1 - ambient) : 0;
     vec3 seen = (matte * max(dot(n, sun), 0) + shineOf(n, toEye, sun, max(rough, 0.05), mirror)) * direct * sunColor;
-    for (int i = 0; i < int(lampCount); i++) {
-        vec3 to = lamps[i].place - place;
-        seen += (matte * max(dot(n, normalize(to)), 0) + shineOf(n, toEye, normalize(to), max(rough, 0.05), mirror)) * lamps[i].color * reachOf(lamps[i], to);
+    if (lampCount > 0) {
+        uint first = nearHere();
+        for (uint i = 1; i <= near[first]; i++) {
+            vec3 to;
+            vec3 light = lightOf(lamps[near[first + i]], n, to);
+            if (light != vec3(0)) { seen += (matte * max(dot(n, to), 0) + shineOf(n, toEye, to, max(rough, 0.05), mirror)) * light; }
+        }
     }
     // Ce qui l'entoure, reflété. Une surface vue de biais reflète davantage : c'est ce que donnent ces nombres, dus à Karis.
     float nv = max(dot(n, toEye), 0);
@@ -124,9 +168,13 @@ vec4 lit(vec4 plain, vec3 n) {
     if (direct > 0) { direct *= reached(n); }
     vec3 light = hasSky == 1 ? aroundIn(n, 1) * backLight : vec3(ambient * (0.85 + 0.15 * n.y));
     light += (1 - ambient) * direct * sunColor;
-    for (int i = 0; i < int(lampCount); i++) {
-        vec3 to = lamps[i].place - place;
-        light += max(dot(n, normalize(to)), 0) * lamps[i].color * reachOf(lamps[i], to);
+    if (lampCount > 0) {
+        uint first = nearHere();
+        for (uint i = 1; i <= near[first]; i++) {
+            vec3 to;
+            vec3 c = lightOf(lamps[near[first + i]], n, to);
+            light += max(dot(n, to), 0) * c;
+        }
     }
     vec3 between = normalize(sun + normalize(eye - place));
     float gleam = direct * pow(max(dot(n, between), 0), 48) * 0.2;
