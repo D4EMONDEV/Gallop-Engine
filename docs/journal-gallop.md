@@ -96,13 +96,15 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 37 | une bibliothèque qui plante emportait tout ce que le programme avait affiché, sans dire quelle fonction | `strlen(8)` : « Le programme s'est arrêté d'un coup », et l'affichage perdu. Il montre maintenant la fonction et sa ligne — **corrigé** |
 | 38 | une classe dont on ne crée aucun objet restait dans le programme | le triangle de Vulkan pesait 1 182 Ko, et 211 après la correction — **corrigé** |
 | 39 | un programme cherchait au départ toutes les fonctions annoncées, même jamais appelées | les 2 978 d'OpenGL pour en appeler 25 — **corrigé** |
-| 40 | une fonction du C dont on n'a que l'adresse ne s'appelle pas | les 410 fonctions des extensions de Vulkan : lancer de rayons, messages de vérification — **à décider** |
+| 40 | une fonction du C dont on n'a que l'adresse ne s'appelle pas | les 410 fonctions des extensions de Vulkan : lancer de rayons, messages de vérification. `extern find { ... }` les appelle maintenant, et `native` 1.1.0 les donne toutes — **corrigé** |
 | 41 | un paquet ne peut pas montrer plusieurs fichiers par un seul `import` | un composant qui dessine un score écrit `import engine.core;`, `import engine.scene;`, `import engine.ui;`. Les messages disent lequel il manque, et chaque fichier dit ainsi de quoi il se sert — **à décider** |
 | 42 | `indexOf` et `startsWith` partent toujours du début | pour lire un fichier, il faut couper le texte, donc le recopier |
 | 43 | `char` ne sait pas s'il est une lettre ou un chiffre | `c >= 'a' && c <= 'z' \|\| ...`, réécrit dans chaque lecteur de fichier |
 | 44 | un très gros paquet ralentit chaque construction | les 34 000 lignes de `native.vulkan` sont relues à chaque fois : l'éditeur se construit en 0,95 s, contre 0,7 avant, et y prend 218 Mo au lieu de 134 |
 | 45 | un constructeur ne peut pas en appeler un autre de la même classe | `constructor(a: int) { this(a, false); }` : le message parle d'un objet pas encore complet, et d'une valeur qui n'est pas une fonction. Une seule forme a été gardée |
-| 46 | `gallop publish` ne disait pas pourquoi un paquet restait sur l'ordinateur | sans fichier d'entrée du même nom, `native` n'allait pas au registre, et rien ne l'expliquait |
+| 46 | `gallop publish` ne disait pas pourquoi un paquet restait sur l'ordinateur | sans fichier d'entrée du même nom, `native` n'allait pas au registre, et rien ne l'expliquait — **corrigé** |
+| 47 | `gallop test`, dans un projet, donnait 0 aux champs `static` de certains fichiers | ceux que le premier fichier du projet n'importait pas : le test s'arrêtait sur une mémoire interdite. Trouvé en essayant `native` — **corrigé** |
+| 48 | on ne peut pas ranger l'adresse d'une méthode dans une struct du C | Vulkan l'attend dans `pfnUserCallback`. `native` 1.1.0 l'obtient par un détour : `PFN_vkDebugUtilsMessengerCallbackEXT(hear)` |
 
 ### Messages d'erreur qui pourraient aider davantage
 
