@@ -1,4 +1,4 @@
-// Une fenêtre, par SDL : son clavier, sa souris, les fichiers que l'on y dépose. Ce qui s'y voit vient de render/front.gp.
+// Une fenêtre, par SDL : son clavier, sa souris, une manette, les fichiers que l'on y dépose. Ce qui s'y voit vient de render/front.gp.
 import core;
 import native.sdl;
 import platform.input;
@@ -14,6 +14,7 @@ class Screen {
     private var isAsking: bool = false;     // il reçoit du texte
     private var pointer: Pointer = Pointer.Arrow;
     private let pointers: int[Pointer] = [];
+    private let pads: int[int] = [];        // les manettes branchées
     private let event: SDL_Event = SDL_Event { };
 
     // `isHidden` dessine sans rien montrer, même sans écran : pour les essais.
@@ -26,9 +27,11 @@ class Screen {
             sdlCheck(SDL_Init(SDL_INIT_VIDEO));
             window = sdlCheck(SDL_CreateWindow(title, width, height, hidden | SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
         } catch (e: SdlError) { throw EngineError { message: "impossible d'ouvrir une fenêtre : ${e.message}" }; }
+        SDL_InitSubSystem(SDL_INIT_GAMEPAD);            // un jeu se passe d'une manette
     }
 
     destructor() {
+        for (let p in pads.values()) { SDL_CloseGamepad(p); }
         SDL_DestroyWindow(window);
         SDL_Quit();
     }
@@ -114,7 +117,12 @@ class Screen {
                 input.mouseX = m.x * fine;
                 input.mouseY = m.y * fine;
             } else if (let w = event.wheel) { input.wheel += w.y; input.across += w.x; }
-            else if (let t = event.text) { input.typed += t.text ?? ""; }
+            else if (let a = event.gaxis) { input.setStick(a.axis, a.value / 32767.0); }
+            else if (let b = event.gbutton) { input.setPad(b.button, b.down); }
+            else if (let g = event.gdevice) {
+                if (event.type == SDL_EVENT_GAMEPAD_ADDED) { let p = SDL_OpenGamepad(g.which); if (p != 0) { pads[g.which] = p; } }
+                else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) { if (let p = pads[g.which]) { SDL_CloseGamepad(p); pads.remove(g.which); } input.releasePad(); }
+            } else if (let t = event.text) { input.typed += t.text ?? ""; }
             else if (event.type == SDL_EVENT_DROP_FILE) { if (let d = event.drop) { dropped.push(slashed(d.data ?? "")); } }
         }
     }

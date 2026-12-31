@@ -1,0 +1,6 @@
+/chamboule-tout
+/main
+/*.exe
+/packages/
+/.engine/
+/captures/

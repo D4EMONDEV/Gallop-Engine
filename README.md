@@ -12,7 +12,9 @@ cd Gallop-Engine
 gallop run
 ```
 
-ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- samples/premiere-salle` ouvre l'exemple.
+ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- samples/premiere-salle` ouvre un exemple, et `gallop run -- samples/chamboule-tout` un autre.
+
+![Un stand de fête dans l'éditeur : une balle vient de renverser une pile de boîtes](docs/images/chamboule-tout.png)
 
 ## L'éditeur
 
@@ -43,7 +45,7 @@ Dans le coin de la scène, la boussole la montre d'un côté ou d'un autre : un 
 | F5 | jouer, ou arrêter : la scène revient telle quelle. Échap rend la souris |
 | F12 | photographier la fenêtre, dans `captures/` |
 
-Un objet déposé sur un autre, dans la liste, est porté par lui. Une image, un modèle ou un son déposé dans la fenêtre rejoint le projet.
+Un objet déposé sur un autre, dans la liste, est porté par lui. Une image, un modèle ou un son déposé dans la fenêtre rejoint le projet ; un son tiré dans la scène s'y pose, et s'entend de là.
 
 ### Les modèles
 
@@ -140,10 +142,11 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | `Body` | ce qui tombe, roule, s'empile et se pousse |
 | `Zone` | un endroit qui n'arrête rien, mais sait qui y entre et qui en sort |
 | `Eye` | la caméra |
+| `Speaker` | un son que l'on entend de là : une rivière, une radio, la musique |
 | `Walker` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
 
 Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().copyOf("objets/piece.json", place)` pose un exemplaire d'un modèle,
-`world().open("scenes/niveau 2.json")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. [L'exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score.
+`world().open("scenes/niveau 2.json")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
@@ -175,11 +178,37 @@ class Mine extends Component {
 
 La physique est écrite en Gallop, dans `physics/`, sans aucune bibliothèque. Il n'y a pas encore de charnières ni de cordes.
 
+### Les commandes
+
+Un jeu demande une commande, et non une touche : `input().isDown("Sauter")` tant qu'on la tient, `input().wasPressed("Sauter")` au moment où l'on appuie. Le même code marche au clavier, à la souris et à la manette.
+
+![La fenêtre « Commandes du jeu » : chaque commande, et les touches, boutons et manches qui la donnent](docs/images/commandes.png)
+
+« Projet, Commandes du jeu... » les montre et les change : on clique sur +, puis on appuie sur ce que l'on veut. Elles se gardent dans `commandes.json`. Avancer, reculer, sauter, courir et regarder y sont déjà, et `Walker` s'en sert ; le
+jeu ajoute les siennes, comme « Lancer ». Une commande qui n'existe pas arrête le jeu, en disant lesquelles existent.
+
+`input().strength("Avancer")` dit de combien, de 0 à 1 : un manche à moitié poussé fait marcher deux fois moins vite. Les touches se retiennent par leur place : ce qui est « W » sur un clavier américain est « Z » sur un clavier français, au
+même endroit.
+
+### Les sons
+
+```gallop
+playSound("sons/boite.ogg");                        // de là où est l'objet, une fois
+playSound("sons/boite.ogg", 0.5);                   // deux fois moins fort
+world().playSound("sons/gagne.ogg");                // partout pareil
+entity().get<Speaker>()?.stop();
+```
+
+Un son s'entend du côté où il est, et de moins en moins fort en s'éloignant ; ce sont les oreilles de l'`Eye`. Ce qui dure est un `Speaker`, posé dans la scène : son volume, sa hauteur, jusqu'où il porte, et s'il recommence. À 0 mètre, sa
+portée est partout : une musique. « Projet, Jouer sans le son » le coupe dans l'éditeur, et un bouton, à côté du nom d'un son, le fait écouter sans jouer.
+
+Il lit les `.wav` et les `.ogg`. Le lecteur de `.ogg` est écrit en Gallop, comme le reste : une minute se décode en 0,1 s, au fur et à mesure.
+
 ## Sous Windows
 
 Tout se fait pareil, sans rien installer de plus : `SDL3.dll`, dont le moteur se sert, est ici, et chaque nouveau jeu en reçoit une copie.
 
-Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images et ses modèles, dans le même dossier. Le jeu d'exemple y dessine exactement la même
+Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images, ses modèles, ses sons et `commandes.json`, dans le même dossier. Le jeu d'exemple y dessine exactement la même
 image. Tout cela a été essayé sous Wine, pas encore sur un vrai Windows.
 
 ## La lumière
@@ -228,6 +257,8 @@ Et la physique, pour des caisses, des boules, des tubes et des cônes jetés en 
 
 Une fois posés, ils ne coûtent presque plus rien : une pyramide de 210 caisses prend 0,3 ms par pas en se posant, puis 0,02. Un seul cœur du processeur calcule tout. C'est `benchmarks/physics.gp`.
 
+Les sons placés dans la scène coûtent 0,2 ms par image pour 10 à la fois, 0,4 pour 50 et 1,5 pour 200 : c'est `benchmarks/sounds.gp`.
+
 Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
 benchmarks/editor.gp` refait ces mesures. Un code prend 4 ms par image, et 5 ms quand on y tape, qu'il ait 50 lignes ou 10 000 : c'est `benchmarks/code.gp`.
 
@@ -240,16 +271,17 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | | |
 |---|---|
 | `core.gp` | vecteurs, angles, places, caméra |
-| `platform/` | la fenêtre, le clavier et la souris, par SDL3 ; un autre programme à qui parler (`partner.gp`), et de la mémoire à partager avec lui (`shared.gp`) ; ce qui change d'un système à l'autre (`system.gp`) |
+| `platform/` | la fenêtre, le clavier, la souris, les manettes et le son, par SDL3 ; les commandes d'un jeu (`controls.gp`) ; un autre programme à qui parler (`partner.gp`), et de la mémoire à partager avec lui (`shared.gp`) ; ce qui change d'un système à l'autre (`system.gp`) |
 | `animation/` | les os et les mouvements d'un personnage |
-| `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples |
+| `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples ; les sons, `.wav` et `.ogg` (`vorbis.gp`) |
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
 | `ui.gp` | ce qu'un jeu écrit par-dessus la 3D |
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
 | `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
+| `audio.gp` | ce que l'on entend, de quel côté et de combien |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -258,7 +290,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 140 essais, en une minute : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 204 essais, en deux minutes et vingt secondes : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

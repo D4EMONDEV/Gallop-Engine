@@ -45,13 +45,14 @@ private method(string?) nameOf(name: string) {
         "hasShadows" => "Ombres"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
         "beam" => "Faisceau"; "reach" => "Portée"; "outline" => "Contour"; "grip" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
         "drag" => "Frein de l'air"; "isUpright" => "Reste debout"; "velocity" => "Vitesse"; "spin" => "Tourne à";
+        "volume" => "Volume"; "tone" => "Ton"; "isLooping" => "En boucle"; "isOn" => "Allumé";
         else => null;
     };
 }
 private method(string?) kindName(name: string) {
     return match (name) {
         "Shape" => "Forme"; "Figure" => "Fichier 3D"; "Lamp" => "Lampe"; "Solid" => "Solide"; "Eye" => "Œil"; "Walker" => "Marcheur";
-        "Body" => "Corps"; "Zone" => "Zone";
+        "Body" => "Corps"; "Zone" => "Zone"; "Speaker" => "Son";
         else => null;
     };
 }
@@ -306,15 +307,18 @@ class Inspector {
             Double(x) => number(ui, id, r, info, x, change);
             Text(s) => {
                 let isFile = info.name is "file" or "picture";
+                let sort = if (info.name == "picture") Sort.Picture else if (info.owner == "Speaker") Sort.Sound else Sort.Model;
                 // Un fichier de la bonne sorte, tiré jusqu'ici, s'y met.
                 if (let f = Files.carried(ui)) {
-                    if (isFile && (if (info.name == "picture") isImage(f) else isModel(f))) {
+                    if (isFile && isOf(f, sort)) {
                         ui.frame(r, Ink.Blue.color(), 6);
                         if (r.has(ui.x, ui.y) && ui.wasDropped()) { change(Json.Text(f)); return; }
                     }
                 }
-                ui.field(id, if (isFile) r.beforeRight(30) else r, s, "", t => change(Json.Text(t)));
-                if (isFile && ui.mark(r.atRight(26), Sign.Folder, 16, Ink.Steel.color())) { ed.chooseFile(r, info.name == "picture", path => change(Json.Text(path))); }
+                ui.field(id, if (isFile) r.beforeRight(if (sort == Sort.Sound) 56 else 30) else r, s, "", t => change(Json.Text(t)));
+                if (isFile && sort == Sort.Sound && s != "") { hear(ed, r.beforeRight(28).atRight(26), s); }
+                if (isFile) { ui.put("choose ${id}", r.atRight(26)); }
+                if (isFile && ui.mark(r.atRight(26), Sign.Folder, 16, Ink.Steel.color())) { ed.chooseFile(r, sort, path => change(Json.Text(path))); }
             }
             Object(o) => {
                 if (o.length == 3 && o["x"] != null && o["y"] != null && o["z"] != null) {
@@ -325,6 +329,14 @@ class Inspector {
             }
             else => raw(ui, id, r, value, change);
         }
+    }
+
+    // Écouter ce son, ou le faire taire.
+    private static method hear(ed: Editor, a: Area, file: string) {
+        let isPlaying = ed.hearing.isPlaying(file);
+        ed.ui.put("hear", a);
+        ed.ui.explain(a, if (isPlaying) "Arrêter" else "Écouter");
+        if (ed.ui.mark(a, if (isPlaying) Sign.Stop else Sign.Play, 14, Ink.Violet.color())) { ed.hear(file); }
     }
 
     private static method number(ui: Ui, id: string, r: Area, info: FieldInfo, x: double, change: (Json) => void) {

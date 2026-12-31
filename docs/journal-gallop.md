@@ -123,6 +123,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 67 | le débogueur n'appelle aucune méthode | `entity().turn.y` ne se lit pas ; l'éditeur le traduit donc en `owner.turn.y`, un champ qu'il connaît. Une méthode qui ne fait que rendre un champ pourrait se lire d'elle-même |
 | 68 | deux tâches ne peuvent pas travailler sur les mêmes objets | chacune reçoit une copie de ce qu'on lui donne : c'est ce qui rend une tâche sûre. Mais la physique, où des centaines de chocs se calculent chacun de leur côté, ne peut donc pas se partager entre les cœurs : recopier le monde à chaque pas coûterait plus que le calcul |
 | 69 | une struct ne se change pas sur place quand elle vient d'un `let` | `let size = skin.size; size.y = 0;` demande un `var`. C'est voulu, et le message le dit ; seulement noté parce que je m'y suis pris trois fois |
+| 71 | le paquet `native` ne donnait ni `SDL_free`, ni `SDL_filesystem.h` | un son lu par `SDL_LoadWAV` se rend par `SDL_free`, que `platform/sound.gp` déclare donc lui-même. Ce qui écrit le paquet sautait « system.h », et « filesystem.h » finit pareil : onze fonctions manquaient — **corrigé** dans `native` 1.2.1, qui reste à publier |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -144,6 +145,8 @@ Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce 
 - **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.
 - **Signaux** : un `Signal<T>` qui garde des fonctions tient en quatre lignes, sans fuite.
 - **Du calcul serré** : la physique, 3 000 lignes sans une bibliothèque, fait tomber et rouler 500 objets en 3,6 ms par image.
+- **Un vrai format de fichier** : lire du `.ogg` tient en 620 lignes, donne la même chose que libvorbis à 1/32768 près, et 345 000 fichiers abîmés au hasard n'ont jamais arrêté le programme. L'arrêt sur un `int` trop grand et sur un indice hors du
+  tableau y a servi : chaque oubli de vérification s'est montré tout de suite, avec sa ligne.
 - **Vitesse** : 100 000 objets mis à jour en 0,3 ms, 100 000 composants par une méthode `abstract` en 0,7 ms.
 - **Compilation** : un programme 3D avec `scene` se construit en 0,2 s. Relancer le jeu à chaque changement est donc réaliste.
 - **Vulkan en pur Gallop** : le moteur dessine dans sa fenêtre sans une ligne de C, et la couche de vérification de Vulkan ne trouve rien à redire, même en passant en plein écran.

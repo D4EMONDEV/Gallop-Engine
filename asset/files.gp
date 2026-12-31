@@ -1,8 +1,10 @@
-// Les images et les modèles d'un projet. Chacun n'est lu qu'une fois, et relu quand son fichier change.
+// Les images, les modèles et les sons d'un projet. Chacun n'est lu qu'une fois, et relu quand son fichier change.
 import asset.gltf;
 import asset.model;
 import asset.objects;
+import asset.sound;
 import core;
+import platform.sound;
 import platform.system;
 
 private let PATIENCE = 1;                   // combien de secondes avant de regarder si un fichier a changé
@@ -12,10 +14,15 @@ class Files {
     let problems: string[] = [];            // ce qui n'a pas pu se lire
     private let images: Kept<Image>[string] = [];
     private let models: Kept<Model>[string] = [];
+    private let sounds: Kept<Reel>[string] = [];
+    private let flats: Kept<Reel>[string] = [];
 
     // null si ce fichier n'a pas pu se lire : `problems` dit pourquoi.
     method(Image?) image(path: string) { return known(images, path, whole => loadImage(whole)); }
     method(Model?) model(path: string) { return known(models, path, whole => loadModel(whole)); }
+
+    // `isFlat` : le même dans les deux oreilles, pour le placer dans l'espace.
+    method(Reel?) sound(path: string, isFlat: bool) { return known(if (isFlat) flats else sounds, path, whole => readSound(whole, isFlat)); }
 
     private method(T?) known<T>(all: Kept<T>[string], path: string, load: (string) => T) {
         let k = all[path] ?? Kept<T> { };

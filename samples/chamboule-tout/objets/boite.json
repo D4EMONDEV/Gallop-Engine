@@ -1,0 +1,80 @@
+{
+  "id": 1,
+  "name": "Boîte",
+  "place": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "size": {
+    "x": 0.32,
+    "y": 0.42,
+    "z": 0.32
+  },
+  "parts": [
+    {
+      "kind": "Shape",
+      "data": {
+        "isActive": true,
+        "form": "Tube",
+        "color": {
+          "Rgb": {
+            "red": 210,
+            "green": 62,
+            "blue": 52,
+            "alpha": 255
+          }
+        },
+        "matter": "Metal",
+        "rough": 0.35,
+        "power": 3,
+        "hasGrid": false,
+        "picture": "",
+        "tiles": 1
+      }
+    },
+    {
+      "kind": "Body",
+      "data": {
+        "isActive": true,
+        "outline": "Same",
+        "size": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        },
+        "middle": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "grip": 0.55,
+        "bounce": 0.15,
+        "mass": 0.9,
+        "gravity": 1,
+        "drag": 0.05,
+        "isUpright": false,
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "spin": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    },
+    {
+      "kind": "Can",
+      "data": {}
+    }
+  ],
+  "children": []
+}

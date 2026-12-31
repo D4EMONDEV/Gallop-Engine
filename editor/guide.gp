@@ -5,6 +5,7 @@ class FieldInfo {
     let name: string;
     let type: string;
     let help: string;
+    let owner: string = "";                 // la classe qui le déclare
 
     // Entre quoi il se règle, si son commentaire le dit : « de 0 à 10 ». L'éditeur montre alors un curseur.
     method(double[]?) span() {
@@ -46,6 +47,7 @@ class Guide {
     method readEngine() {
         read("scene.gp", readFile(inside("../scene.gp"))!, true);
         read("physics.gp", readFile(inside("../physics.gp"))!, true);
+        read("audio.gp", readFile(inside("../audio.gp"))!, true);
     }
 
     // Retient ce que contient ce fichier du jeu.
@@ -76,7 +78,7 @@ class Guide {
                 } else if (words[0] == "enum" && words.length > 2) { list = words[1]; cases = ""; }
             } else if (depth == 1 && kind != null && (words[0] is "var" or "let" && words.length > 3 && words[2] == ":" || kind.base == "" && words.length > 2 && words[1] == ":")) {
                 let type = code.substring(code.indexOf(":")! + 1, code.indexOf("=") ?? (code.indexOf(";") ?? code.length)).trim();
-                kind.fields.push(FieldInfo { name: if (words[1] == ":") words[0] else words[1], type: type, help: if (note != "") note else help });
+                kind.fields.push(FieldInfo { name: if (words[1] == ":") words[0] else words[1], type: type, help: if (note != "") note else help, owner: kind.name });
             }
             if (let name = list) {
                 cases += " " + code;
@@ -206,7 +208,7 @@ test "un commentaire dit entre quoi un nombre se règle, et ce qu'il mesure" {
 test "le guide connaît les composants du moteur" {
     let g = Guide { };
     g.readEngine();
-    check(g.parts(true).map(k => k.name) == ["Body", "Eye", "Figure", "Lamp", "Shape", "Solid", "Walker", "Zone"]);
+    check(g.parts(true).map(k => k.name) == ["Body", "Eye", "Figure", "Lamp", "Shape", "Solid", "Speaker", "Walker", "Zone"]);
     check(g.enums["Form"]!.length == 5);
     check(g.kinds["Sky"]!.fields[0].name == "isReal" && g.kinds["Sky"]!.fields.length == 9);
     check(g.field("Walker", "jump")!.help.contains("6"));

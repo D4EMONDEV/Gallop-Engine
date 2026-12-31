@@ -353,6 +353,7 @@ test "un marcheur monte un escalier et une pente douce, mais ni un mur bas ni un
     check(isNear(all[3].place.y, 0.9, 0.01) && isNear(all[3].place.z, -2.2, 0.01));
     // Sans rien toucher, on ne glisse pas sur une pente douce.
     w.input.setKey(119, 26, false, false);
+    w.input.forget();                                   // l'image suivante
     pass(w, 0.5);
     let was = all[1].place;
     pass(w, 1);

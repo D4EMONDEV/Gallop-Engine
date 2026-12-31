@@ -1,0 +1,166 @@
+// Ce que l'on entend d'un monde : les haut-parleurs que l'on y pose, et les sons que font les composants. Le premier œil est aussi l'oreille.
+//
+//     class Coin extends Component {
+//         override method touched(other: Entity) { playSound("sons/pièce.ogg"); entity().remove(); }
+//     }
+import asset.files;
+import core;
+import maths.space;
+import platform.sound;
+import scene;
+
+// Un son posé dans le monde : un moteur, une rivière, une musique. Il commence avec le jeu, à moins de l'éteindre.
+class Speaker extends Component {
+    var file: string = "";                  // sons/rivière.ogg
+    var volume: double = 1;                 // de 0 à 1
+    var tone: double = 1;                   // sa hauteur, de 0.1 à 4 : 2, une octave plus haut et deux fois plus vite
+    var reach: double = 20;                 // jusqu'où on l'entend, en mètres ; 0 : partout pareil, comme une musique
+    var isLooping: bool = true;             // il recommence sans fin
+    var isOn: bool = true;
+    private var turns: int = 0;
+
+    // Le reprend au début ; ou change de son.
+    method play() { isOn = true; turns++; }
+    method play(name: string) { file = name; play(); }
+    method stop() { isOn = false; }
+
+    // --- Pour Mixer ---
+    method(int) starts() { return turns; }
+}
+
+private let MOST = 48;                      // de sons à la fois, sans compter les haut-parleurs
+private let SAME = 3;                       // et de fois le même, commencé au même moment : dix pièces prises d'un coup n'assourdissent personne
+private let CROWD = 0.03;                   // ce qui est « au même moment », en secondes
+private let SOFT = 25.0;                    // un son change de force en un vingt-cinquième de seconde à peu près : d'un coup, cela craquerait
+
+// Un son que l'on entend.
+private class Playing {
+    let file: string;
+    let voice: Voice;
+    let isPlaced: bool;
+    var volume: double;
+    var reach: double;
+    var place: Vec3 = Vec3 { };
+    var age: double = 0;
+    var starts: int = 0;
+    var isSeen: bool = true;                // son haut-parleur est encore là
+    weak var from: Entity?;                 // qui l'emmène
+    var left: double = -1;                  // sa force en ce moment, de chaque côté ; -1 : il commence
+    var right: double = -1;
+
+    constructor(file: string, reel: Reel, from: Entity?, volume: double, reach: double, isLooping: bool) {
+        this.file = file;
+        this.volume = volume;
+        this.reach = reach;
+        this.from = from;
+        isPlaced = from != null && reach > 0;
+        voice = Voice(reel, isPlaced, isLooping);
+        if (from != null) { place = from.worldPlace(); }
+    }
+}
+
+class Mixer implements Sounds {
+    private let files: Files;
+    private var output: Output? = null;     // ouvert au premier son
+    private var isBroken: bool = false;     // cet ordinateur ne fait pas de son
+    private var short: Playing[] = [];      // ce que playSound a demandé
+    private let long: Playing[Speaker] = [];
+    var isMuted: bool = false;              // rien ne s'entend, et rien n'est lu : pour les essais, et pour qui veut le silence dans l'éditeur
+
+    constructor(files: Files) { this.files = files; }
+    destructor() { short.clear(); long.clear(); output = null; }        // les sons d'abord : en se fermant, SDL emporterait les siens
+
+    method play(file: string, from: Entity?, volume: double, reach: double) {
+        if (short.filter(p => p.file == file && p.age < CROWD).length >= SAME) { return; }
+        let p = started(file, from, volume, reach, false) ?? return;
+        if (short.length >= MOST) { short.removeAt(0); }
+        short.push(p);
+    }
+
+    private method(Playing?) started(file: string, from: Entity?, volume: double, reach: double, isLooping: bool) {
+        if (isMuted || isBroken) { return null; }
+        try {
+            if (output == null) { output = Output(); }
+            let reel = files.sound(file, from != null && reach > 0) ?? return null;
+            return Playing(file, reel, from, volume, reach, isLooping);
+        } catch (e: EngineError) { isBroken = true; files.problems.push(e.message); }
+        return null;
+    }
+
+    // Combien on en entend.
+    method(int) count() { return short.length + long.length; }
+
+    method step(world: World, seconds: double) {
+        follow(world);
+        let out = output ?? return;
+        out.loud(if (isMuted) 0 else world.volume);
+        out.hold(false);
+        let eyes = world.every<Eye>();
+        let ear = if (eyes.length > 0) eyes[0] else null;
+        for (let p in short) { tend(p, out, ear, seconds); }
+        for (let p in long.values()) { tend(p, out, ear, seconds); }
+        short = short.filter(p => !p.voice.isDone());
+    }
+
+    method hold() { output?.hold(true); }
+
+    // Donne à chaque haut-parleur le son qu'il demande.
+    private method follow(world: World) {
+        for (let p in long.values()) { p.isSeen = false; }
+        for (let s in world.group<Speaker>()) {
+            if (!s.isPlaying() || !s.isOn || s.file == "") { continue; }
+            var p = long[s];
+            if (p != null && (p.file != s.file || p.starts != s.starts() || p.isPlaced != (s.reach > 0))) { p = null; }
+            if (p == null) {
+                p = started(s.file, s.entity(), s.volume, s.reach, s.isLooping) ?? continue;
+                p.starts = s.starts();
+                long[s] = p;
+            }
+            p.isSeen = true;
+            p.volume = s.volume;
+            p.reach = s.reach;
+            p.voice.isLooping = s.isLooping;
+            p.voice.tune(s.tone);
+            if (p.voice.isDone()) { s.isOn = false; p.isSeen = false; }
+        }
+        for (let s in long.keys()) { if (!long[s]!.isSeen) { long.remove(s); } }
+    }
+
+    private method tend(p: Playing, out: Output, ear: Eye?, seconds: double) {
+        p.age += seconds;
+        if (let e = p.from) { if (!e.isGone && e.isHome()) { p.place = e.worldPlace(); } }
+        var left = p.volume;
+        var right = p.volume;
+        if (p.isPlaced) {
+            let sides = if (ear == null) [0.0, 0.0] else heard(p.place, p.reach, ear.place(), ear.entity().pose().right.unit());
+            left *= sides[0];
+            right *= sides[1];
+        }
+        let isNew = p.left < 0;
+        let part = min(1, seconds * SOFT);
+        p.left = if (isNew) left else p.left + (left - p.left) * part;
+        p.right = if (isNew) right else p.right + (right - p.right) * part;
+        // Trop loin, un son qui recommence sans fin attend que l'on revienne : cent torches ne coûtent rien tant que l'on est ailleurs.
+        if (p.isPlaced && p.voice.isLooping && max(p.left, p.right) < 0.0005) { if (!isNew) { out.rest(p.voice); } return; }
+        p.voice.feed();
+        p.voice.loud(p.left, p.right);
+        out.hear(p.voice);
+    }
+}
+
+// Ce qu'entend chaque oreille d'un son qui est là, quand on est ici : de 0 à 1.
+method(double[]) heard(place: Vec3, reach: double, here: Vec3, right: Vec3) {
+    let way = place.minus(here);
+    let far = way.length();
+    if (far >= reach) { return [0, 0]; }
+    let force = (1 - far / reach) * (1 - far / reach);
+    // De -1, tout à gauche, à 1. Tout près, il est des deux côtés ; et l'autre oreille entend toujours un peu.
+    let side = if (far < 1e-6) 0 else way.dot(right) / far * min(1, far) * 0.85;
+    let angle = (side + 1) * PI / 4;
+    return [force * min(1, sqrt(2) * cos(angle)), force * min(1, sqrt(2) * sin(angle))];
+}
+
+method knowSounds(w: World, files: Files) {
+    w.know<Speaker>("Speaker");
+    w.sounds = Mixer(files);
+}

@@ -44,7 +44,17 @@ abstract class Component {
 
     method(Entity) entity() { return owner ?? throw EngineError { message: "ce composant n'est dans aucun objet" }; }
     method(World) world() { return entity().world(); }
+    method(Input) input() { return world().input; }
     method say(text: string) { world().say(text); }
+
+    // Fait cela dans tant de secondes : after(2, () => { entity().remove(); }). Si l'objet est parti d'ici là, il ne se passe rien.
+    method after(seconds: double, action: () => void) { world().later(seconds, this, action); }
+
+    // Fait entendre ce fichier, .wav ou .ogg, là où est l'objet : playSound("sons/pièce.ogg"). S'il s'en va, le son finit où il était.
+    method playSound(file: string) { playSound(file, 1); }
+    // `volume` : 1 pour le son tel quel, 0.5 deux fois moins fort. `reach` : jusqu'où on l'entend, en mètres ; 0, partout pareil.
+    method playSound(file: string, volume: double) { playSound(file, volume, 30); }
+    method playSound(file: string, volume: double, reach: double) { world().sounds?.play(file, entity(), volume, reach); }
 
     // --- Pour Entity ---
 
@@ -53,6 +63,8 @@ abstract class Component {
         owner = e;
     }
     method leave() { owner = null; }
+    // Son objet est-il encore dans le monde ?
+    method(bool) isThere() { return if (let e = owner) !e.isGone && e.isHome() else false; }
 
     // Prend-il part au jeu en ce moment ?
     method(bool) isPlaying() { return isActive && (if (let e = owner) !e.isGone else false); }
@@ -201,6 +213,7 @@ class Entity {
     method hold(e: Entity, rank: int?) { e.holder = this; held.insert(rank ?? held.length, e); }
     method drop(e: Entity) { e.holder = null; if (let i = held.indexOf(e)) { held.removeAt(i); } }
     method forget() { home = null; }
+    method(bool) isHome() { return home != null; }
     // Fait partie de cet exemplaire ; null : ne vient plus d'aucun modèle.
     method follow(head: Entity?, origin: int, template: string) { first = head; this.origin = origin; this.template = template; }
 }
@@ -242,6 +255,16 @@ interface Forces {
     method(Entity[]) near(world: World, place: Vec3, radius: double);
 }
 
+// Ce qui fait entendre les sons. audio.gp le donne au monde.
+interface Sounds {
+    method play(file: string, from: Entity?, volume: double, reach: double);
+    method step(world: World, seconds: double);
+    method hold();                          // tout se tait jusqu'au prochain step
+}
+
+// Ce qu'un composant a demandé pour plus tard.
+private class Later { var left: double; let part: Component; let action: () => void; }
+
 // Ce que le monde sait d'une classe de composants.
 class Kind {
     let name: string;
@@ -272,6 +295,8 @@ class World {
     var isShadow: bool = false;             // le reflet d'un monde qui est dans un autre programme : ses propres objets ont des numéros négatifs
     var gravity: double = 9.81;             // de combien tombe plus vite, à chaque seconde, ce qui tombe : 1.6 sur la Lune, 0 dans l'espace
     var forces: Forces? = null;
+    var sounds: Sounds? = null;
+    var volume: double = 1;                 // la force de tous les sons ensemble, de 0 à 1
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
     let problems: string[] = [];            // ce qui manquait en lisant une scène
     var hear: ((string) => void)? = null;   // qui écoute ce que disent les composants
@@ -287,6 +312,7 @@ class World {
     private var lastId: int = 0;
     private var lowestId: int = 0;
     private var next: string? = null;       // la scène demandée par un composant
+    private var waiting: Later[] = [];
 
     constructor(input: Input) {
         this.input = input;
@@ -410,11 +436,33 @@ class World {
     method update(seconds: double) {
         begin();
         for (let p in components()) { if (p.isPlaying()) { p.update(seconds); } }       // un composant ajouté pendant ce pas attend le suivant
+        if (waiting.length > 0) { hurry(seconds); }
         if (hasGone) { sweep(); }
         if (let f = forces) { f.step(this, seconds); }
         if (hasGone) { sweep(); }
         if (let s = next) { next = null; load(folder + s); }
     }
+
+    // Voir Component.after.
+    method later(seconds: double, part: Component, action: () => void) { waiting.push(Later { left: seconds, part: part, action: action }); }
+
+    // Fait ce dont l'heure est venue, dans l'ordre où cela devait arriver. Ce qui est demandé entre-temps attend au moins le prochain pas.
+    private method hurry(seconds: double) {
+        let due: Later[] = [];
+        let rest: Later[] = [];
+        for (let w in waiting) {
+            if (!w.part.isThere()) { continue; }
+            w.left -= seconds;
+            if (w.left <= 1e-9) { due.push(w); } else { rest.push(w); }
+        }
+        waiting = rest;
+        due.sortBy(w => w.left);
+        for (let w in due) { if (w.part.isThere()) { let f = w.action; f(); } }
+    }
+
+    // Fait entendre ce fichier, .wav ou .ogg, partout pareil : une musique, le bruit d'un bouton.
+    method playSound(file: string) { playSound(file, 1); }
+    method playSound(file: string, volume: double) { sounds?.play(file, null, volume, 0); }
 
     // Le premier objet que l'on rencontre en partant de là dans cette direction, à cent mètres au plus ; null s'il n'y en a pas. Seuls comptent ceux que l'on
     // touche, avec un Solid, un Body ou un Walker. Qui part de dedans un objet ne le voit pas : world().ray(eye.worldPlace(), camera.front()).

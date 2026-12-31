@@ -18,6 +18,7 @@ class Play {
     var played: double = 0;                 // ce que prennent le jeu, puis son dessin, en millièmes de seconde
     var drawn: double = 0;
     var images: int = 0;                    // combien il en a donné
+    var isMuted: bool = false;              // il joue sans un bruit
     var aimed: ((Entity?) => void)? = null; // qui attend de savoir ce qui est sous la souris
     private let partner: Partner;
     private let front: Front;
@@ -86,7 +87,7 @@ class Play {
         }
         number++;
         partner.tell(toJson(Ask { number: number, memory: memory!.name, size: memory!.size, width: width, height: height, scale: scale, seconds: passed, camera: camera,
-            touches: pad.share(), chosen: chosen, news: news, changes: changes, aim: aim }));
+            touches: pad.share(), isMuted: isMuted, chosen: chosen, news: news, changes: changes, aim: aim }));
         askedAt = clock();
         passed = 0;
         if (news.length > 0 || changes.length > 0) { news = []; changes = []; changedAt = number; }

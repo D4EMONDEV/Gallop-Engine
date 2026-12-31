@@ -1,6 +1,6 @@
 // L'ordre des dossiers, tel que docs/plan.md le donne : chacun ne se sert que de ceux d'avant.
 
-private let ORDER = ["core", "platform", "animation", "asset", "render", "ui", "scene", "physics", "engine", "runtime", "editor", "main"];
+private let ORDER = ["core", "platform", "animation", "asset", "render", "ui", "scene", "physics", "audio", "engine", "runtime", "editor", "main"];
 // template.gp et scene.gp ne vont pas l'un sans l'autre : une scène contient des modèles, et un modèle est un bout de scène.
 private method(int?) rankOf(module: string) { return ORDER.indexOf(if (module == "template") "scene" else module); }
 private let ASIDE = ["packages", "samples", "tests", "benchmarks"];

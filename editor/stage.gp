@@ -1,4 +1,5 @@
 // La vue 3D de l'éditeur : s'y promener, choisir des objets, les déplacer, les tourner et les agrandir par leurs poignées.
+import audio;
 import core;
 import editor.contour;
 import editor.editor;
@@ -306,10 +307,13 @@ class Stage {
             let over = side.cross(way);
             loop(ui, end, side.times(wide), over.times(wide), color);
             for (let v in [side, over, side.times(-1), over.times(-1)]) { edge(ui, from, end.plus(v.times(wide)), 1.6, color); }
-        } else if (l.reach > 0) {
-            let sides = [vec(l.reach, 0, 0), vec(0, l.reach, 0), vec(0, 0, l.reach)];
-            for (let i in 0..2) { loop(ui, from, sides[i], sides[(i + 1) % 3], color); }
-        }
+        } else if (l.reach > 0) { globe(ui, from, l.reach, color); }
+    }
+
+    // Tout ce qui est à cette distance.
+    private method globe(ui: Ui, from: Vec3, reach: double, color: Color) {
+        let sides = [vec(reach, 0, 0), vec(0, reach, 0), vec(0, 0, reach)];
+        for (let i in 0..2) { loop(ui, from, sides[i], sides[(i + 1) % 3], color); }
     }
 
     // Un rond autour de `middle`, dont `a` et `b` sont deux rayons.
@@ -320,6 +324,7 @@ class Stage {
 
     private method outline(ui: Ui, e: Entity, color: Color) {
         if (let l = e.get<Lamp>()) { glow(ui, e, l, color); }
+        if (let s = e.get<Speaker>()) { if (s.reach > 0) { globe(ui, e.worldPlace(), s.reach, Ink.Violet.color()); } }
         for (let p in e.all()) { if (p is Touchable(t)) { contourOf(t, view.files, (a, b) => edge(ui, a, b, 1.3, (if (t is Zone) Ink.Sky else Ink.Good).color())); } }
         let pose = e.pose();
         var low = vec(-0.5, -0.5, -0.5);

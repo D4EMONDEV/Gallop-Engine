@@ -15,6 +15,7 @@ method advance(world: World, seconds: double) {
         world.update(step);
         left -= step;
     }
+    world.sounds?.step(world, seconds);
 }
 
 // Montre un monde comme le voit le joueur, dans ce cadre, avec ce que ses composants écrivent par-dessus.

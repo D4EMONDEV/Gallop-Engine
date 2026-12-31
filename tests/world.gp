@@ -307,3 +307,45 @@ test "une pose retenue suit ce qui change" {
     a.place.x = 5;
     check(b.pose().place == vec(5, 2, 5));
 }
+
+// Compte ce qui lui arrive plus tard.
+private class Clock extends Component {
+    var told: string = "";
+    override method start() {
+        after(0.5, () => { told += "b"; after(0, () => { told += "d"; }); });
+        after(0.1, () => { told += "a"; });
+        after(0.5, () => { told += "c"; });
+    }
+    method leaveSoon() { after(0.2, () => { entity().remove(); }); after(0.3, () => { told += "!"; }); }
+}
+
+test "after fait les choses plus tard, dans l'ordre, et rien si l'objet est parti" {
+    let w = World(Input { });
+    let e = w.add("Horloge", vec(0, 0, 0));
+    let c = e.add(Clock { });
+    let play = (seconds: double) => { for (let i in 1..round(seconds * 60)) { w.update(1.0 / 60); } };
+    play(0.05);
+    check(c.told == "");
+    play(0.1);
+    check(c.told == "a");
+    play(0.3);
+    check(c.told == "a");
+    play(0.1);
+    check(c.told == "abcd");
+    c.isActive = false;                                         // il ne joue plus, mais ce qu'il a demandé arrive : de quoi se rallumer
+    c.leaveSoon();
+    play(0.25);
+    check(w.find("Horloge") == null);
+    play(0.5);
+    check(c.told == "abcd");
+}
+
+test "changer de scène oublie ce qui attendait" {
+    let w = World(Input { });
+    w.know<Clock>("Clock");
+    let c = w.add("Horloge", vec(0, 0, 0)).add(Clock { });
+    w.begin();
+    w.fromText(w.toText());
+    w.update(1);
+    check(c.told == "");
+}

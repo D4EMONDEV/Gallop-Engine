@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 20 500 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 22 700 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 ## Les dossiers
@@ -10,15 +10,16 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | Dossier | Ce qu'il contiendra | Dans Devex | Aujourd'hui |
 |---|---|---|---|
 | `core` | vecteurs, matrices, journal, signaux | `core`, `math` | vecteurs, angles, places, caméra |
-| `platform/` | fenêtre, clavier, souris, manettes | `platform` (SDL3) | sans les manettes |
+| `platform/` | fenêtre, clavier, souris, manettes | `platform` (SDL3) | fait |
 | `animation/` | os, mouvements, mélanges | `animation` | os et mouvements |
-| `asset/` | images, modèles, sons, et ce qui en est déjà préparé | `asset` | images et modèles |
+| `asset/` | images, modèles, sons, et ce qui en est déjà préparé | `asset` | images, modèles et sons ; rien n'est préparé d'avance |
 | `render/` | ce qu'il faut montrer : matières, lampes, ombres, ciel | `render` | fait |
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
 | `ui` | les écrans d'un jeu : textes, boutons, barres | `ui` | textes et rectangles |
 | `scene`, `template` | le monde, les objets, les composants, les scènes enregistrées, les modèles | `scene`, `serialization` | fait |
 | `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, sans les articulations |
-| `audio/`, `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
+| `audio` | ce que l'on entend, et d'où | `audio` | fait, sans échos |
+| `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
 | `runtime` | la boucle d'un jeu, sa construction | `runtime` | fait |
 | `editor/` | l'éditeur : liste, vue, réglages, fichiers, journal, code | `tools` | fait |
 | `shaders/`, `samples/`, `tests/`, `docs/` | | de même | |
@@ -38,7 +39,7 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
 3. **La physique.** Faite le 1er janvier 2027, en 3D : boîtes, boules, gélules, tubes, cônes et décors en triangles qui tombent, roulent, s'empilent et s'endorment ; zones, rayons, et un joueur qui monte les marches et pousse les caisses.
    En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. Il reste les articulations : une charnière, une corde.
 4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. L'interface, l'éditeur de code et le pas à pas sont faits ; il reste des courbes, et des essais dans l'éditeur.
-5. **Animation, sons, particules.** Mélanger des animations, un son placé dans l'espace, du feu et de la fumée.
+5. **Animation, sons, particules.** Les sons sont faits le 1er janvier 2027 : placés dans l'espace, `.wav` et `.ogg`, celui-ci lu en Gallop. Il reste à mélanger des animations, et du feu et de la fumée.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
 8. **Livrer un jeu.** Une archive prête pour Linux, et une pour Windows.
@@ -111,15 +112,15 @@ Ce qu'un jeu voit du moteur, et rien d'autre. Un jeu s'écrit avec des **composa
 Ce n'est pas obligé. En Rust, deux objets ne peuvent pas se désigner l'un l'autre librement ; les moteurs y rangent donc toutes les données dans des tableaux, à part des fonctions : c'est un ECS. Gallop compte les références, et un composant
 y est une classe ordinaire, qui connaît son objet. On garde les composants parce qu'ils se mélangent : une porte qui tourne et qui sonne n'a pas besoin de sa propre classe.
 
-Ce qui existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ; et `world().copyOf("objets/piece.json", place)`, un exemplaire d'un modèle. Ce qui vient, avec l'étape qui l'apporte :
+Tout ceci existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ; `world().copyOf("objets/piece.json", place)`, un exemplaire d'un modèle ; et
 
 | | |
 |---|---|
-| `override method touched(other: Entity)`, `left(other)` | quelqu'un entre dedans, ou en sort (physique) |
-| `world().ray(from, way)` | ce que l'on vise : l'objet, le point, la distance (physique) |
+| `override method touched(other: Entity)`, `left(other)` | quelqu'un entre dedans, ou en sort |
+| `world().ray(from, way)` | ce que l'on vise : l'objet, le point, la distance |
 | `after(2, () => ...)` | plus tard, si l'objet est encore là |
-| `input().isHeld("Sauter")` | une action, et non une touche : le joueur choisit la sienne, au clavier ou à la manette |
-| `play("ding.ogg")` | un son, placé dans l'espace (sons) |
+| `input().isDown("Sauter")` | une action, et non une touche : le joueur choisit la sienne, au clavier ou à la manette |
+| `playSound("sons/ding.ogg")` | un son, placé dans l'espace |
 
 **Et pour les foules**, des tableaux. Le même calcul coûte 80 fois moins dans quatre tableaux de nombres que dans des composants : 0,1 ms au lieu de 8 pour 100 000 objets. Les particules, l'herbe, une nuée d'oiseaux se feront donc ainsi,
 dans un seul composant qui les tient toutes. Le reste du jeu n'a pas à le savoir.

@@ -1,6 +1,8 @@
 // Le jeu, quand l'éditeur le fait tourner : dans son propre programme, sans fenêtre. Voir runtime/link.gp.
 //
 // Une faute du jeu, une boucle sans fin ou un arrêt du débogueur ne touchent ainsi que lui.
+import audio;
+import platform.controls;
 import platform.input;
 import platform.shared;
 import render.front;
@@ -23,7 +25,9 @@ class Guest {
         front = f;
         let v = View(f);
         view = v;
-        let w = newWorld(Input { }, v.files);
+        let input = Input { };
+        input.use(readControls(CONTROLS_FILE));
+        let w = newWorld(input, v.files);
         world = w;
         know(w);
         w.load(scene);
@@ -51,7 +55,8 @@ class Guest {
         for (let n in t.news) { follower.apply(n); }
         for (let c in t.changes) { if (let e = follower.find(c.id)) { applyChange(world, e, c); } }
         let start = clock();
-        if (t.seconds > 0) { advance(world, t.seconds); }
+        if (world.sounds is Mixer(m)) { m.isMuted = t.isMuted; }
+        if (t.seconds > 0) { advance(world, t.seconds); } else { world.sounds?.hold(); }
         let middle = clock();
         draw(t);
         let end = clock();

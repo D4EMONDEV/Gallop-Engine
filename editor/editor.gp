@@ -2,16 +2,19 @@
 //
 // Il ne connaît pas les classes du jeu : les sources lui en donnent les noms, les champs et les commentaires (guide.gp), et le jeu lui-même, une fois construit,
 // ce que contient un composant neuf. Le jeu que l'on essaie tourne dans son propre programme (play.gp) ; une faute n'arrête que lui.
+import audio;
 import core;
 import editor.bar;
 import editor.code.codes;
 import editor.code.page;
 import editor.code.tracker;
+import editor.controls;
 import editor.doc;
 import editor.docks;
 import editor.faults;
 import editor.files;
 import editor.guide;
+import editor.hearing;
 import editor.inspector;
 import editor.journal;
 import editor.known;
@@ -24,6 +27,7 @@ import editor.stage;
 import editor.steps;
 import editor.things;
 import maths.space;
+import platform.controls;
 import platform.screen;
 import platform.system;
 import platform.wire;
@@ -33,6 +37,7 @@ import scene;
 
 private let CHECK = 0.5;                    // tous les combien regarder si une source a changé, en secondes
 private let RESCUE = 20;                    // et mettre à l'abri ce qui n'est pas enregistré
+private let MOST_LEAVING = 2;               // combien à la fois
 private let GRACE = 2.0;                    // combien de temps gallop a pour ranger après un jeu suivi pas à pas
 private let WAIT = 0.009;                   // combien de temps une image attend celle du jeu, avant de montrer celle d'avant
 
@@ -67,6 +72,8 @@ class Editor {
     var elapsed: double = 0;
     var isStepped: bool = false;            // les poignées avancent par pas ; Ctrl fait l'inverse
     var isLazy: bool = false;               // ne construit le jeu que pour jouer, et non dès l'ouverture : pour les essais
+    let hearing: Hearing;                   // un son que l'on écoute sans jouer
+    var isMuted: bool;                      // le jeu se joue en silence
     var isHelped: bool = true;              // Gallop suit ce que l'on écrit : « gallop lsp » tourne à côté
     var elsewhere: (string) => void = path => openSource(path);                     // comment ouvrir une source dans un autre éditeur,
     var reach: (string) => void = path => { start(() => { open(path); }); };         // montrer un fichier ou un dossier hors d'ici,
@@ -101,7 +108,11 @@ class Editor {
     constructor(folder: string, name: string, isHidden: bool) {
         this.folder = folder;
         this.name = name;
-        fileList = Files(folder);
+        let h = Hearing { };
+        h.isSilent = isHidden;
+        hearing = h;
+        isMuted = isHidden;
+        fileList = Files(folder, f => h.isPlaying(f));
         codes = Codes(folder);
         let s = Screen("${name} - Gallop Engine", 1440, 860, isHidden);
         screen = s;
@@ -264,7 +275,7 @@ class Editor {
 
     // Le menu des nouveaux objets.
     method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "", "Objet modèle...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Objet modèle...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
             if (names[i] == "Objet modèle...") {
                 let all = files.filter(f => isTemplate(f));
@@ -272,7 +283,7 @@ class Editor {
                 ui.menu(x, y, 200, all.map(f => baseOf(f)), -1, k => addCopy(all[k], parent, null));
                 return;
             }
-            if (names[i] == "Fichier 3D...") { chooseFile(area(x, y, 200, ROW), false, f => addModel(f, parent, null)); return; }
+            if (names[i] == "Fichier 3D...") { chooseFile(area(x, y, 200, ROW), Sort.Model, f => addModel(f, parent, null)); return; }
             change("Ajouter « ${names[i]} »", "", () => {
                 match (names[i]) {
                     "Cube" => { added("Cube", parent, vec(1, 1, 1), ["Shape", "Solid"]); }
@@ -290,6 +301,7 @@ class Editor {
                         s.rough = 0.8;
                     }
                     "Zone" => { let e = added("Zone", parent, vec(2, 2, 2), ["Zone"]); if (parent == null) { e.place.y += 1; } }
+                    "Son" => { let e = added("Son", parent, vec(1, 1, 1), ["Speaker"]); if (parent == null) { e.place.y += 1; } }
                     "Lampe" => { let e = added("Lampe", parent, vec(1, 1, 1), ["Lamp"]); if (parent == null) { e.place.y += 3; } }
                     "Projecteur" => {
                         let e = added("Projecteur", parent, vec(1, 1, 1), ["Lamp"]);
@@ -317,6 +329,29 @@ class Editor {
             e.get<Figure>()!.file = file;
             if (at != null) { e.moveTo(at); }
         });
+    }
+
+    // Un objet qui fait entendre ce son. Il commence avec le jeu.
+    private method addSound(file: string, parent: Entity?, at: Vec3?) {
+        change("Ajouter « ${baseOf(file)} »", "", () => {
+            let e = added(baseOf(file), parent, vec(1, 1, 1), ["Speaker"]);
+            e.get<Speaker>()!.file = file;
+            if (at != null) { e.moveTo(at); }
+            if (parent == null) { e.place.y += 1; }
+        });
+    }
+
+    // Écoute ce son, ou le fait taire.
+    method hear(file: string) { hearing.toggle(stage.view.files, file); }
+
+    // Ce qui déclenche les commandes du jeu.
+    method askControls() {
+        try {
+            let box = ControlsBox(folder);
+            let wide = min(860, ui.width - 20);
+            let tall = min(620, ui.height - 20);
+            ui.open(area((ui.width - wide) / 2, (ui.height - tall) / 2, wide, tall), true, a => box.draw(this, a));
+        } catch (e: EngineError) { note(e.message, true); }
     }
 
     // Un exemplaire de cet objet modèle, posé sur ce que l'on montre.
@@ -435,10 +470,17 @@ class Editor {
         });
     }
 
-    // Un fichier du projet : une image, ou un modèle.
-    method chooseFile(a: Area, isPicture: bool, pick: (string) => void) {
-        let all = filesOf(folder).filter(f => if (isPicture) isImage(f) else isModel(f));
-        if (all.length == 0) { note(if (isPicture) "Le projet n'a aucune image : dépose un .png ou un .jpg dans la fenêtre" else "Le projet n'a aucun modèle : dépose un .glb, un .gltf ou un .obj dans la fenêtre", true); return; }
+    // Un fichier du projet : une image, un modèle ou un son.
+    method chooseFile(a: Area, sort: Sort, pick: (string) => void) {
+        let all = filesOf(folder).filter(f => isOf(f, sort));
+        if (all.length == 0) {
+            note(match (sort) {
+                Picture => "Le projet n'a aucune image : dépose un .png ou un .jpg dans la fenêtre";
+                Model => "Le projet n'a aucun modèle : dépose un .glb, un .gltf ou un .obj dans la fenêtre";
+                Sound => "Le projet n'a aucun son : dépose un .ogg ou un .wav dans la fenêtre";
+            }, true);
+            return;
+        }
         ui.menu(a.x, a.bottom() + 2, a.width, all, -1, i => pick(all[i]));
     }
 
@@ -501,6 +543,8 @@ class Editor {
             if (building == null) { build(); }
             return;
         }
+        // Qui lance et arrête sans cesse le pas à pas attend un peu : chaque gallop qui range encore derrière lui prend 240 Mo.
+        if (leaving.length >= MOST_LEAVING) { isWaiting = true; return; }
         isWaiting = false;
         // Le jeu lit les modèles dans leurs fichiers. Et depuis un modèle, on joue la dernière scène que l'on a ouverte.
         for (let d in docs.copy()) { if (d.isTemplate() && d.isChanged) { saveDoc(d); } }
@@ -516,6 +560,7 @@ class Editor {
         wantsSteps = false;
         let args = if (isStepped) codes.tracker.begin(scene) else ["--editor", scene];
         try { play = Play(if (isStepped) "gallop" else gameOf(root()), args, root(), text, ui.front, w => known.prepare(w, folder)); } catch (e: EngineError) { codes.tracker.end(); note(e.message, true); return; }
+        hearing.stop();
         world = play!.world;
         beforeCode = codes.front;
         codes.front = null;
@@ -570,7 +615,10 @@ class Editor {
     private method follow() {
         let t = codes.tracker;
         t.watch(this);
-        if (leaving.length > 0) { leaving = leaving.filter(l => l.play.isRunning() && clock() < l.until); }
+        if (leaving.length > 0) {
+            leaving = leaving.filter(l => l.play.isRunning() && clock() < l.until);
+            if (isWaiting && isBuilt && building == null && leaving.length < MOST_LEAVING) { launch(); }
+        }
         let p = play ?? return;
         p.hold(t.state is Halted or Starting);
         if (haltedPage != null && t.isAway()) {
@@ -878,6 +926,8 @@ class Editor {
         for (let p in codes.problems) { note(p, true); }
         codes.problems.clear();
         drops();
+        hearing.step();
+        if (let p = play) { p.isMuted = isMuted; }
         ui.begin();
         keys();
         let all = area(0, 0, ui.width, ui.height);
@@ -983,7 +1033,7 @@ class Editor {
     // Un fichier déposé dans la fenêtre rejoint le projet.
     private method drops() {
         for (let f in screen.dropped) {
-            let to = if (isImage(f)) "images/" else if (isModel(f)) "modeles/" else if (f.toLower().endsWith(".wav")) "sons/" else "";
+            let to = if (isImage(f)) "images/" else if (isModel(f)) "modeles/" else if (isSound(f)) "sons/" else "";
             if (to == "") { note("Je ne sais pas quoi faire de « ${f} »", true); continue; }
             createFolder(folder + to);
             let name = f.substring((f.lastIndexOf("/") ?? -1) + 1, f.length);
@@ -999,6 +1049,8 @@ class Editor {
     method openFile(f: string) {
         if (isScene(f) || isTemplate(f)) { openDoc(f); }
         else if (isModel(f)) { addModel(f, null, null); }
+        else if (isSound(f)) { hear(f); }
+        else if (f == CONTROLS_FILE) { askControls(); }
         else if (isCode(f) || isPlainText(f)) { codes.open(this, f, 0); }
         else { reach(folder + f); }
     }
@@ -1007,9 +1059,9 @@ class Editor {
     method dropFile(f: string, on: Entity?) {
         if (isScene(f)) { openDoc(f); return; }
         let e = on ?? stage.under(this);
-        if (isTemplate(f) || isModel(f)) {
+        if (isTemplate(f) || isModel(f) || isSound(f)) {
             let at = if (on == null) stage.touched(this) else null;
-            if (isTemplate(f)) { addCopy(f, on, at); } else { addModel(f, on, at); }
+            if (isTemplate(f)) { addCopy(f, on, at); } else if (isModel(f)) { addModel(f, on, at); } else { addSound(f, on, at); }
         } else if (isImage(f)) {
             if (e == null || !e.all().any(p => shown(p) is Shape)) { note("Tire cette image sur un objet qui a une forme", true); return; }
             choose(e, false);
@@ -1028,9 +1080,11 @@ class Editor {
         let acts: (() => void)[] = [];
         let add = (item: Item, act: () => void) => { items.push(item); acts.push(act); };
         let line = () => add(Item { name: "" }, () => { });
-        if (!isModel(f)) { add(Item { name: "Ouvrir" }, () => openFile(f)); }
+        if (isSound(f)) { add(Item { name: if (hearing.isPlaying(f)) "Arrêter" else "Écouter", sign: if (hearing.isPlaying(f)) Sign.Stop else Sign.Play }, () => hear(f)); }
+        else if (!isModel(f)) { add(Item { name: "Ouvrir" }, () => openFile(f)); }
         if (isTemplate(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addCopy(f, null, null)); }
         if (isModel(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addModel(f, null, null)); }
+        if (isSound(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addSound(f, null, null)); }
         if (isCode(f)) { add(Item { name: "Ouvrir dans un autre éditeur" }, () => elsewhere(folder + f)); }
         if (isImage(f)) { add(Item { name: "Coller sur l'objet choisi", sign: Sign.Picture, isActive: chosen().length > 0 }, () => change("Coller une image", "", () => { for (let e in chosen()) { cover(e, f); } })); }
         line();

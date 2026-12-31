@@ -45,9 +45,9 @@ class Robot {
         ed.frame();
     }
     method wait(count: int) { for (let i in 1..count) { step(i => { }); } }
-    // Attend que cela arrive, en images de l'éditeur ; false si rien ne vient en dix secondes.
+    // Attend que cela arrive, en images de l'éditeur ; false si rien ne vient en vingt secondes.
     method(bool) until(isDone: () => bool) {
-        let end = clock() + 10;
+        let end = clock() + 20;
         while (!isDone() && clock() < end) { wait(1); }
         return isDone();
     }

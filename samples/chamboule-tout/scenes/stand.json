@@ -1,0 +1,1994 @@
+{
+  "sky": {
+    "isReal": true,
+    "color": {
+      "Rgb": {
+        "red": 40,
+        "green": 46,
+        "blue": 60,
+        "alpha": 255
+      }
+    },
+    "sunHeight": 7,
+    "sunTurn": 215,
+    "hasShadows": true,
+    "ambient": 0.55,
+    "fog": 0,
+    "halo": 0.6,
+    "exposure": 1.1
+  },
+  "entities": [
+    {
+      "id": 1,
+      "name": "Pré",
+      "place": {
+        "x": 0,
+        "y": -0.5,
+        "z": 0
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 60,
+        "y": 1,
+        "z": 60
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 98,
+                "green": 132,
+                "blue": 74,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 2,
+      "name": "Comptoir",
+      "place": {
+        "x": 0,
+        "y": 0.5,
+        "z": 0
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 5.4,
+        "y": 1,
+        "z": 0.5
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 150,
+                "green": 102,
+                "blue": 62,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 3,
+      "name": "Tablette",
+      "place": {
+        "x": 0,
+        "y": 1.03,
+        "z": 0
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 5.7,
+        "y": 0.06,
+        "z": 0.75
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 196,
+                "green": 150,
+                "blue": 100,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 4,
+      "name": "Étagère",
+      "place": {
+        "x": 0,
+        "y": 0.95,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 2.3,
+        "y": 0.1,
+        "z": 0.8
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 196,
+                "green": 150,
+                "blue": 100,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 5,
+      "name": "Pied",
+      "place": {
+        "x": -1,
+        "y": 0.45,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.9,
+        "z": 0.6
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 150,
+                "green": 102,
+                "blue": 62,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 6,
+      "name": "Pied",
+      "place": {
+        "x": 1,
+        "y": 0.45,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.9,
+        "z": 0.6
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 150,
+                "green": 102,
+                "blue": 62,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 7,
+      "name": "Fond",
+      "place": {
+        "x": 0,
+        "y": 1.7,
+        "z": -7
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 6,
+        "y": 3.4,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 44,
+                "green": 62,
+                "blue": 110,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 8,
+      "name": "Côté",
+      "place": {
+        "x": -3,
+        "y": 1.1,
+        "z": -3.5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.1,
+        "y": 2.2,
+        "z": 6.9
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 52,
+                "green": 74,
+                "blue": 130,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 9,
+      "name": "Poteau",
+      "place": {
+        "x": -3,
+        "y": 1.6,
+        "z": 0
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.14,
+        "y": 3.2,
+        "z": 0.14
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 150,
+                "green": 102,
+                "blue": 62,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 10,
+      "name": "Côté",
+      "place": {
+        "x": 3,
+        "y": 1.1,
+        "z": -3.5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.1,
+        "y": 2.2,
+        "z": 6.9
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 52,
+                "green": 74,
+                "blue": 130,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 11,
+      "name": "Poteau",
+      "place": {
+        "x": 3,
+        "y": 1.6,
+        "z": 0
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.14,
+        "y": 3.2,
+        "z": 0.14
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Box",
+            "color": {
+              "Rgb": {
+                "red": 150,
+                "green": 102,
+                "blue": 62,
+                "alpha": 255
+              }
+            },
+            "matter": "Plain",
+            "rough": 0.8,
+            "power": 3,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        },
+        {
+          "kind": "Solid",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grip": 0.6,
+            "bounce": 0
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 12,
+      "name": "Toit",
+      "place": {
+        "x": 0,
+        "y": 3.35,
+        "z": -3.4
+      },
+      "turn": {
+        "x": -3,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "parts": [],
+      "children": [
+        {
+          "id": 13,
+          "name": "Bande",
+          "place": {
+            "x": -2.8,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 206,
+                    "green": 52,
+                    "blue": 46,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 14,
+          "name": "Bande",
+          "place": {
+            "x": -2.0999999999999996,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 238,
+                    "green": 232,
+                    "blue": 220,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 15,
+          "name": "Bande",
+          "place": {
+            "x": -1.4,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 206,
+                    "green": 52,
+                    "blue": 46,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 16,
+          "name": "Bande",
+          "place": {
+            "x": -0.7,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 238,
+                    "green": 232,
+                    "blue": 220,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 17,
+          "name": "Bande",
+          "place": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 206,
+                    "green": 52,
+                    "blue": 46,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 18,
+          "name": "Bande",
+          "place": {
+            "x": 0.7,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 238,
+                    "green": 232,
+                    "blue": 220,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 19,
+          "name": "Bande",
+          "place": {
+            "x": 1.4,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 206,
+                    "green": 52,
+                    "blue": 46,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 20,
+          "name": "Bande",
+          "place": {
+            "x": 2.0999999999999996,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 238,
+                    "green": 232,
+                    "blue": 220,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": 21,
+          "name": "Bande",
+          "place": {
+            "x": 2.8,
+            "y": 0,
+            "z": 0
+          },
+          "turn": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.7,
+            "y": 0.06,
+            "z": 7.6
+          },
+          "parts": [
+            {
+              "kind": "Shape",
+              "data": {
+                "isActive": true,
+                "form": "Box",
+                "color": {
+                  "Rgb": {
+                    "red": 206,
+                    "green": 52,
+                    "blue": 46,
+                    "alpha": 255
+                  }
+                },
+                "matter": "Plain",
+                "rough": 0.9,
+                "power": 3,
+                "hasGrid": false,
+                "picture": "",
+                "tiles": 1
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "Ampoule",
+      "place": {
+        "x": -2.7,
+        "y": 3.02,
+        "z": 0.1
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.12,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Ball",
+            "color": {
+              "Rgb": {
+                "red": 255,
+                "green": 214,
+                "blue": 120,
+                "alpha": 255
+              }
+            },
+            "matter": "Light",
+            "rough": 0.2,
+            "power": 4,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 23,
+      "name": "Ampoule",
+      "place": {
+        "x": -1.8,
+        "y": 3.02,
+        "z": 0.1
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.12,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Ball",
+            "color": {
+              "Rgb": {
+                "red": 255,
+                "green": 150,
+                "blue": 110,
+                "alpha": 255
+              }
+            },
+            "matter": "Light",
+            "rough": 0.2,
+            "power": 4,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 24,
+      "name": "Ampoule",
+      "place": {
+        "x": -0.9,
+        "y": 3.02,
+        "z": 0.1
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.12,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Ball",
+            "color": {
+              "Rgb": {
+                "red": 140,
+                "green": 220,
+                "blue": 255,
+                "alpha": 255
+              }
+            },
+            "matter": "Light",
+            "rough": 0.2,
+            "power": 4,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 25,
+      "name": "Ampoule",
+      "place": {
+        "x": 0,
+        "y": 3.02,
+        "z": 0.1
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.12,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Ball",
+            "color": {
+              "Rgb": {
+                "red": 255,
+                "green": 214,
+                "blue": 120,
+                "alpha": 255
+              }
+            },
+            "matter": "Light",
+            "rough": 0.2,
+            "power": 4,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 26,
+      "name": "Ampoule",
+      "place": {
+        "x": 0.9,
+        "y": 3.02,
+        "z": 0.1
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.12,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Ball",
+            "color": {
+              "Rgb": {
+                "red": 255,
+                "green": 150,
+                "blue": 110,
+                "alpha": 255
+              }
+            },
+            "matter": "Light",
+            "rough": 0.2,
+            "power": 4,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 27,
+      "name": "Ampoule",
+      "place": {
+        "x": 1.8,
+        "y": 3.02,
+        "z": 0.1
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.12,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Ball",
+            "color": {
+              "Rgb": {
+                "red": 140,
+                "green": 220,
+                "blue": 255,
+                "alpha": 255
+              }
+            },
+            "matter": "Light",
+            "rough": 0.2,
+            "power": 4,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 28,
+      "name": "Ampoule",
+      "place": {
+        "x": 2.7,
+        "y": 3.02,
+        "z": 0.1
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.12,
+        "y": 0.12,
+        "z": 0.12
+      },
+      "parts": [
+        {
+          "kind": "Shape",
+          "data": {
+            "isActive": true,
+            "form": "Ball",
+            "color": {
+              "Rgb": {
+                "red": 255,
+                "green": 214,
+                "blue": 120,
+                "alpha": 255
+              }
+            },
+            "matter": "Light",
+            "rough": 0.2,
+            "power": 4,
+            "hasGrid": false,
+            "picture": "",
+            "tiles": 1
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 29,
+      "name": "Lumière du stand",
+      "place": {
+        "x": 0,
+        "y": 2.2,
+        "z": -1.6
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "parts": [
+        {
+          "kind": "Lamp",
+          "data": {
+            "isActive": true,
+            "color": {
+              "Rgb": {
+                "red": 255,
+                "green": 220,
+                "blue": 175,
+                "alpha": 255
+              }
+            },
+            "power": 6,
+            "beam": 0,
+            "reach": 0,
+            "hasShadows": true
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 32,
+      "name": "Boîte",
+      "place": {
+        "x": -0.54,
+        "y": 1.21,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:32"
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 33,
+      "name": "Boîte",
+      "place": {
+        "x": -0.18,
+        "y": 1.21,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:33",
+            "changes": {
+              "1": {
+                "fields": {
+                  "0": {
+                    "color": {
+                      "Rgb": {
+                        "red": 236,
+                        "green": 232,
+                        "blue": 224,
+                        "alpha": 255
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 34,
+      "name": "Boîte",
+      "place": {
+        "x": 0.18,
+        "y": 1.21,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:34"
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 35,
+      "name": "Boîte",
+      "place": {
+        "x": 0.54,
+        "y": 1.21,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:35",
+            "changes": {
+              "1": {
+                "fields": {
+                  "0": {
+                    "color": {
+                      "Rgb": {
+                        "red": 236,
+                        "green": 232,
+                        "blue": 224,
+                        "alpha": 255
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 36,
+      "name": "Boîte",
+      "place": {
+        "x": -0.36,
+        "y": 1.63,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:36",
+            "changes": {
+              "1": {
+                "fields": {
+                  "0": {
+                    "color": {
+                      "Rgb": {
+                        "red": 236,
+                        "green": 232,
+                        "blue": 224,
+                        "alpha": 255
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 37,
+      "name": "Boîte",
+      "place": {
+        "x": 0,
+        "y": 1.63,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:37"
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 38,
+      "name": "Boîte",
+      "place": {
+        "x": 0.36,
+        "y": 1.63,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:38",
+            "changes": {
+              "1": {
+                "fields": {
+                  "0": {
+                    "color": {
+                      "Rgb": {
+                        "red": 236,
+                        "green": 232,
+                        "blue": 224,
+                        "alpha": 255
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 39,
+      "name": "Boîte",
+      "place": {
+        "x": -0.18,
+        "y": 2.05,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:39"
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 40,
+      "name": "Boîte",
+      "place": {
+        "x": 0.18,
+        "y": 2.05,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:40",
+            "changes": {
+              "1": {
+                "fields": {
+                  "0": {
+                    "color": {
+                      "Rgb": {
+                        "red": 236,
+                        "green": 232,
+                        "blue": 224,
+                        "alpha": 255
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 41,
+      "name": "Boîte",
+      "place": {
+        "x": 0,
+        "y": 2.4699999999999998,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.32,
+        "y": 0.42,
+        "z": 0.32
+      },
+      "parts": [
+        {
+          "kind": "copy of",
+          "data": {
+            "template": "objets/boite.json",
+            "ids": "1:41",
+            "changes": {
+              "1": {
+                "fields": {
+                  "0": {
+                    "color": {
+                      "Rgb": {
+                        "red": 236,
+                        "green": 232,
+                        "blue": 224,
+                        "alpha": 255
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 42,
+      "name": "Par terre",
+      "place": {
+        "x": 0,
+        "y": 0.3,
+        "z": -5
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 20,
+        "y": 0.6,
+        "z": 16
+      },
+      "parts": [
+        {
+          "kind": "Zone",
+          "data": {
+            "isActive": true,
+            "outline": "Same",
+            "size": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "middle": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            }
+          }
+        },
+        {
+          "kind": "Ground",
+          "data": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 43,
+      "name": "Orgue",
+      "place": {
+        "x": 5,
+        "y": 1.5,
+        "z": -3
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "parts": [
+        {
+          "kind": "Speaker",
+          "data": {
+            "isActive": true,
+            "file": "sons/orgue.ogg",
+            "volume": 0.45,
+            "tone": 1,
+            "reach": 25,
+            "isLooping": true,
+            "isOn": true
+          }
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 44,
+      "name": "Joueur",
+      "place": {
+        "x": 0,
+        "y": 0.9,
+        "z": 1.4
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "parts": [
+        {
+          "kind": "Walker",
+          "data": {
+            "isActive": true,
+            "body": {
+              "x": 0.6,
+              "y": 1.8,
+              "z": 0.6
+            },
+            "speed": 4.5,
+            "run": 1.7,
+            "jump": 6,
+            "gravity": 18,
+            "sensitivity": 0.12
+          }
+        },
+        {
+          "kind": "Eye",
+          "data": {
+            "isActive": true,
+            "height": 0.7,
+            "pitch": 0,
+            "angle": 70
+          }
+        },
+        {
+          "kind": "Thrower",
+          "data": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": 45,
+      "name": "Score",
+      "place": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "turn": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "parts": [
+        {
+          "kind": "Score",
+          "data": {}
+        }
+      ],
+      "children": []
+    }
+  ]
+}

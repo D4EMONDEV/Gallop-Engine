@@ -13,6 +13,9 @@ method(bool) isImage(f: string) { let l = f.toLower(); return l.endsWith(".png")
 method(bool) isModel(f: string) { let l = f.toLower(); return l.endsWith(".glb") || l.endsWith(".gltf") || l.endsWith(".obj"); }
 method(bool) isSound(f: string) { let l = f.toLower(); return l.endsWith(".wav") || l.endsWith(".ogg"); }
 method(bool) isCode(f: string) { return f.endsWith(".gp"); }
+// Ce qu'un réglage attend.
+enum Sort { Picture, Model, Sound }
+method(bool) isOf(f: string, s: Sort) { return match (s) { Picture => isImage(f); Model => isModel(f); Sound => isSound(f); }; }
 // Un texte que l'éditeur sait aussi montrer.
 method(bool) isPlainText(f: string) { return !isScene(f) && !isTemplate(f) && [".toml", ".md", ".txt", ".json", ".csv", ".glsl", ".vert", ".frag"].any(e => f.toLower().endsWith(e)); }
 
@@ -43,7 +46,9 @@ class Files {
     private var here: string = "";          // le dossier que l'on voit ; vide pour celui du projet
     private let closed: bool[string] = [];  // les dossiers repliés
 
-    constructor(folder: string) { pictures = Pictures(folder); }
+    private let isHeard: (string) => bool;  // écoute-t-on ce son ?
+
+    constructor(folder: string, isHeard: (string) => bool) { pictures = Pictures(folder); this.isHeard = isHeard; }
 
     // Montre ce fichier, et le choisit.
     method reveal(f: string) { picked = f; here = folderOf(f); wanted = ""; }
@@ -171,10 +176,10 @@ class Files {
     private method file(ed: Editor, f: string, a: Area) {
         let ui = ed.ui;
         // Le nom d'un code garde sa fin, qui le distingue d'un modèle du même nom.
-        tile(ui, "file ${f}", if (isTemplate(f) || isScene(f) || isImage(f) || isModel(f)) baseOf(f) else nameIn(f), a, f == picked);
+        tile(ui, "file ${f}", if (isTemplate(f) || isScene(f) || isImage(f) || isModel(f) || isSound(f)) baseOf(f) else nameIn(f), a, f == picked);
         face(ui, f, area(a.x + 6, a.y + 6, 96, 96));
         ui.explain(a, "${f}\n${if (isScene(f)) "Un double clic l'ouvre" else if (isTemplate(f)) "Un double clic l'ouvre ; tire-le dans la scène pour en poser un exemplaire"
-            else if (isImage(f)) "Tire-la sur un objet pour la coller dessus" else if (isModel(f)) "Tire-le dans la scène pour l'y poser"
+            else if (isImage(f)) "Tire-la sur un objet pour la coller dessus" else if (isModel(f)) "Tire-le dans la scène pour l'y poser" else if (isSound(f)) "Un double clic l'écoute ; tire-le dans la scène pour l'y poser"
             else if (isCode(f)) "Un double clic l'ouvre ; tire-le sur un objet pour lui donner ses composants" else "Un double clic l'ouvre"}");
         if (ui.wasRightClicked(a)) { picked = f; ed.askFile(f, ui.x, ui.y); return; }
         if (ui.wasClicked(a)) { picked = f; }
@@ -187,7 +192,7 @@ class Files {
         let image = pictures.of(f) ?? {
             let look = signFor(f);
             ui.box(a, Ink.Raised.color(), 5);
-            ui.sign(look.sign, a, a.width * 0.36, look.ink.color());
+            ui.sign(if (isSound(f) && isHeard(f)) Sign.Stop else look.sign, a, a.width * 0.36, look.ink.color());
             return;
         };
         let k = min(a.width / image.width, a.height / image.height);

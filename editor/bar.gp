@@ -101,6 +101,8 @@ class Bar {
                 line();
                 add(Item { name: if (isStill) "Jouer" else "Arrêter", sign: if (isStill) Sign.Play else Sign.Stop, keys: "F5" }, () => { if (ed.isRunning()) { ed.stop(); } else { ed.launch(); } });
                 add(Item { name: "Jouer pas à pas", sign: Sign.Next, isActive: isStill }, () => ed.launchSteps());
+                add(Item { name: "Jouer sans le son", isOn: ed.isMuted }, () => { ed.isMuted = !ed.isMuted; });
+                add(Item { name: "Commandes du jeu...", sign: Sign.Pad }, () => ed.askControls());
                 add(Item { name: "Reconstruire", isActive: !ed.isBuilding() }, () => ed.build());
                 line();
                 add(Item { name: "Ouvrir le dossier", sign: Sign.Folder }, () => ed.openFolder());

@@ -9,6 +9,7 @@ import asset.files;
 import maths.space;
 import physics.piece;
 import physics.rigid;
+import platform.controls;
 import scene;
 
 // Les composants de ce fichier, pour un monde qui doit savoir les lire ; et de quoi les faire bouger.
@@ -72,14 +73,15 @@ private let STEEP = 0.64;                   // une pente de plus de cinquante de
 private let EDGE = 0.3;                     // le bord d'une marche porte encore, tant qu'il n'est pas trop de côté
 private let STEP = 0.35;                    // une marche plus haute non plus
 private let LOW = 0.12;                     // ce qui est plus bas s'enjambe toujours
+private let SPIN = 170.0;                    // de combien le manche d'une manette le tourne en une seconde, en degrés
 private let HEAVY = 80.0;                   // ce que pèse un marcheur
 
-// Quelqu'un que l'on dirige à la première personne : ZQSD ou les flèches, la souris, Espace pour sauter et Maj pour courir. Il monte les marches et les
-// pentes, et pousse ce qui n'est pas trop lourd.
+// Quelqu'un que l'on dirige à la première personne : ZQSD ou les flèches, la souris, Espace pour sauter et Maj pour courir ; ou une manette.
+// Il monte les marches et les pentes, et pousse ce qui n'est pas trop lourd.
 class Walker extends Touchable {
     var body: Vec3 = Vec3 { x: 0.6, y: 1.8, z: 0.6 };       // la place qu'il prend, arrondie
     var speed: double = 4.5;                // en mètres par seconde
-    var run: double = 1.7;                  // combien de fois plus vite avec Maj
+    var run: double = 1.7;                  // combien de fois plus vite quand il court
     var jump: double = 6;                   // sa vitesse vers le haut quand il saute : 6 le lève d'un mètre
     var gravity: double = 18;               // de combien sa chute accélère
     var sensitivity: double = 0.12;         // en degrés par pixel de la souris
@@ -95,15 +97,15 @@ class Walker extends Touchable {
         let me = entity();
         let input = world().input;
         let look = input.look();
-        me.turn.y -= look[0] * sensitivity;
-        if (let eye = me.get<Eye>()) { eye.pitch = max(-89, min(89, eye.pitch - look[1] * sensitivity)); }
+        me.turn.y -= look[0] * sensitivity + input.between(LOOK_LEFT, LOOK_RIGHT) * SPIN * seconds;
+        if (let eye = me.get<Eye>()) { eye.pitch = max(-89, min(89, eye.pitch - look[1] * sensitivity - input.between(LOOK_UP, LOOK_DOWN) * SPIN * seconds)); }
 
-        let wish = facing(me.turn.y, 0).times(input.ahead()).plus(facing(me.turn.y - 90, 0).times(input.side())).unit()
-            .times(speed * (if (input.isDown(Key.Shift)) run else 1));
+        let way = facing(me.turn.y, 0).times(input.ahead()).plus(facing(me.turn.y - 90, 0).times(input.side()));
+        let wish = way.times(speed * (if (input.isDown(RUN)) run else 1) / max(1, way.length()));
         let grip = min(1, seconds * (if (isDown) 14 else 3));       // en l'air, on se dirige moins bien
         velocity.x += (wish.x - velocity.x) * grip;
         velocity.z += (wish.z - velocity.z) * grip;
-        let isJumping = isDown && input.isDown(Key.Space);
+        let isJumping = isDown && input.isDown(JUMP);
         if (isJumping) { velocity.y = jump; isDown = false; }
         velocity.y -= gravity * seconds;
         if (world().forces is Rigid(rigid)) { move(me, rigid, seconds, isJumping); } else { me.moveTo(me.worldPlace().plus(velocity.times(seconds))); }

@@ -7,8 +7,10 @@
 //         g.world.load("scenes/depart.json");
 //         g.run();
 //     }
+import audio;
 import core;
 import native.vulkan;
+import platform.controls;
 import platform.screen;
 import render.front;
 import render.vulkan.device;
@@ -34,7 +36,9 @@ class Game {
         front = f;
         let v = View(f);
         view = v;
+        s.input.use(readControls(CONTROLS_FILE));
         world = newWorld(s.input, v.files);
+        if (isHidden && world.sounds is Mixer(m)) { m.isMuted = true; }
     }
 
     method(string) cardName() { return front.card.name; }

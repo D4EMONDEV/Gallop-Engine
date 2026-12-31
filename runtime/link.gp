@@ -46,6 +46,7 @@ struct Ask {
     seconds: double;                        // 0 : le jeu est en pause
     camera: Camera? = null;                 // null : par l'œil du joueur
     touches: Touches = Touches { };
+    isMuted: bool = false;
     chosen: int[] = [];                     // les objets dont l'éditeur veut l'état
     news: News[] = [];                      // ce que l'on y a ajouté ou retiré à la main, dans l'ordre
     changes: Change[] = [];
