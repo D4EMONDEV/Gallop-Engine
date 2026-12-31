@@ -143,6 +143,8 @@ class Things {
             if (ui.input.isDown(Key.Shift) && ed.chosen().length > 0) { ed.chooseTo(e); } else if (isMore || !isMine) { ed.choose(e, isMore); }
         }
         ui.hold("object ${e.id}", a);
+        // Pris parmi plusieurs, il les emmène ; un simple clic ne garde que lui.
+        if (isMine && ed.doc.chosen.length > 1 && ui.wasTapped("object ${e.id}") && !ui.input.isDown(Key.Control) && !ui.input.isDown(Key.Shift)) { ed.choose(e, false); }
         if (let f = Files.carried(ui)) {
             if (a.has(ui.x, ui.y) && !isScene(f)) { ui.frame(a, Ink.Blue.color(), 6); if (ui.wasDropped()) { ed.dropFile(f, e); } }
         }

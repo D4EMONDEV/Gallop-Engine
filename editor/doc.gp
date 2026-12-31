@@ -8,8 +8,8 @@ import scene;
 private let MOST_UNDO = 200;                // combien de changements s'annulent,
 private let MOST_TEXT = 200000000;          // et la place que prennent toutes leurs copies, en lettres
 
-// Comment était ce monde avant un changement.
-private struct Before { what: string; key: string; scene: string; time: double; }
+// Comment était ce monde avant un changement, et ce que l'on y avait choisi.
+private struct Before { what: string; key: string; scene: string; chosen: int[]; time: double; }
 
 // Ce que l'on garde d'un onglet d'une fois à l'autre.
 struct SavedDoc {
@@ -39,7 +39,7 @@ class Doc {
     method touch(what: string, key: string) {
         let last = if (undo.length > 0) undo.last() else null;
         if (key != "" && last != null && last.key == key && last.what == what && clock() - last.time < 1.5) { undo[undo.length - 1].time = clock(); return; }
-        undo.push(Before { what: what, key: key, scene: world.copyText(), time: clock() });
+        undo.push(Before { what: what, key: key, scene: world.copyText(), chosen: chosen.copy(), time: clock() });
         var size = undo.map(b => b.scene.length).sum();
         while (undo.length > MOST_UNDO || undo.length > 1 && size > MOST_TEXT) { size -= undo[0].scene.length; undo.removeAt(0); }
         redo.clear();
@@ -53,15 +53,19 @@ class Doc {
     private method(string?) goBack(from: Before[], to: Before[]) {
         if (from.length == 0) { return null; }
         let b = from.pop();
-        to.push(Before { what: b.what, key: "", scene: world.copyText(), time: 0 });
-        world.fromText(b.scene);
+        to.push(Before { what: b.what, key: "", scene: world.copyText(), chosen: chosen.copy(), time: 0 });
+        restore(b);
         edits++;
         isChanged = true;
         return b.what;
     }
 
     // Le dernier changement ne se peut pas : comme s'il n'avait pas eu lieu.
-    method refuse() { if (undo.length > 0) { world.fromText(undo.pop().scene); } }
+    method refuse() { if (undo.length > 0) { restore(undo.pop()); } }
+    private method restore(b: Before) {
+        world.fromText(b.scene);
+        chosen = b.chosen.filter(id => world.find(id) != null);
+    }
 
     // Un fichier a changé de nom : ce monde le suit, et ses annulations aussi.
     method follow(from: string, to: string) {

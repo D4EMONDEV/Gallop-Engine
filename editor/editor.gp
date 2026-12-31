@@ -52,7 +52,9 @@ class Editor {
     var elapsed: double = 0;
     var isStepped: bool = false;            // les poignées avancent par pas ; Ctrl fait l'inverse
     var isLazy: bool = false;               // ne construit le jeu que pour jouer, et non dès l'ouverture : pour les essais
-    var edit: (string, int) => void = (path, line) => openSource(path, line);       // comment ouvrir une source, à cette ligne
+    var edit: (string, int) => void = (path, line) => openSource(path, line);       // comment ouvrir une source, à cette ligne,
+    var reach: (string) => void = path => { start(() => { open(path); }); };         // montrer un fichier ou un dossier hors d'ici,
+    var discard: (string) => bool = path => moveToTrash(path);                      // et mettre un fichier à la corbeille
     let docks: Docks = Docks { };
     var files: string[] = [];               // ceux du projet
     var isPaused: bool = false;
@@ -313,7 +315,8 @@ class Editor {
     method(bool) isDifferent(e: Entity) { return world.textOf(e).contains("\"changes\":") || world.textOf(e).contains("\"gone\":"); }
 
     method askTemplate(e: Entity) {
-        askName("Garder « ${e.name} » comme modèle", "pièce, sapin...", e.name.toLower(), s => {
+        askName("Garder « ${e.name} » comme modèle", "pièce, sapin...", e.name.toLower(), "Garder", s => {
+            if (!isFileName(s)) { return; }
             let file = "objets/${s}.json";
             if (fileExists(folder + file)) { note("« ${file} » existe déjà", true); return; }
             change("En faire un modèle", "", () => { choose(world.toTemplate(e, file), false); });
@@ -395,7 +398,15 @@ class Editor {
         ui.menu(a.x, a.bottom() + 2, a.width, all, -1, i => pick(all[i]));
     }
 
-    private method askName(title: string, hint: string, first: string, done: (string) => void) {
+    // Un nom que tous les systèmes acceptent pour un fichier ; sinon, le dit.
+    private method(bool) isFileName(s: string) {
+        if (!s.any(c => "/\\:*?\"<>|".contains(c)) && !s.startsWith(".") && !s.endsWith(".")) { return true; }
+        note("« ${s} » ne peut pas nommer un fichier : ni point au début ou à la fin, ni / \\ : * ? \" < > |", true);
+        return false;
+    }
+
+    // `verb` : ce que dit le bouton.
+    private method askName(title: string, hint: string, first: string, verb: string, done: (string) => void) {
         var name = first;
         ui.open(area(ui.width / 2 - 200, ui.height / 2 - 70, 400, 128), true, a => {
             ui.label(a.inner(16).atTop(ROW), title, NORMAL, Ink.Text.color());
@@ -403,13 +414,13 @@ class Editor {
             let now = ui.valueOf("ask", name).trim();
             let row = area(a.right() - 212, a.y + 86, 196, 28);
             if (ui.button(row.share(1, 2, 8), "Annuler") || ui.input.wasPressed(Key.Escape)) { ui.close(); return; }
-            if (ui.button(row.share(0, 2, 8), "Créer", true, now != "") || now != "" && ui.input.wasPressed(Key.Enter)) { ui.close(); done(now); }
+            if (ui.button(row.share(0, 2, 8), verb, true, now != "") || now != "" && ui.input.wasPressed(Key.Enter)) { ui.close(); done(now); }
         });
         ui.focus("ask");
     }
 
     method askNewPart() {
-        askName("Un nouveau composant : une classe, dans un fichier à elle", "Door, Enemy...", "", s => {
+        askName("Un nouveau composant : une classe, dans un fichier à elle", "Door, Enemy...", "", "Créer", s => {
             var name = "";
             for (let word in s.split(" ")) { for (let i, c in word) { if (isLetter(c)) { name += if (i == 0) c.toUpper() else c; } } }
             let file = name.toLower() + ".gp";
@@ -458,6 +469,7 @@ class Editor {
         world = play!.world;
         isPaused = false;
         meter.restart();
+        wrong = "";
         faults.all = faults.all.filter(f => f.isAdvice);
         stage.isGame = world.every<Eye>().length > 0;
         if (!stage.isGame) { note("Aucun objet n'a d'œil (Eye) : le jeu se voit par la caméra de l'éditeur", false); }
@@ -485,7 +497,8 @@ class Editor {
         if (let t = p.silence()) { Stage.hint(ui, a.aboveBottom(34), "Le jeu ne répond pas depuis ${floor(t)} secondes. F5 l'arrête."); }
     }
 
-    private var wrongAt: double = -10;      // quand le jeu s'est plaint pour la dernière fois
+    private var wrongAt: double = -10;      // quand le jeu s'est plaint pour la dernière fois,
+    private var wrong: string = "";         // et tout ce qu'il a dit alors, depuis qu'il tourne
 
     // Ce que le jeu écrit va dans le journal ; et s'il s'arrête, on revient à la scène.
     private method listen() {
@@ -494,12 +507,12 @@ class Editor {
         p.read(0);
         for (let s in p.said) { note(s, false); }
         p.said.clear();
-        let wrong = p.complaints();
-        if (wrong.length > 0) { note(wrong.join("\n"), true); wrongAt = clock(); }
+        let said = p.complaints().join("\n");
+        if (said != "") { note(said, true); wrong += said + "\n"; wrongAt = clock(); }
         if (!isOver) { return; }
         // La faute s'écrit un peu avant que le programme ne finisse : elle a pu arriver à l'image d'avant.
         let isWrong = clock() - wrongAt < 1;
-        if (isWrong) { faults.all.pushAll(faultsIn(notes.text())); docks.show(Panel.Faults); }
+        if (isWrong) { faults.all.pushAll(faultsIn(wrong)); docks.show(Panel.Faults); }
         note(if (isWrong) "Le jeu s'est arrêté sur cette faute. La scène n'a pas changé." else "Le jeu s'est arrêté.", isWrong);
         stop();
     }
@@ -575,7 +588,7 @@ class Editor {
         ui.open(area(ui.width / 2 - 210, ui.height / 2 - 60, 420, 112), true, a => {
             ui.label(a.inner(16).atTop(ROW), text, NORMAL, Ink.Text.color());
             let row = area(a.x + 16, a.bottom() - 42, a.width - 32, 28);
-            if (ui.button(row.share(0, 3, 8), "Enregistrer", true, true)) { ui.close(); for (let d in lost) { saveDoc(d); } then(); return; }
+            if (ui.button(row.share(0, 3, 8), "Enregistrer", true, true)) { ui.close(); for (let d in lost) { saveDoc(d); } if (!lost.any(d => d.isChanged)) { then(); } return; }
             if (ui.button(row.share(1, 3, 8), "Ne pas enregistrer")) { ui.close(); then(); return; }
             if (ui.button(row.share(2, 3, 8), "Annuler") || ui.input.wasPressed(Key.Escape)) { ui.close(); }
         });
@@ -801,7 +814,7 @@ class Editor {
         if (isScene(f) || isTemplate(f)) { openDoc(f); }
         else if (isModel(f)) { addModel(f, null, null); }
         else if (isCode(f)) { edit(folder + f, 1); }
-        else { let path = folder + f; start(() => { open(path); }); }
+        else { reach(folder + f); }
     }
 
     // Pose ce fichier là où est la souris, ou sur cet objet : un modèle dans la scène, une image sur une forme, les composants d'un code sur un objet.
@@ -838,7 +851,7 @@ class Editor {
         add(Item { name: "Renommer...", isActive: isMine && !isRunning() }, () => askRename(f));
         add(Item { name: "Mettre à la corbeille...", isActive: isMine && !isRunning() }, () => askTrash(f));
         line();
-        add(Item { name: "Montrer son dossier", sign: Sign.Folder }, () => { let d = folder + folderOf(f); start(() => { open(d); }); });
+        add(Item { name: "Montrer son dossier", sign: Sign.Folder }, () => reach(folder + folderOf(f)));
         ui.menu(x, y, 210, items, i => acts[i]());
     }
     // De même, dans le vide.
@@ -855,7 +868,8 @@ class Editor {
     private static method(string) moduleOf(f: string) { return f.substring(0, f.length - 3).replace("/", "."); }
 
     private method askRename(f: string) {
-        askName("Un autre nom pour « ${baseOf(f)} »", "", baseOf(f), s => {
+        askName("Un autre nom pour « ${baseOf(f)} »", "", baseOf(f), "Renommer", s => {
+            if (!isFileName(s)) { return; }
             let to = (if (folderOf(f) == "") "" else folderOf(f) + "/") + s + f.substring(f.lastIndexOf(".")!, f.length);
             if (to != f) { renameFile(f, to); }
         });
@@ -889,7 +903,7 @@ class Editor {
         });
     }
     private method trash(f: string) {
-        if (!moveToTrash(folder + f)) { note("Impossible de mettre « ${f} » à la corbeille", true); return; }
+        if (!discard(folder + f)) { note("Impossible de mettre « ${f} » à la corbeille", true); return; }
         // Son onglet n'a plus de quoi s'enregistrer.
         if (let d = docs.find(d => d.path == f)) { d.isChanged = false; if (docs.length > 1) { close(d); } else { d.path = ""; } }
         if (fileList.picked == f) { fileList.picked = ""; }
@@ -898,7 +912,7 @@ class Editor {
         note("${f} est à la corbeille", false);
     }
 
-    method openFolder() { let f = root(); start(() => { open(f); }); }
+    method openFolder() { reach(root()); }
 
     // Colle cette image sur la forme d'un objet, que sa classe soit du moteur ou du jeu.
     private method cover(e: Entity, picture: string) {
@@ -911,7 +925,8 @@ class Editor {
     }
 
     method newScene() {
-        askName("Une nouvelle scène", "niveau 1", "", s => {
+        askName("Une nouvelle scène", "niveau 1", "", "Créer", s => {
+            if (!isFileName(s)) { return; }
             let file = "scenes/${s}.json";
             if (fileExists(folder + file)) { note("« ${file} » existe déjà", true); return; }
             insert(blank(file));

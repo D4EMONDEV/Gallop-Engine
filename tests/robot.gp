@@ -26,6 +26,8 @@ class Robot {
         e.elapsed = 1 / 60.0;
         e.isLazy = true;
         e.edit = (path, line) => { };
+        e.reach = path => { };
+        e.discard = path => deleteFile(path);
         e.ui.places = [];
         openIn(e);
         wait(2);

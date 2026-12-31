@@ -279,6 +279,8 @@ class Ui {
     // La souris a-t-elle vraiment bougé depuis qu'elle tient quelque chose ?
     method(bool) isDragging() { return held != null && hasDragged; }
     method(bool) wasDropped() { return held != null && hasDragged && input.wasReleased(MouseButton.Left); }
+    // Relâché là où on l'avait pris, sans l'avoir tiré.
+    method(bool) wasTapped(id: string) { return held == id && !hasDragged && input.wasReleased(MouseButton.Left); }
     method(string) heldId() { return held ?? ""; }
 
     method show(p: Pointer) { pointer = p; }

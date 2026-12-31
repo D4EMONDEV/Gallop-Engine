@@ -114,7 +114,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 56 | une variable qui s'appelle `new` ne peut pas être suivie de `is` | `let new = ...; if (new is Object) { }` : « « new » est de trop : le nom de la classe suffit. Solution : écris « is(...) » ». Gallop croit lire la création d'un objet d'une classe `is` ; partout ailleurs, `new` est un nom comme un autre — **corrigé** |
 | 57 | `x ?? exit(0)` est refusé | « Cet appel ne renvoie aucune valeur. » `?? return`, `?? continue` et `?? throw` passent, alors que `exit` ne revient pas non plus ; il faut un `if` — **corrigé** |
 | 60 | copier un tableau de struct ne copie pas les tableaux qui sont dans ces struct | `docks.copy()` : deux éditeurs partageaient la liste des panneaux de chaque côté, et fermer un panneau dans l'un le fermait dans l'autre. Rien ne le laisse voir ; il faut `docks.map(d => d with { panels: d.panels.copy() })` |
-| 61 | `gallop run fichier.gp -- x` donne aussi « -- » au programme | tout ce qui suit le fichier est au programme, alors que `gallop run -- x` retire le sien. Le programme a cherché un dossier nommé « -- » |
+| 61 | `gallop run fichier.gp -- x` donne aussi « -- » au programme | tout ce qui suit le fichier est au programme, alors que `gallop run -- x` retire le sien. Le programme a cherché un dossier nommé « -- » — **corrigé** |
 | 62 | un `pow` dont l'exposant est négatif n'arrête le programme que ce jour-là | `pow(10, floor(log10(pas)))` marche tant que le pas dépasse 1 : un essai l'a trouvé, sur un curseur qui va de 0 à 1. Le message est très bon ; `pow(10.0, ...)` suffit |
 
 ### Messages d'erreur qui pourraient aider davantage

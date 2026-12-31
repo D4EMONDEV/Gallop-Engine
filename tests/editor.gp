@@ -135,6 +135,12 @@ test "ajouter un projecteur, qui éclaire vers le bas ou du côté où on le tou
 
 test "demander un nom : créer, ou renoncer" {
     robot(r => {
+        // Un nom que Windows ou Linux refuserait n'est pas pris.
+        r.tap("Nouvelle scène");
+        r.type("a/b");
+        r.key(13);
+        check(r.journal().contains("ne peut pas nommer un fichier") && r.ed.docs.length == 1);
+        r.tap("tab Fichiers");
         let file = r.folder + "/door.gp";
         r.tap("Nouveau code");
         check(r.ed.ui.hasPopup());
