@@ -94,6 +94,13 @@ class Orders {
         s.layout = READY;
     }
 
+    // Copie une image dans une réserve.
+    method copy(s: Sheet, to: Store) {
+        move(s, TAKEN);
+        copyOther(s.code, s.width, s.height, to);
+        settle();
+    }
+
     // Copie l'image d'une fenêtre, rangée pour cela, dans une réserve.
     method copyOther(image: int, width: int, height: int, to: Store) {
         stores.push(to);

@@ -137,9 +137,9 @@ class Inspector {
         let isFolded = folded[kind] ?? false;
         let name = area(head.x + 4, head.y, head.width - 60, head.height);
         ui.label(name.atLeft(16), if (isFolded) "▸" else "▾", SMALL, Ink.Pale.color());
-        ui.label(name.afterLeft(16), titleOf(kind), NORMAL, if (p is Unknown) Ink.Bad.color() else if (p.isActive) Ink.Text.color() else Ink.Faint.color());
+        ui.label(name.afterLeft(16), titleOf(kind), NORMAL, if (info == null) Ink.Bad.color() else if (p.isActive) Ink.Text.color() else Ink.Faint.color());
         if (let i = info) { ui.explain(name, i.help); }
-        if (p is Unknown) { ui.explain(name, "Le jeu n'a plus cette classe : ses réglages sont gardés tels quels"); }
+        if (info == null) { ui.explain(name, "Le jeu n'a plus cette classe : ses réglages sont gardés tels quels"); }
         if (ui.wasClicked(name)) { folded[kind] = !isFolded; }
         let change = (what: string, field: string, value: Json) => {
             let data = ed.world.dataOf(p);

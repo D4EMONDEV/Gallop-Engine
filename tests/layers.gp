@@ -15,7 +15,8 @@ private method(string[]) faults(file: string, text: string) {
         let module = start(name, ".");
         // Seuls la fenêtre et le dessin parlent à l'ordinateur ; runtime.gp ne fait qu'attraper les refus de Vulkan.
         if (module == "native") {
-            let isRight = if (name == "native.sdl") file.startsWith("platform/") else file.startsWith("render/vulkan/") || file is "render/front.gp" or "runtime.gp";
+            let isRight = if (name == "native") file.startsWith("platform/") || file.startsWith("render/vulkan/")
+                else if (name == "native.sdl") file.startsWith("platform/") else file.startsWith("render/vulkan/") || file is "render/front.gp" or "runtime.gp";
             if (!isRight) { found.push("${file} se sert de ${name}"); }
             continue;
         }

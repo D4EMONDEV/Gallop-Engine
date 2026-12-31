@@ -1,10 +1,12 @@
 // L'éditeur : une scène que l'on assemble, que l'on règle et que l'on essaie sur-le-champ.
 //
-// Il est compilé avec le jeu, dont il connaît ainsi toutes les classes : voir project.gp, qui écrit et lance ce programme.
+// Il ne connaît pas les classes du jeu : les sources lui en donnent les noms, les champs et les commentaires (guide.gp), et le jeu lui-même, une fois construit,
+// ce que contient un composant neuf. Le jeu que l'on essaie tourne dans son propre programme (play.gp) ; une faute n'arrête que lui.
 import core;
 import editor.guide;
 import editor.inspector;
 import editor.panels;
+import editor.play;
 import editor.project;
 import editor.stage;
 import maths.space;
@@ -12,45 +14,43 @@ import platform.input;
 import platform.screen;
 import platform.system;
 import runtime.kinds;
-import runtime;
 import scene;
 
 private let MOST_UNDO = 200;                // combien de changements s'annulent,
 private let MOST_TEXT = 200000000;          // et la place que prennent toutes leurs copies de la scène, en lettres
 private let CHECK = 0.5;                    // tous les combien regarder si une source a changé, en secondes
-let AGAIN = 42;                             // le code de fin qui demande d'être relancé, parce que le jeu a changé
+private let RESCUE = 20;                    // et mettre à l'abri une scène qui n'est pas enregistrée
+private let WAIT = 0.009;                   // combien de temps une image attend celle du jeu, avant de montrer celle d'avant
 
 // Comment était la scène avant un changement.
 private struct Before { what: string; key: string; scene: string; time: double; }
 
 private struct Note { text: string; isBad: bool; time: string; }
 
-// Ce que l'éditeur garde quand il se relance.
+// Ce que l'éditeur garde d'une fois à l'autre.
 struct Session {
     scene: string = "";                     // le chemin de la scène
-    content: string = "";                   // et ce qu'elle contenait, enregistrée ou non
-    isChanged: bool = false;
+    content: string = "";                   // ce qu'elle contenait, si elle n'est pas enregistrée ; vide si elle l'est
     camera: Camera = Camera { place: vec(9, 7, 13), yaw: 35, pitch: -22 };
     chosen: int[] = [];
     left: double = 250;
     right: double = 320;
     bottom: double = 170;
-    message: string = "";                   // ce qui a arrêté l'éditeur, la fois d'avant
 }
 
 class Editor {
     let screen: Screen;
     let ui: Ui;
-    let guide: Guide = Guide { };
+    var guide: Guide = Guide { };
     let stage: Stage;
     let folder: string;                     // le dossier du projet, avec un / à la fin
     let name: string;
-    var world: World;                       // celui que l'on voit : la scène, ou le jeu en cours
+    var world: World;                       // celui que l'on voit : la scène, ou le reflet du jeu en cours
+    var play: Play? = null;                 // le jeu en cours
     var elapsed: double = 0;
     var isStepped: bool = false;            // les poignées avancent par pas ; Ctrl fait l'inverse
-    var code: int = 0;                      // le code de fin
+    var isLazy: bool = false;               // ne construit le jeu que pour jouer, et non dès l'ouverture : pour les essais
     var edit: (string, int) => void = (path, line) => openSource(path, line);       // comment ouvrir une source, à cette ligne
-    private let know: (World) => void;
     private let inspector: Inspector = Inspector { };
     private var edited: World;              // la scène
     private var isPaused: bool = false;
@@ -70,14 +70,19 @@ class Editor {
     private var filesAt: double = 0;        // quand les relire
     private var dates: string = "";         // celles des sources
     private var building: Task<int>? = null;
+    private var isBuilt: bool = false;      // le jeu construit est celui des sources d'aujourd'hui
+    private var isWaiting: bool = false;    // on veut jouer dès qu'il le sera
+    private var parts: Json[string] = [];   // ce que contient un composant neuf de chaque classe du jeu
+    private var edits: int = 0;             // combien de fois la scène a changé
+    private var rescued: int = 0;           // où elle en était la dernière fois qu'elle a été mise à l'abri
+    private var rescueAt: double = 0;
     private var isQuitting: bool = false;
     private var times: double[] = [];       // les dernières images, pour les compter
     private var renaming: int? = null;
 
-    constructor(folder: string, name: string, know: (World) => void, isHidden: bool) {
+    constructor(folder: string, name: string, isHidden: bool) {
         this.folder = folder;
         this.name = name;
-        this.know = know;
         let s = Screen("${name} - Gallop Engine", 1440, 860, isHidden);
         screen = s;
         let u = Ui(s);
@@ -88,15 +93,37 @@ class Editor {
         edited = w;
         prepare(w);
         stage.view.files.folder = folder;
-        guide.readEngine();
-        for (let f in sources()) { guide.read(f, readFile(folder + f) ?? ""); }
-        dates = datesNow();
+        learn();
     }
 
-    private method prepare(w: World) {
-        know(w);
-        w.isPatient = true;
-        w.hear = s => note(s, false);
+    // Apprend à ce monde à lire les composants du jeu.
+    private method prepare(w: World) { w.foreign = (kind, data) => strange(kind, data); }
+
+    private method(Component) strange(kind: string, data: Json) {
+        let whole = complete(kind, data);
+        let ours = guide.oursOf(kind);
+        var twin: Component? = null;
+        if (ours != null) { try { twin = world.read(ours, whole); } catch (e: JsonError) { } }
+        return Unknown(kind, whole, twin);
+    }
+
+    // Les champs de cette classe tels qu'ils sont aujourd'hui, avec les valeurs gardées dans la scène.
+    private method(Json) complete(kind: string, data: Json) {
+        let fresh = parts[kind] ?? return data;
+        if (!(fresh is Object) || !(data is Object)) { return data; }
+        let whole = parseJson(toJson(fresh));
+        let fields = whole.fields();
+        for (let name, value in data.fields()) { if (fields[name] != null) { fields[name] = value; } }
+        return whole;
+    }
+
+    // Relit ce que les sources, et le jeu construit, disent des composants.
+    private method learn() {
+        let g = Guide { };
+        g.readEngine();
+        for (let f in sources()) { g.read(f, readFile(folder + f) ?? ""); }
+        guide = g;
+        try { parts = parseJson(readFile(folder + ".engine/parts.json") ?? "{}").fields(); } catch (e: JsonError) { parts = []; }
     }
 
     // --- Les fichiers du projet ---
@@ -104,7 +131,7 @@ class Editor {
     private method(string[]) sources() { return filesOf(folder).filter(f => f.endsWith(".gp")); }
     private method(string) datesNow() {
         var text = "";
-        for (let f in sources()) { if (!(f is "components.gp" or "edit.gp")) { text += "${f} ${string(fileDate(folder + f) ?? now())}\n"; } }
+        for (let f in sources()) { if (f != "components.gp") { text += "${f} ${string(fileDate(folder + f) ?? now())}\n"; } }
         return text;
     }
 
@@ -116,6 +143,9 @@ class Editor {
         if (isBad) { tab = 1; }
         ui.reveal("notes", notes.length * 19.0, 19, bottom - 40);
     }
+
+    // Tout ce qu'il contient, sauf ce qu'il dit à chaque scène ouverte.
+    method(string) journal() { return notes.map(n => n.text).filter(t => !t.endsWith(" objets")).join("\n"); }
 
     // --- Ce qui est choisi ---
 
@@ -150,9 +180,15 @@ class Editor {
     method change(what: string, key: string, action: () => void) {
         let last = if (undo.length > 0) undo.last() else null;
         let isSame = key != "" && last != null && last.key == key && clock() - last.time < 1.5;
-        if (isRunning()) { attempt(action); return; }        // pendant le jeu, un réglage n'est qu'un essai
+        if (isRunning()) { attempt(() => nudge(action)); return; }          // pendant le jeu, un réglage n'est qu'un essai
         if (isSame) { undo[undo.length - 1].time = clock(); } else { touch(what, key); }
         attempt(action);
+    }
+
+    // Change les objets choisis, sans le retenir : le changement a déjà commencé.
+    method nudge(action: () => void) {
+        edits++;
+        if (let p = play) { p.change(chosen(), action); } else { action(); }
     }
 
     // Retient la scène telle qu'elle est : un changement commence.
@@ -163,6 +199,7 @@ class Editor {
         var size = undo.map(b => b.scene.length).sum();
         while (undo.length > MOST_UNDO || undo.length > 1 && size > MOST_TEXT) { size -= undo[0].scene.length; undo.removeAt(0); }
         redo.clear();
+        edits++;
         isChanged = true;
         title();
     }
@@ -176,6 +213,7 @@ class Editor {
         let b = from.pop();
         to.push(Before { what: b.what, key: "", scene: world.copyText(), time: 0 });
         world.fromText(b.scene);
+        edits++;
         isChanged = true;
         title();
         note("${verb} : ${b.what.toLower()}", false);
@@ -253,9 +291,8 @@ class Editor {
     // Un composant à ajouter : ceux du jeu d'abord.
     method askPart(a: Area, pick: (string) => void) {
         let own = guide.parts(false).map(k => k.name);
-        let known = world.known().map(k => k.name);
         let ours = guide.parts(true).map(k => k.name);
-        let all = own.filter(k => known.contains(k)) + (if (own.length > 0) [""] else []) + ours + ["", "Nouveau composant..."];
+        let all = own + (if (own.length > 0) [""] else []) + ours + ["", "Nouveau composant..."];
         ui.menu(a.x, a.bottom() + 2, a.width, all.map(k => if (k == "" || k.endsWith("...")) k else titleOf(k)), -1, i => {
             if (all[i].endsWith("...")) { askNewPart(); } else { pick(all[i]); }
         });
@@ -300,32 +337,70 @@ class Editor {
                 }
 
                 """);
-            note("${file} est prêt. L'éditeur se relance dès que tu l'enregistres.", false);
+            note("${file} est prêt. Le jeu se reconstruit dès que tu l'enregistres.", false);
             edit(folder + file, 1);
         });
     }
 
     // --- Jouer ---
 
+    // Joue, dès que le jeu est construit tel que le disent les sources.
     method launch() {
         if (isRunning()) { return; }
-        keep("");                           // si le jeu s'arrête sur une faute, l'éditeur reprendra ici
-        let w = newWorld(screen.input);
-        prepare(w);
-        try { w.fromText(edited.copyText()); } catch (e: EngineError) { note(e.message, true); return; }
-        w.begin();
-        world = w;
+        filesAt = 0;
+        watch();                            // une source vient peut-être de changer
+        if (!isBuilt) {
+            isWaiting = true;
+            if (building == null) { build(); }
+            return;
+        }
+        isWaiting = false;
+        let text = edited.copyText();
+        writeFile(folder + ".engine/play.json", text);
+        try { play = Play(gameOf(root()), root(), ".engine/play.json", text, ui.front, w => prepare(w)); } catch (e: EngineError) { note(e.message, true); return; }
+        world = play!.world;
         isPaused = false;
-        stage.isGame = w.every<Eye>().length > 0;
+        stage.isGame = world.every<Eye>().length > 0;
         if (!stage.isGame) { note("Aucun objet n'a d'œil (Eye) : le jeu se voit par la caméra de l'éditeur", false); }
         screen.hold(stage.isGame);
     }
 
     method stop() {
+        isWaiting = false;
         if (!isRunning()) { return; }
+        play = null;
         world = edited;
         screen.hold(false);
     }
+
+    // Demande au jeu son image pour ce cadre, et montre la dernière. `eye` : la caméra de l'éditeur, ou null pour l'œil du joueur.
+    method show(p: Play, a: Area, eye: Camera?) {
+        let k = screen.scale();
+        if (eye == null && !ui.isWriting()) { p.hear(ui.input, (ui.x - a.x) * k, (ui.y - a.y) * k); } else { p.hearNothing(); }
+        p.ask(round(a.width * k), round(a.height * k), k, if (isPaused) 0 else elapsed, eye, chosenIds);
+        p.draw(round(a.x * k), round(a.y * k));
+        if (let t = p.silence()) { Stage.hint(ui, a.aboveBottom(34), "Le jeu ne répond pas depuis ${floor(t)} secondes. F5 l'arrête."); }
+    }
+
+    private var wrongAt: double = -10;      // quand le jeu s'est plaint pour la dernière fois
+
+    // Ce que le jeu écrit va dans le journal ; et s'il s'arrête, on revient à la scène.
+    private method listen() {
+        let p = play ?? return;
+        let isOver = !p.isRunning();
+        p.read(0);
+        for (let s in p.said) { note(s, false); }
+        p.said.clear();
+        let wrong = p.complaints();
+        if (wrong.length > 0) { note(wrong.join("\n"), true); wrongAt = clock(); }
+        if (!isOver) { return; }
+        // La faute s'écrit un peu avant que le programme ne finisse : elle a pu arriver à l'image d'avant.
+        let isWrong = clock() - wrongAt < 1;
+        note(if (isWrong) "Le jeu s'est arrêté sur cette faute. La scène n'a pas changé." else "Le jeu s'est arrêté.", isWrong);
+        stop();
+    }
+
+    private method(string) root() { return folder.substring(0, folder.length - 1); }
 
     // --- Les scènes ---
 
@@ -364,47 +439,71 @@ class Editor {
         });
     }
 
-    // --- Se relancer quand le jeu change ---
+    // --- Reprendre où l'on en était ---
 
-    // Garde de quoi reprendre exactement ici.
-    private method keep(message: string) {
+    // Garde de quoi reprendre exactement ici. Une scène qui n'est pas enregistrée est gardée elle aussi, si on le demande.
+    method keep(hasScene: bool) {
         createFolder(folder + ".engine");
-        writeFile(folder + ".engine/session.json", toJson(Session { scene: path, content: edited.copyText(), isChanged: isChanged, camera: stage.camera, chosen: chosenIds,
-            left: left, right: right, bottom: bottom, message: message }));
+        writeFile(folder + ".engine/session.json", toJson(Session { scene: path, content: if (hasScene && isChanged) edited.copyText() else "", camera: stage.camera,
+            chosen: chosenIds, left: left, right: right, bottom: bottom }));
+        rescued = edits;
+        rescueAt = clock() + RESCUE;
     }
+
+    // De temps en temps, quand rien ne bouge : si l'éditeur s'arrête sans prévenir, une panne de courant par exemple, il ne manquera que quelques secondes.
+    private method rescue() {
+        if (isChanged && edits != rescued && clock() > rescueAt && !ui.input.isMouseDown(MouseButton.Left) && !isRunning()) { keep(true); }
+    }
+
+    method(bool) hasScene() { return path != ""; }
 
     method resume(s: Session) {
         left = s.left;
         right = s.right;
         bottom = s.bottom;
         stage.camera = s.camera;
-        if (s.scene == "") { return; }
-        path = s.scene;
-        try { edited.fromText(s.content); } catch (e: EngineError) { note(e.message, true); }
+        if (s.content != "") {
+            path = s.scene;
+            try { edited.fromText(s.content); } catch (e: EngineError) { note(e.message, true); return; }
+            isChanged = true;
+            title();
+            note("L'éditeur s'était arrêté sans enregistrer « ${path} » : la voici telle qu'elle était", true);
+        } else if (s.scene != "" && fileExists(folder + s.scene)) { load(s.scene); }
         chosenIds = s.chosen;
-        isChanged = s.isChanged;
-        title();
-        if (s.message != "") { note(s.message, true); }
+    }
+
+    // --- Construire le jeu ---
+
+    private method build() {
+        isBuilt = false;
+        dates = datesNow();
+        let here = root();
+        building = start(() => project.build(here));
     }
 
     private method watch() {
         if (let b = building) {
             if (!b.isDone()) { return; }
             building = null;
-            if (b.wait() == 0) { keep(""); code = AGAIN; screen.isOpen = false; return; }
-            note(readFile(folder + ".engine/build.txt") ?? "Le jeu ne se construit pas", true);
+            let isDone = b.wait() == 0;
+            learn();
+            if (!isDone) { isWaiting = false; note(readFile(folder + ".engine/build.txt") ?? "Le jeu ne se construit pas", true); return; }
+            isBuilt = true;
+            edited.fromText(edited.copyText());         // ses composants ont peut-être d'autres champs
+            if (isWaiting) { launch(); } else if (hasChanged) { note(if (isRunning()) "Le jeu est prêt : relance-le pour voir ce qui a changé" else "Le jeu est prêt", false); }
             return;
         }
         if (clock() < filesAt) { return; }
         filesAt = clock() + CHECK;
         files = filesOf(folder);
         let now = datesNow();
-        if (now == dates || isRunning()) { return; }
-        dates = now;
-        note("Une source a changé : le jeu se reconstruit", false);
-        let here = folder;
-        building = start(() => build(here));
+        if (now == dates) { return; }
+        if (dates == "" && isLazy) { dates = now; return; }
+        hasChanged = dates != "";           // à l'ouverture, le jeu se construit sans que l'on en parle
+        if (hasChanged) { note("Une source a changé : le jeu se reconstruit", false); }
+        build();
     }
+    private var hasChanged: bool = false;
 
     // --- Une image ---
 
@@ -416,18 +515,22 @@ class Editor {
             elapsed = min(now - last, 0.1);
             last = now;
             frame();
-            if (!screen.isOpen && code == 0 && !isQuitting) {
+            if (!screen.isOpen && !isQuitting) {
                 if (!isChanged) { break; }
                 screen.isOpen = true;
                 stop();
                 unlessLost(() => { isQuitting = false; isChanged = false; screen.isOpen = false; });
             }
         }
+        stop();
+        keep(false);
     }
 
     method frame() {
+        let until = clock() + WAIT;
         watch();
-        if (isRunning() && !isPaused) { advance(world, elapsed); }
+        listen();
+        rescue();
         for (let p in stage.view.files.problems) { note(p, true); }
         stage.view.files.problems.clear();
         drops();
@@ -446,6 +549,7 @@ class Editor {
         bar(all.atTop(42));
         status(all.atBottom(24));
         borders(middle, centre);
+        if (let p = play) { p.read(until); }
         ui.end();
     }
 
@@ -544,9 +648,12 @@ class Editor {
         ui.rect(a.atTop(1), Ink.Line.color());
         times.push(clock());
         while (times.length > 0 && times.last() - times[0] > 1) { times.removeAt(0); }
-        ui.label(area(a.x + 12, a.y, a.width - 300, a.height), if (building != null) "Construction..." else if (isRunning()) "Le jeu tourne : ce que tu règles maintenant ne sera pas gardé" else "Clic droit pour voler, F pour se rapprocher, Ctrl + D pour dupliquer, Suppr pour effacer",
+        ui.label(area(a.x + 12, a.y, a.width - 300, a.height), if (building != null) (if (isWaiting) "Le jeu se construit, puis se lance..." else "Le jeu se construit...") else if (isRunning()) "Le jeu tourne : ce que tu règles maintenant ne sera pas gardé" else "Clic droit pour voler, F pour se rapprocher, Ctrl + D pour dupliquer, Suppr pour effacer",
             SMALL, (if (isRunning()) Ink.Hot else Ink.Faint).color());
-        ui.label(area(a.right() - 260, a.y, 250, a.height), "${world.all().length} objets    ${times.length} images par seconde", SMALL, Ink.Faint.color());
+        let speed = if (let p = play) "Une image du jeu : ${shortTime(p.played + p.drawn)} ms    " else "";
+        let count = "${speed}${world.all().length} objets    ${times.length} images par seconde";
+        let wide = ui.textWidth(count, SMALL) + 12;
+        ui.label(area(a.right() - wide, a.y, wide, a.height), count, SMALL, Ink.Faint.color());
     }
 
     // --- À gauche : les objets ---
@@ -718,7 +825,7 @@ class Editor {
         }
         if (ui.button(area(a.right() - 276, a.y + 5, 118, 22), "Nouvelle scène")) { unlessLost(() => newScene()); }
         if (ui.button(area(a.right() - 152, a.y + 5, 142, 22), "Nouveau composant")) { askNewPart(); }
-        let shown = files.filter(f => isScene(f) || isImage(f) || isModel(f) || f.endsWith(".gp") && !(f is "components.gp" or "edit.gp"));
+        let shown = files.filter(f => isScene(f) || isImage(f) || isModel(f) || f.endsWith(".gp") && f != "components.gp");
         let columns = max(1, int((inside.width - 16) / 210));
         ui.scroll("files", inside, ceil(double(shown.length) / columns) * 28.0 + 8, (offset, b) => {
             for (let i, f in shown) { file(f, area(b.x + 10 + i % columns * 210, b.y + 4 + i / columns * 28 - offset, 204, 25)); }
@@ -736,8 +843,18 @@ class Editor {
         if (!ui.wasClicked(a)) { return; }
         if (isScene(f)) { if (f != path) { unlessLost(() => load(f)); } }
         else if (isModel(f)) { change("Ajouter un modèle", "", () => { added(baseOf(f), null, vec(1, 1, 1), ["Figure"]).get<Figure>()!.file = f; }); }
-        else if (isImage(f)) { change("Coller une image", "", () => { for (let e in chosen()) { if (let s = e.get<Shape>()) { s.picture = f; } } }); }
+        else if (isImage(f)) { change("Coller une image", "", () => { for (let e in chosen()) { paste(e, f); } }); }
         else { edit(folder + f, 1); }
+    }
+
+    // Colle cette image sur la forme d'un objet, que sa classe soit du moteur ou du jeu.
+    private method paste(e: Entity, picture: string) {
+        for (let i, p in e.all().copy()) {
+            if (!(shown(p) is Shape)) { continue; }
+            let data = world.dataOf(p);
+            data.fields()["picture"] = Json.Text(picture);
+            e.replace(i, world.read(world.kindOf(p), data));
+        }
     }
 
     method newScene() {
@@ -771,6 +888,9 @@ private method(Source?) sourceIn(text: string) {
     if (parts.length < 2 || !parts[0].endsWith(".gp")) { return null; }
     return Source { file: parts[0], line: parts[1].trim().toInt() ?? return null };
 }
+
+// « 3.14159 » devient « 3.1 ».
+private method(string) shortTime(x: double) { return "${round(x * 10) / 10.0}"; }
 
 // À part, pour ne pas figer l'éditeur.
 private method openSource(path: string, line: int) { start(() => { openAt(path, line); }); }

@@ -217,9 +217,29 @@ test "un composant inconnu est nommé, ou gardé tel quel par l'éditeur" {
     try { newWorld(Input { }).fromText(text); } catch (e: EngineError) { message = e.message; }
     check(message.contains("« Spin »"));
     let patient = newWorld(Input { });
-    patient.isPatient = true;
+    patient.foreign = (kind, data) => Unknown(kind, data, null);
     patient.fromText(text);
     check(patient.toText() == text);
+}
+
+// Une classe du jeu qui hérite d'une classe du moteur.
+private class Gem extends Shape { var worth: int = 5; }
+
+test "un composant inconnu qui hérite d'une forme en montre une" {
+    let w = emptyWorld();
+    w.know<Gem>("Gem");
+    w.add("Rubis", vec(0, 0, -5)).add(Gem { form: Form.Ball, color: Color.Red, worth: 50 });
+    let text = w.toText();
+    let other = newWorld(Input { });
+    other.foreign = (kind, data) => Unknown(kind, data, fromJson<Shape>(data));
+    other.fromText(text);
+    let e = other.find("Rubis")!;
+    check(e.all()[0] is Unknown && e.get<Shape>()!.form == Form.Ball && other.every<Shape>().length == 1);
+    check(abs(hit(e, vec(0, 0, 0), vec(0, 0, -1), Files { })! - 4.5) < 1e-9);
+    check(other.toText() == text);
+    // Ses données se copient avant de se changer.
+    other.dataOf(e.all()[0]).fields()["worth"] = Json.Int(1);
+    check(other.toText() == text);
 }
 
 test "un rayon touche ce qui est devant lui" {

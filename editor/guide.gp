@@ -82,6 +82,17 @@ class Guide {
         return false;
     }
 
+    // Le composant du moteur dont il hérite, de près ou de loin ; null s'il n'hérite d'aucun, ou s'il est lui-même du moteur.
+    method(string?) oursOf(name: string) {
+        var k = kinds[name] ?? return null;
+        if (k.isOurs) { return null; }
+        for (let i in 1..50) {
+            k = kinds[k.base] ?? return null;
+            if (k.isOurs) { return if (k.isAbstract) null else k.name; }
+        }
+        return null;
+    }
+
     // Les champs de ce composant, ceux dont il hérite d'abord.
     method(FieldInfo[]) fieldsOf(name: string) {
         let k = kinds[name] ?? return [];
@@ -147,6 +158,7 @@ test "le guide lit les composants, leurs champs et leurs commentaires" {
     check(g.field("Boss", "life")!.help == "ses points de vie");
     check(g.field("Boss", "goal")!.help == "Où il va : \"là-bas\"");
     check(g.field("Boss", "mood")!.type == "Mood");
+    check(g.oursOf("Boss") == "Walker" && g.oursOf("Walker") == null && g.oursOf("Other") == null && g.oursOf("Absent") == null);
     check(g.enums["Mood"] == ["Calm", "Angry", "Asleep"]);
     check(g.enums["Shape"] == null);
     check(g.isPart("Boss") && !g.isPart("Hidden") && !g.isPart("Other"));

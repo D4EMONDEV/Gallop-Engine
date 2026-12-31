@@ -9,6 +9,8 @@
 //         front.text(20, 20, "Bonjour !", 24, Color.White);
 //         front.show();
 //     }
+//
+// Sans fenêtre, front.develop() prend la place de front.show(), et donne les pixels au programme.
 import native.vulkan;
 import render.vulkan.device;
 import render.vulkan.memory;
@@ -18,6 +20,7 @@ import render.vulkan.window;
 
 private let FOR_FORMS = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
 private let TO_FILL = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+private let TO_SEND = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 private let PLACING = VK_SHADER_STAGE_VERTEX_BIT;           // les étapes d'un shader : placer les coins, colorier
 private let COLORING = VK_SHADER_STAGE_FRAGMENT_BIT;
 
@@ -142,9 +145,12 @@ class Front {
     var isUncapped: bool = false;           // plus vite que l'écran, pour mesurer
     var background: Color = Color.Black;
     let card: Card;
-    private let surface: Surface;
+    private let surface: Surface?;          // null : il n'y a pas de fenêtre
     private let came: int;                  // le signal qu'une image de la fenêtre est libre
     private var chain: Chain? = null;
+    private var paper: Sheet? = null;       // sans fenêtre, où dessiner,
+    private var album: Store? = null;       // et où le programme lit les pixels
+    private var mail: Store? = null;        // par où passent les images de send()
     private var photoPath: string? = null;
 
     private let lookForm: Handle;
@@ -170,11 +176,11 @@ class Front {
     private var right: double = 0;
     private var bottom: double = 0;
 
-    // `open` reçoit l'instance de Vulkan, et donne la surface de la fenêtre.
-    constructor(open: (int) => int) {
+    // `open` reçoit l'instance de Vulkan, et donne la surface de la fenêtre. null : il n'y en a pas.
+    constructor(open: ((int) => int)?) {
         let c = Card();
         card = c;
-        surface = Surface(c, open);
+        surface = if (open == null) null else Surface(c, open);
         came = vkCreateSemaphore(c.device.code, VkSemaphoreCreateInfo { });
         let f = c.form([LOOK], COLORING);
         lookForm = f;
@@ -286,6 +292,16 @@ class Front {
 
     // --- Des images ---
 
+    // Remplit cette image, au plus une fois par image de la fenêtre : `write` en range les pixels à l'adresse qu'il reçoit, comme les donne develop().
+    method send(to: Sheet, write: (int) => void) {
+        let size = to.width * to.height * 4;
+        if (mail == null || mail!.size != size) { mail = Store(card, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, Home.Written); }
+        let from = mail!;
+        write(from.place());
+        card.later(o => o.fill(to, from));
+    }
+    method(Sheet) blank(width: int, height: int) { return Sheet(card, width, height, COLORS, TO_FILL, 1, 1); }
+
     // Une image à cette taille. Elle est donnée à la carte la première fois.
     method image(image: Image, x: double, y: double, width: double, height: double) { this.image(image, x, y, width, height, Color.White); }
 
@@ -336,7 +352,7 @@ class Front {
 
     private method(Chain) renew() {
         card.rest();
-        let c = Chain(surface, chain?.code ?? 0, width, height, isUncapped);
+        let c = Chain(surface!, chain?.code ?? 0, width, height, isUncapped);
         chain = c;
         return c;
     }
@@ -349,38 +365,67 @@ class Front {
         var free = c.next(came);
         if (free == null) { c = renew(); free = c.next(came); }
         let i = free ?? return;
-        letters.send(card);
-        if (count * FORM * 4 > store.size) { store = Store(card, count * FORM * 8, FOR_FORMS, Home.Written); }
-        store.put(data, 0, count * FORM);
-        if (painting == null || paintingFormat != c.format) {
-            painting = card.flat(vertex, fragment, forms, c.format, FORM * 4);
-            paintingFormat = c.format;
-        }
-        let album = if (photoPath == null) null else Store(card, c.width * c.height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, Home.Read);
+        prepare(c.format);
+        let shot = if (photoPath == null) null else Store(card, c.width * c.height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, Home.Read);
         card.run(o => {
             o.moveOther(c.images[i], VK_IMAGE_LAYOUT_UNDEFINED, DRAWN);
-            o.beginFlat(c.views[i], c.width, c.height, [background.red() / 255.0, background.green() / 255.0, background.blue() / 255.0, 1]);
-            o.use(PAINT, painting!);
-            o.tell(forms, PLACING, 0, [float(c.width), float(c.height)]);
-            o.list(0, store);
-            for (let r in runs) {
-                o.give(PAINT, forms, 0, r.table);
-                o.scatter(4, r.count, r.first);
-            }
-            o.end();
-            if (let a = album) {
+            paint(o, c.views[i], c.width, c.height);
+            if (let a = shot) {
                 o.moveOther(c.images[i], DRAWN, TAKEN);
                 o.copyOther(c.images[i], c.width, c.height, a);
                 o.settle();
                 o.moveOther(c.images[i], TAKEN, SHOWN);
             } else { o.moveOther(c.images[i], DRAWN, SHOWN); }
         }, came, c.ready[i]);
-        if (let a = album) { develop(a, c); }
+        if (let a = shot) { savePhoto(a, c); }
         if (!c.show(i)) { renew(); }
         clean();
     }
 
-    private method develop(from: Store, c: Chain) {
+    // Sans fenêtre : les pixels de tout ce qui a été dessiné depuis begin(), bleu, vert, rouge et un quatrième octet. Ils ne valent que jusqu'à la suivante.
+    method(Store) develop() {
+        var p = paper;
+        if (p == null || p.width != width || p.height != height) {
+            paper = null;                   // sa mémoire est rendue avant d'en prendre une autre
+            album = null;
+            p = Sheet(card, width, height, COLORS, TO_SEND, 1, 1);
+            paper = p;
+            album = Store(card, width * height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, Home.Read);
+        }
+        prepare(COLORS);
+        card.run(o => {
+            o.move(p!, DRAWN);
+            paint(o, p!.view, width, height);
+            o.copy(p!, album!);
+        });
+        clean();
+        return album!;
+    }
+
+    // Donne à la carte ce dont paint se servira.
+    private method prepare(format: int) {
+        letters.send(card);
+        if (count * FORM * 4 > store.size) { store = Store(card, count * FORM * 8, FOR_FORMS, Home.Written); }
+        store.put(data, 0, count * FORM);
+        if (painting == null || paintingFormat != format) {
+            painting = card.flat(vertex, fragment, forms, format, FORM * 4);
+            paintingFormat = format;
+        }
+    }
+
+    private method paint(o: Orders, view: int, width: int, height: int) {
+        o.beginFlat(view, width, height, [background.red() / 255.0, background.green() / 255.0, background.blue() / 255.0, 1]);
+        o.use(PAINT, painting!);
+        o.tell(forms, PLACING, 0, [float(width), float(height)]);
+        o.list(0, store);
+        for (let r in runs) {
+            o.give(PAINT, forms, 0, r.table);
+            o.scatter(4, r.count, r.first);
+        }
+        o.end();
+    }
+
+    private method savePhoto(from: Store, c: Chain) {
         let isBlueFirst = c.format == VK_FORMAT_B8G8R8A8_UNORM;
         let picture = Canvas(c.width, c.height);
         picture.setPixels(from.pixels().map(p => 0xFF000000 | (if (isBlueFirst) p else (p & 0xFF) << 16 | p & 0xFF00 | p >> 16 & 0xFF)));

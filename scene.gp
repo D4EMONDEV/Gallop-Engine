@@ -53,12 +53,25 @@ abstract class Component {
     method begin() { if (!hasStarted && isPlaying()) { hasStarted = true; start(); } }
 }
 
-// Un composant dont le jeu n'a plus la classe. L'éditeur garde ce qu'il contenait.
+// Un composant dont ce programme-ci n'a pas la classe : l'éditeur n'a pas celles d'un jeu. Il garde ce qu'il contient, sans rien en faire.
 class Unknown extends Component {
     let kind: string;
     let data: Json;
-    constructor(kind: string, data: Json) { this.kind = kind; this.data = data; }
+    let twin: Component?;                   // si sa classe hérite d'une classe du moteur, ce qu'il en montre : une forme, une lampe...
+
+    constructor(kind: string, data: Json, twin: Component?) {
+        this.kind = kind;
+        this.data = data;
+        this.twin = twin;
+        if (data is Object(fields)) { if (let v = fields["isActive"]) { if (v is Bool(isOn)) { isActive = isOn; } } }
+    }
+
+    override method join(e: Entity) { super.join(e); twin?.join(e); }
+    override method leave() { super.leave(); twin?.leave(); }
 }
+
+// Ce que montre ce composant : lui-même, sauf pour un Unknown.
+method(Component) shown(p: Component) { return if (p is Unknown(u)) u.twin ?? p else p; }
 
 class Entity {
     let id: int;                            // le même dans le fichier de la scène, et pendant le jeu
@@ -98,6 +111,7 @@ class Entity {
     // Son composant de cette classe : e.get<Shape>() ; null s'il n'en a pas.
     method(T?) get<T>() {
         for (let p in parts) { if (p is T(found)) { return found; } }
+        for (let p in parts) { if (p is Unknown) { if (shown(p) is T(found)) { return found; } } }
         return null;
     }
 
@@ -218,10 +232,12 @@ private struct SavedWorld { sky: Sky; entities: SavedEntity[]; }
 class World {
     let input: Input;
     var sky: Sky = Sky { };
-    var isPatient: bool = false;            // un composant inconnu devient un Unknown, au lieu d'arrêter la lecture : pour l'éditeur
     var hasGone: bool = false;
+    var changes: int = 0;                   // combien de fois un objet ou un composant est arrivé ou parti
+    var isShadow: bool = false;             // le reflet d'un monde qui est dans un autre programme : ses propres objets ont des numéros négatifs
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
     var hear: ((string) => void)? = null;   // qui écoute ce que disent les composants
+    var foreign: ((string, Json) => Component)? = null;         // que faire d'un composant d'une classe inconnue ; null : c'est une faute
     private var roots: Entity[] = [];
     private var flat: Entity[]? = null;     // tous les objets, chacun avant ceux qu'il porte
     private var running: Component[]? = null;       // et tous leurs composants, dans le même ordre
@@ -229,6 +245,7 @@ class World {
     private let named: Entity[string] = []; // les objets que l'on a cherchés par leur nom
     private let kinds: Kind[] = [];
     private var lastId: int = 0;
+    private var lowestId: int = 0;
     private var next: string? = null;       // la scène demandée par un composant
 
     constructor(input: Input) {
@@ -300,13 +317,14 @@ class World {
     private method(Group<T>) groupOf<T>() {
         for (let g in groups) { if (g is Group<T>(known)) { return known; } }
         let g = Group<T> { };
-        for (let p in components()) { if (p is T(t)) { g.parts.push(t); g.same.push(p); } }
+        for (let p in components()) { if (shown(p) is T(t)) { g.parts.push(t); g.same.push(p); } }
         groups.push(g);
         return g;
     }
 
     // Un objet ou un composant arrive ou s'en va : ce que l'on savait ne vaut plus. Qui suivait une de ces listes finit son tour avec l'ancienne.
     method change() {
+        changes++;
         flat = null;
         running = null;
         if (groups.length > 0) { groups.clear(); }
@@ -335,7 +353,11 @@ class World {
         e.forget();
     }
 
-    method(int) freshId() { lastId++; return lastId; }
+    method(int) freshId() {
+        if (isShadow) { lowestId--; return lowestId; }
+        lastId++;
+        return lastId;
+    }
 
     // Son rang parmi ceux que porte le même objet.
     method(int) rankOf(e: Entity) { return (if (let p = e.parent()) p.children() else roots).indexOf(e) ?? 0; }
@@ -382,11 +404,12 @@ class World {
         return best?.name ?? throw EngineError { message: "un composant de « ${p.entity().name} » est d'une classe inconnue : il manque world.know<...>(\"...\")" };
     }
 
-    method(Json) dataOf(p: Component) { return if (p is Unknown(u)) u.data else parseJson(toJson(p)); }
+    // Ce qu'il contient : une copie, que l'on peut changer.
+    method(Json) dataOf(p: Component) { return parseJson(if (p is Unknown(u)) toJson(u.data) else toJson(p)); }
 
     method(Component) read(kind: string, data: Json) {
         let k = kinds.find(x => x.name == kind);
-        if (k == null && isPatient) { return Unknown(kind, data); }
+        if (k == null) { if (let make = foreign) { return make(kind, data); } }
         if (k == null) { throw EngineError { message: "la scène contient un composant « ${kind} » inconnu : il manque world.know<${kind}>(\"${kind}\")" }; }
         return k.read(data);
     }
@@ -395,7 +418,7 @@ class World {
 
     private method(SavedEntity) saved(e: Entity) {
         return SavedEntity { id: e.id, name: e.name, place: e.place, turn: e.turn, size: e.size,
-            parts: e.all().map(p => SavedPart { kind: kindOf(p), data: dataOf(p) }), children: e.children().map(c => saved(c)) };
+            parts: e.all().map(p => SavedPart { kind: kindOf(p), data: if (p is Unknown(u)) u.data else dataOf(p) }), children: e.children().map(c => saved(c)) };
     }
 
     // `isCopy` : c'est un autre objet, qui lui ressemble.

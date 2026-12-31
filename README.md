@@ -26,8 +26,12 @@ ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyr
 
 Un objet déposé sur un autre, dans la liste, est porté par lui. Une image, un modèle ou un son déposé dans la fenêtre rejoint le projet.
 
-Un fichier `.gp` qui change relance l'éditeur en moins d'une seconde, là où il en était. S'il contient une erreur, le journal la montre, et un clic dessus ouvre le fichier à cette ligne. Si le jeu s'arrête sur une faute, l'éditeur
-revient avec le message.
+**Le jeu tourne dans son propre programme**, et l'éditeur en montre l'image. Une faute ou une boucle sans fin n'arrête donc que lui : l'éditeur continue, et le journal dit à quelle ligne ; un clic y mène. Pendant que l'on joue, la liste
+des objets et les réglages montrent le jeu lui-même : on y change une couleur ou une vitesse pour voir, et la scène revient telle quelle.
+
+Un fichier `.gp` qui change reconstruit le jeu en une seconde, sans que l'on ait à attendre, et un champ ajouté à un composant apparaît parmi ses réglages. Ce que le jeu affiche par `println` va aussi dans le journal.
+
+L'éditeur retient la scène ouverte, la caméra et la taille des panneaux. S'il s'arrête sans prévenir, il retrouve à la prochaine ouverture la scène que l'on n'avait pas enregistrée, à vingt secondes près.
 
 ## Écrire un jeu
 
@@ -107,6 +111,9 @@ Et une ville de 2 000 formes, avec le soleil et ses ombres :
 
 `gallop run benchmarks/images.gp` et `gallop run benchmarks/world.gp` refont ces mesures, sauf celles de la ville.
 
+Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
+benchmarks/editor.gp` refait ces mesures.
+
 Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 
 ## Les fichiers
@@ -116,7 +123,7 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 | | |
 |---|---|
 | `core.gp` | vecteurs, angles, places, caméra |
-| `platform/` | la fenêtre, le clavier et la souris, par SDL3 ; et ce qui change d'un système à l'autre (`system.gp`) |
+| `platform/` | la fenêtre, le clavier et la souris, par SDL3 ; un autre programme à qui parler (`partner.gp`), et de la mémoire à partager avec lui (`shared.gp`) ; ce qui change d'un système à l'autre (`system.gp`) |
 | `animation/` | les os et les mouvements d'un personnage |
 | `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples |
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
@@ -124,8 +131,8 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 | `ui.gp` | ce qu'un jeu écrit par-dessus la 3D |
 | `scene.gp` | le monde, les objets, les composants, les scènes enregistrées |
 | `physics.gp` | ce qui arrête, et ce qui marche |
-| `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre |
-| `editor/` | l'éditeur : ses panneaux, sa vue 3D et ses poignées, ses réglages, et la création d'un jeu |
+| `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
+| `editor/` | l'éditeur : ses panneaux, sa vue 3D et ses poignées, ses réglages, le jeu que l'on essaie (`play.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -133,7 +140,7 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 68 essais, en 8 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 83 essais, en 20 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

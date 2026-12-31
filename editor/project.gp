@@ -1,5 +1,5 @@
-// Un jeu, c'est un projet Gallop ordinaire : ses composants dans des fichiers .gp, ses scènes dans scenes/. L'éditeur y ajoute deux fichiers qu'il écrit
-// lui-même, components.gp et edit.gp, se construit avec, et se relance quand une source change.
+// Un jeu, c'est un projet Gallop ordinaire : ses composants dans des fichiers .gp, ses scènes dans scenes/. L'éditeur y ajoute un fichier qu'il écrit lui-même,
+// components.gp, et le construit dans .engine/ pour l'essayer : voir play.gp.
 import core;
 import editor.editor;
 import editor.guide;
@@ -8,7 +8,6 @@ import physics;
 import platform.input;
 import platform.system;
 import runtime.kinds;
-import runtime;
 import scene;
 
 private let WRITTEN = "// Écrit par Gallop Engine à chaque lancement : inutile de le changer.\n";
@@ -81,6 +80,9 @@ method createProject(folder: string) {
         """);
     write("scenes/depart.json", firstScene());
     writeGlue(folder);
+    // Ce que dira de Spin le jeu construit : l'éditeur le sait ainsi dès la première image.
+    createFolder(folder + "/.engine");
+    write(".engine/parts.json", "{\"Spin\": {\"isActive\": true, \"speed\": 90}}\n");
     if (onWindows()) { copyFile(s.engine + "/SDL3.dll", folder + "/SDL3.dll"); }        // pour lancer ce jeu sans l'éditeur
 }
 
@@ -113,7 +115,7 @@ private method keep(path: string, text: string) { if (readFile(path) != text && 
 method writeGlue(folder: string) {
     let guide = Guide { };
     guide.readEngine();
-    for (let f in sourcesOf(folder)) { if (!(f is "main.gp" or "components.gp" or "edit.gp")) { guide.read(f, readFile(folder + "/" + f) ?? ""); } }
+    for (let f in sourcesOf(folder)) { if (!(f is "main.gp" or "components.gp")) { guide.read(f, readFile(folder + "/" + f) ?? ""); } }
     let own = guide.parts(false);
     let files: string[] = [];
     for (let k in own) { if (!files.contains(k.file)) { files.push(k.file); } }
@@ -123,12 +125,13 @@ method writeGlue(folder: string) {
     text += "\n// Les composants de ce jeu.\nmethod know(w: World) {\n";
     for (let k in own) { text += "    w.know<${k.name}>(\"${k.name}\");\n"; }
     keep(folder + "/components.gp", text + "}\n");
-    keep(folder + "/edit.gp", WRITTEN + "import engine.editor.project;\nimport components;\n\nmethod(int) main(args: string[]) { return edit(args, w => know(w)); }\n");
+    // L'éditeur se construisait autrefois avec le jeu : ce fichier ne sert plus.
+    if ((readFile(folder + "/edit.gp") ?? "").startsWith(WRITTEN)) { deleteFile(folder + "/edit.gp"); }
 }
 
-// --- Construire et lancer ---
+// --- Construire et ouvrir ---
 
-// Construit l'éditeur de ce jeu. Ce qu'en dit Gallop va dans .engine/build.txt.
+// Construit ce jeu. Ce qu'en dit Gallop va dans .engine/build.txt.
 method(int) build(folder: string) {
     createFolder(folder + "/.engine");
     let log = folder + "/.engine/build.txt";
@@ -136,53 +139,25 @@ method(int) build(folder: string) {
     // Windows cherche SDL3.dll à côté du programme : elle vient du jeu, ou des sources du moteur.
     let sdl = [folder, readSettings().engine].map(f => f + "/SDL3.dll").find(f => fileExists(f));
     if (onWindows() && sdl != null) { copyFile(sdl, folder + "/.engine/SDL3.dll"); }
-    return buildEditor(folder);
+    return buildGame(folder);
 }
 
-// Ouvre ce jeu dans l'éditeur, et l'y rouvre tant qu'il le demande. Une faute du jeu arrête tout le programme : on revient alors où l'on en était.
+// Ouvre ce jeu dans l'éditeur, jusqu'à ce que l'on ferme la fenêtre.
 method(int) launch(folder: string) {
-    remember(folder);
-    if (build(folder) != 0) {
-        eprintln(readFile(folder + "/.engine/build.txt") ?? "");
-        // L'éditeur d'avant marche encore : il montrera ces erreurs.
-        if (!hasEditor(folder)) { return 1; }
-        writeFile(folder + "/.engine/stop.txt", readFile(folder + "/.engine/build.txt") ?? "");
-    } else { deleteFile(folder + "/.engine/stop.txt"); }
-    deleteFile(folder + "/.engine/session.json");
-    while (true) {
-        let started = clock();
-        let code = runEditor(folder);
-        let fault = readFile(folder + "/.engine/fault.txt") ?? "";
-        if (code == 0) { return 0; }
-        if (code == AGAIN) { continue; }
-        eprintln(fault);
-        if (clock() - started < 2) { return code; }             // il ne tient pas debout : inutile d'insister
-        writeFile(folder + "/.engine/stop.txt", "Le jeu s'est arrêté, et l'éditeur est revenu où il en était.\n" + fault.trim());
-    }
-}
-
-// Le programme de edit.gp : l'éditeur de ce jeu.
-method(int) edit(args: string[], know: (World) => void) {
-    let folder = slashed(if (args.length > 0) args[0] else fullPath(".")!) + "/";
-    return guarded(() => {
-        let ed = Editor(folder, nameOf(folder), know, args.contains("--cache"));
-        openIn(ed, folder);
-        ed.run();
-        return ed.code;
-    });
+    let f = slashed(folder);
+    remember(f);
+    let ed = Editor(f + "/", nameOf(f), false);
+    openIn(ed);
+    ed.run();
+    return 0;
 }
 
 // Reprend où l'on en était, ou ouvre la première scène.
-method openIn(ed: Editor, folder: string) {
-    let session = readFile(folder + ".engine/session.json");
-    let stop = readFile(folder + ".engine/stop.txt");
-    deleteFile(folder + ".engine/session.json");
-    deleteFile(folder + ".engine/stop.txt");
+method openIn(ed: Editor) {
+    let session = readFile(ed.folder + ".engine/session.json");
     if (session != null) { try { ed.resume(fromJson<Session>(session)); } catch (e: JsonError) { } }
-    else {
-        let scenes = (listFolder(folder + "scenes") ?? []).filter(f => f.endsWith(".json"));
-        scenes.sort();
-        if (scenes.length > 0) { ed.load("scenes/" + (if (scenes.contains("depart.json")) "depart.json" else scenes[0])); }
-    }
-    if (stop != null && stop != "") { ed.note(stop, true); }
+    if (ed.hasScene()) { return; }
+    let scenes = (listFolder(ed.folder + "scenes") ?? []).filter(f => f.endsWith(".json"));
+    scenes.sort();
+    if (scenes.length > 0) { ed.load("scenes/" + (if (scenes.contains("depart.json")) "depart.json" else scenes[0])); }
 }

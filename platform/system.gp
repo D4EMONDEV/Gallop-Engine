@@ -26,31 +26,28 @@ method openAt(path: string, line: int) {
     if ((runProgram(if (onWindows()) "code.cmd" else "code", ["-g", "${path}:${line}"]) ?? 1) != 0) { open(path); }
 }
 
-// --- L'éditeur d'un jeu, construit dans son dossier .engine ---
+// --- Un jeu, construit dans son dossier .engine ---
 
-private method(string) editorOf(folder: string) { return folder + "/.engine/edit" + (if (onWindows()) ".exe" else ""); }
-method(bool) hasEditor(folder: string) { return fileExists(editorOf(folder)); }
+method(string) gameOf(folder: string) { return folder + "/.engine/game" + (if (onWindows()) ".exe" else ""); }
 
-// Le construit, à partir de edit.gp. Ce qu'en dit Gallop va dans .engine/build.txt.
-method(int) buildEditor(folder: string) {
+// Le construit, à partir de main.gp, et lui demande ses composants : ils vont dans .engine/parts.json. Ce qu'en dit Gallop va dans .engine/build.txt.
+method(int) buildGame(folder: string) {
     let made = if (onWindows()) ".engine/new.exe" else ".engine/new";
-    let code = shell(folder, "build", "NO_COLOR=1 gallop build edit.gp -o ${made} > .engine/build.txt 2>&1", "set NO_COLOR=1\ngallop build edit.gp -o ${made} > .engine\\build.txt 2>&1");
+    let code = shell(folder, "build", "export NO_COLOR=1\ngallop build main.gp -o ${made} > .engine/build.txt 2>&1 && ${made} --parts > .engine/parts.new 2>> .engine/build.txt",
+        "set NO_COLOR=1\ncall gallop build main.gp -o ${made} > .engine\\build.txt 2>&1 || exit /b 1\n.engine\\new.exe --parts > .engine\\parts.new 2>> .engine\\build.txt");
     if (code != 0) { return code; }
     // Celui d'avant tourne peut-être encore. Windows refuse alors de l'effacer, mais pas de le renommer.
-    let old = folder + "/.engine/old";
-    deleteFile(old);
-    if (hasEditor(folder)) { moveFile(editorOf(folder), old); }
-    return if (moveFile("${folder}/${made}", editorOf(folder))) 0 else 1;
-}
-
-// Le lance, et attend sa fin. Ce qu'il dit d'une faute va dans .engine/fault.txt.
-method(int) runEditor(folder: string) {
-    return shell(folder, "run", ".engine/edit \"$PWD\" 2> .engine/fault.txt", ".engine\\edit.exe \"%CD%\" 2> .engine\\fault.txt");
+    for (let i in 1..9) { deleteFile("${folder}/.engine/old${i}"); }
+    let old = (1..9).toArray().map(i => "${folder}/.engine/old${i}").find(f => !fileExists(f)) ?? return 1;
+    if (fileExists(gameOf(folder))) { moveFile(gameOf(folder), old); }
+    if (!moveFile("${folder}/${made}", gameOf(folder))) { return 1; }
+    deleteFile(folder + "/.engine/parts.json");
+    return if (moveFile(folder + "/.engine/parts.new", folder + "/.engine/parts.json")) 0 else 1;
 }
 
 // Des lignes du terminal, lancées dans ce dossier. Windows les veut dans un fichier.
 private method(int) shell(folder: string, name: string, linux: string, windows: string) {
-    if (!onWindows()) { return runProgram("sh", ["-c", "cd \"$1\" && " + linux, "sh", folder]) ?? 1; }
+    if (!onWindows()) { return runProgram("sh", ["-c", "cd \"$1\" || exit 1\n" + linux, "sh", folder]) ?? 1; }
     let file = "${folder}/.engine/${name}.cmd";
     writeFile(file, "@echo off\ncd /d \"%~dp0..\"\n${windows}\nexit /b %ERRORLEVEL%\n".replace("\n", "\r\n"));
     return runProgram(file, []) ?? 1;

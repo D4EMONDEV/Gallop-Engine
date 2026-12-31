@@ -45,6 +45,9 @@ class Store {
     method put(from: float[], place: int, count: int) { setFloats(at + place, from, count); }
     method putInts(from: int[], place: int) { setInts(at + place, from, from.length); }
 
+    // Où le programme la voit, pour y copier beaucoup d'octets à la fois.
+    method(int) place() { return at; }
+
     // Les pixels que la carte y a copiés.
     method(int[]) pixels() { return intsAt(at, size / 4); }
 }

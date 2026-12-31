@@ -6,8 +6,8 @@ import maths.space;
 import platform.input;
 import render.front;
 import runtime.aim;
+import runtime.link;
 import runtime.view;
-import runtime;
 import scene;
 
 enum Tool { Move, Turn, Size }
@@ -45,27 +45,32 @@ class Stage {
         place = a;
         let ui = ed.ui;
         let k = ed.screen.scale();
-        if (ed.isRunning() && isGame) {
-            play(ed.world, view, ui.front, k, a.x * k, a.y * k, a.width * k, a.height * k);
-            if (!ed.screen.isHolding()) {
-                if (ui.wasClicked(a)) { ed.screen.hold(true); }
-                hint(ui, a, "Clique pour prendre la main. Échap la rend. F5 arrête le jeu.");
+        if (let p = ed.play) {
+            if (isGame) {
+                ed.show(p, a, null);
+                if (!ed.screen.isHolding()) {
+                    if (ui.wasClicked(a)) { ed.screen.hold(true); }
+                    hint(ui, a, "Clique pour prendre la main. Échap la rend. F5 arrête le jeu.");
+                }
+                return;
             }
-            return;
+            fly(ed, a);
+            ed.show(p, a, camera);
+        } else {
+            fly(ed, a);
+            view.draw(ed.world, camera, a.x * k, a.y * k, a.width * k, a.height * k);
         }
-        fly(ed, a);
-        view.draw(ed.world, camera, a.x * k, a.y * k, a.width * k, a.height * k);
         ui.within(a, () => {
             marks(ed);
             for (let e in ed.chosen()) { outline(ui, e, Ink.Hot.color()); }
             handles(ed, a);
         });
-        if (!isFlying && grip == null && over == null && ui.wasClicked(a)) { ed.choose(pick(ed), ui.input.isDown(Key.Control) || ui.input.isDown(Key.Shift)); }
+        if (!isFlying && grip == null && over == null && ui.wasClicked(a)) { pick(ed, ui.input.isDown(Key.Control) || ui.input.isDown(Key.Shift)); }
         if (ed.world.all().length == 0) { hint(ui, a, "La scène est vide : « + » à gauche y ajoute un objet."); }
         else if (isFlying) { hint(ui, a, "ZQSD ou les flèches pour voler, E pour monter, A pour descendre, la molette pour la vitesse"); }
     }
 
-    private static method hint(ui: Ui, a: Area, text: string) {
+    static method hint(ui: Ui, a: Area, text: string) {
         let w = ui.textWidth(text, SMALL) + 24;
         let b = area(a.x + (a.width - w) / 2, a.bottom() - 40, w, 26);
         ui.box(b, rgb(10, 11, 14, 190), 13);
@@ -122,20 +127,23 @@ class Stage {
         return vec(s.x + place.x, s.y + place.y, s.z);
     }
 
-    private method(Entity?) pick(ed: Editor) {
+    // Choisit ce qui est sous la souris.
+    private method pick(ed: Editor, isMore: bool) {
         let ui = ed.ui;
         for (let e in ed.world.all()) {
             if (symbol(e) == null) { continue; }
-            if (let s = seen(e.worldPlace())) { if (abs(s.x - ui.x) < 12 && abs(s.y - ui.y) < 12) { return e; } }
+            if (let s = seen(e.worldPlace())) { if (abs(s.x - ui.x) < 12 && abs(s.y - ui.y) < 12) { ed.choose(e, isMore); return; } }
         }
         var best: Entity? = null;
         var nearest = 1e30;
         let way = ray(ui);
+        // Pendant le jeu, lui seul sait où est chaque objet.
+        if (let p = ed.play) { p.point(Aim { from: camera.place, way: way }, e => ed.choose(e, isMore)); return; }
         for (let e in ed.world.all()) {
             let t = hit(e, camera.place, way, view.files) ?? continue;
             if (t < nearest) { nearest = t; best = e; }
         }
-        return best;
+        ed.choose(best, isMore);
     }
 
     // Où poser un nouvel objet : sur le sol que l'on regarde, ou devant nous.
@@ -241,7 +249,7 @@ class Stage {
         if (grip == null && over != null && ui.wasClicked(a)) { take(ed, over!, long); }
         if (let g = grip) {
             if (!ui.input.isMouseDown(MouseButton.Left)) { grip = null; started = []; return; }
-            if (ui.movedX != 0 || ui.movedY != 0) { pull(ed, g, long); }
+            if (ui.movedX != 0 || ui.movedY != 0) { ed.nudge(() => pull(ed, g, long)); }
         }
     }
 

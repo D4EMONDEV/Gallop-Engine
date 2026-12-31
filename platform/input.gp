@@ -7,6 +7,24 @@ enum Spot { Forward, Back, Left, Right }
 // Ce que montre la souris.
 enum Pointer { Arrow, Text, Hand, Move, Across, Down }
 
+// Tout ce qu'un Input sait à un moment, pour le donner à un autre programme.
+struct Touches {
+    keys: int[] = [];
+    spots: int[] = [];
+    buttons: int[] = [];
+    fresh: int[] = [];
+    typedKeys: int[] = [];
+    freshButtons: int[] = [];
+    doneButtons: int[] = [];
+    x: double = 0;
+    y: double = 0;
+    wheel: double = 0;
+    lookX: double = 0;
+    lookY: double = 0;
+    typed: string = "";
+    clicks: int = 0;
+}
+
 class Input {
     private let keys: bool[int] = [];       // les touches enfoncées, par leur lettre
     private let spots: bool[int] = [];      // les mêmes, par leur place
@@ -81,6 +99,58 @@ class Input {
         if (isDown) { freshButtons[button] = true; } else { doneButtons[button] = true; }
     }
     method moveMouse(x: double, y: double) { lookX += x; lookY += y; }
+
+    // --- Pour un jeu qui tourne dans un autre programme ---
+
+    // Ajoute ce que cet autre vient de recevoir, avec la souris à cet endroit. Son mouvement ne sert plus à personne d'autre.
+    method absorb(o: Input, x: double, y: double) {
+        copy(o.keys, keys);
+        copy(o.spots, spots);
+        copy(o.buttons, buttons);
+        for (let k in o.fresh.keys()) { fresh[k] = true; }
+        for (let k in o.typedKeys.keys()) { typedKeys[k] = true; }
+        for (let k in o.freshButtons.keys()) { freshButtons[k] = true; }
+        for (let k in o.doneButtons.keys()) { doneButtons[k] = true; }
+        if (o.freshButtons.length > 0) { clicks = o.clicks; }
+        mouseX = x;
+        mouseY = y;
+        wheel += o.wheel;
+        typed += o.typed;
+        let moved = o.look();
+        lookX += moved[0];
+        lookY += moved[1];
+    }
+    private static method copy(from: bool[int], to: bool[int]) { to.clear(); for (let k, isDown in from) { if (isDown) { to[k] = true; } } }
+
+    // Le donne, et oublie ce qui ne sert qu'une fois.
+    method(Touches) share() {
+        let moved = look();
+        let t = Touches { keys: down(keys), spots: down(spots), buttons: down(buttons), fresh: fresh.keys(), typedKeys: typedKeys.keys(), freshButtons: freshButtons.keys(),
+            doneButtons: doneButtons.keys(), x: mouseX, y: mouseY, wheel: wheel, lookX: moved[0], lookY: moved[1], typed: typed, clicks: clicks };
+        forget();
+        return t;
+    }
+    private static method(int[]) down(from: bool[int]) { return from.keys().filter(k => from[k]!); }
+
+    // Le reçoit.
+    method take(t: Touches) {
+        forget();
+        fill(keys, t.keys);
+        fill(spots, t.spots);
+        fill(buttons, t.buttons);
+        fill(fresh, t.fresh);
+        fill(typedKeys, t.typedKeys);
+        fill(freshButtons, t.freshButtons);
+        fill(doneButtons, t.doneButtons);
+        mouseX = t.x;
+        mouseY = t.y;
+        wheel = t.wheel;
+        typed = t.typed;
+        clicks = t.clicks;
+        lookX += t.lookX;
+        lookY += t.lookY;
+    }
+    private static method fill(to: bool[int], from: int[]) { to.clear(); for (let k in from) { to[k] = true; } }
 }
 
 private method(int) numberOf(button: MouseButton) { return match (button) { Left => SDL_BUTTON_LEFT; Middle => SDL_BUTTON_MIDDLE; Right => SDL_BUTTON_RIGHT; }; }
@@ -129,4 +199,29 @@ test "le mouvement de la souris ne sert qu'une fois" {
     i.moveMouse(1, 0);
     check(i.look() == [4, -2]);
     check(i.look() == [0, 0]);
+}
+
+test "le clavier et la souris se donnent à un autre programme, sans rien perdre en route" {
+    let window = Input { };
+    let mine = Input { };
+    let other = Input { };
+    window.setKey(SDLK_Z, SDL_SCANCODE_W, true, false);
+    window.setButton(SDL_BUTTON_LEFT, true);
+    window.wheel = 1;
+    window.typed = "z";
+    window.moveMouse(3, 1);
+    mine.absorb(window, 10, 20);
+    // Le jeu n'a pas encore répondu : une seconde image s'ajoute à la première.
+    window.forget();
+    window.setKey(SDLK_Z, SDL_SCANCODE_W, false, false);
+    window.setButton(SDL_BUTTON_LEFT, false);
+    window.wheel = 2;
+    window.typed = "é";
+    window.moveMouse(1, 1);
+    mine.absorb(window, 11, 21);
+    other.take(fromJson<Touches>(toJson(mine.share())));
+    check(other.wasPressed(Key.Z) && other.ahead() == 0 && other.wheel == 3 && other.typed == "zé" && other.look() == [4, 2]);
+    check(other.wasClicked(MouseButton.Left) && other.wasReleased(MouseButton.Left) && !other.isMouseDown(MouseButton.Left) && other.mouseX == 11);
+    other.take(mine.share());
+    check(!other.isDown(Key.Z) && !other.wasClicked(MouseButton.Left) && other.wheel == 0 && other.typed == "");
 }

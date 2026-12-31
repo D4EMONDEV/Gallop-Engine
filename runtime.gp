@@ -12,12 +12,12 @@ import native.vulkan;
 import platform.screen;
 import render.front;
 import render.vulkan.device;
+import runtime.guest;
 import runtime.kinds;
+import runtime.play;
 import runtime.view;
 import scene;
-import ui;
 
-private let STEP = 1.0 / 60;                // un pas de jeu n'est jamais plus long, même quand l'ordinateur peine
 private let LONGEST = 0.1;                  // au-delà, le jeu s'était arrêté : il reprend où il en était
 
 class Game {
@@ -83,9 +83,12 @@ class Game {
 }
 
 // Un jeu entier : cette scène, dans une fenêtre. C'est ce que fait main.gp. Avec « --photo vue.png », une seule image ; avec « --mesure », la vitesse.
+// L'éditeur le lance avec « --editor scène », sans fenêtre, pour en montrer l'image dans la sienne ; et avec « --parts », pour connaître ses composants.
 method(int) runGame(title: string, scene: string, args: string[], know: (World) => void) {
     let option = if (args.length > 0) args[0] else "";
     return guarded(() => {
+        if (option == "--parts") { println(partsOf(know)); return 0; }
+        if (option == "--editor" && args.length > 1) { Guest(args[1], know).run(); return 0; }
         let g = Game(title, 1280, 720, option != "");
         know(g.world);
         g.world.load(scene);
@@ -106,34 +109,4 @@ method(int) guarded(action: () => int) {
     catch (e: EngineError) { eprintln(e.message); }
     catch (e: VulkanError) { eprintln(reasonOf(e)); }
     return 1;
-}
-
-// Fait avancer un monde de ce temps, par petits pas.
-method advance(world: World, seconds: double) {
-    world.begin();
-    var left = seconds;
-    while (left > 1e-9) {
-        let step = min(left, STEP);
-        world.update(step);
-        left -= step;
-    }
-}
-
-// Montre un monde comme le voit le joueur, dans ce cadre, avec ce que ses composants écrivent par-dessus.
-method play(world: World, view: View, front: Front, scale: double, x: double, y: double, width: double, height: double) {
-    let eyes = world.every<Eye>();
-    if (eyes.length == 0) {
-        let text = "Personne ne regarde : il faut un objet avec un œil (Eye)";
-        front.rect(x, y, width, height, Color.Black);
-        front.text(x + (width - front.textWidth(text, 16 * scale)) / 2, y + height / 2, text, 16 * scale, Color.Gray);
-        return;
-    }
-    view.draw(world, eyes[0].camera(), x, y, width, height);
-    front.clip(x, y, width, height);
-    let hud = Hud { width: width / scale, height: height / scale,
-        write: (a, b, text, size, color) => front.text(x + a * scale, y + b * scale, text, size * scale, color),
-        measure: (text, size) => front.textWidth(text, size * scale) / scale,
-        fill: (a, b, w, h, radius, color) => front.roundRect(x + a * scale, y + b * scale, w * scale, h * scale, radius * scale, color) };
-    for (let p in world.components()) { if (p.isPlaying()) { p.paint(hud); } }
-    front.unclip();
 }

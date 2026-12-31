@@ -69,9 +69,9 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 9 | une tâche reçoit toujours une copie | partager la physique entre les cœurs à chaque image : 1 ms pour envoyer 100 000 struct, 2 ms pour 100 000 objets, avant tout calcul | garder les tâches pour charger des fichiers ; gros calculs sur la carte |
 | 16 | un programme pour Windows ne pouvait pas appeler de bibliothèque en C | le moteur restait sous Linux. `extern "libSDL3.so.0" or "SDL3.dll" { ... }` donne maintenant les deux noms — **corrigé** | aucun |
 | 19 | un type générique ne se limite pas : `<T extends Component>` est refusé | `entity.add(12)` donne une erreur à l'intérieur du moteur, et non chez celui qui s'est trompé | aucun |
-| 24 | une faute (place hors d'un tableau, `!` sur null...) arrête tout le programme, et ne se rattrape pas : c'est voulu | l'éditeur s'arrête avec le jeu | un second programme surveille : il relance l'éditeur là où il en était, avec le message. Une demi-seconde, rien de perdu |
+| 24 | une faute (place hors d'un tableau, `!` sur null...) arrête tout le programme, et ne se rattrape pas : c'est voulu | l'éditeur s'arrêtait avec le jeu | le jeu tourne dans son propre programme, et l'éditeur en montre l'image. Une boucle sans fin ne le bloque plus non plus — **réglé** dans le moteur |
 | 25 | un programme ne sait pas dans quel dossier il est lui-même | le lanceur doit retrouver les sources du moteur | il retient ce dossier dans un fichier de réglages |
-| 26 | `runProgram` ne rend que le code de fin, pas ce que le programme a écrit | montrer les erreurs de `gallop build` dans le journal | passer par `sh`, vers un fichier : `sh -c "gallop build ... > build.txt 2>&1"` |
+| 26 | `runProgram` ne rend que le code de fin, pas ce que le programme a écrit | montrer les erreurs de `gallop build` dans le journal | passer par `sh`, vers un fichier : `sh -c "gallop build ... > build.txt 2>&1"`. Et pour parler avec un programme pendant qu'il tourne, ce que demande le jeu dans l'éditeur, passer par SDL (`platform/partner.gp`, 120 lignes) |
 
 ## Gênes
 
@@ -108,9 +108,11 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 49 | dans une classe, une méthode à elle cache toutes celles du projet qui portent le même nom | `along(1, 2.0)`, du fichier `core`, devient introuvable dès que la classe a un `along(ui, i)`. Pour celles de Gallop, comme `min`, le nombre d'arguments départage déjà. Désormais, il départage aussi celles du projet ; à nombre égal, comme ici, le message dit d'écrire `core.along` — **corrigé** |
 | 51 | sous Windows, un programme à fenêtre lancé par un autre perdait ce qu'il écrivait dans un fichier | `jeu.exe 2> faute.txt` laissait le fichier vide, et l'éditeur revenait après une faute sans dire laquelle — **corrigé** |
 | 52 | une fonction du C garde son nom dans le programme | celle que `native` cache et celle qu'il montre ne diffèrent parfois que par ce qu'elles rendent, comme `SDL_GetJoystickGUID` : il ajoute à la première un nombre que SDL ne regarde pas |
-| 53 | un programme pour les deux systèmes ne peut pas appeler une fonction qui n'existe que sous l'un | tout ce qu'il appelle est cherché au départ. `native` passe donc par des fonctions que les deux ont, comme `memcpy` au lieu de `mempcpy` |
+| 53 | un programme pour les deux systèmes ne peut pas appeler une fonction qui n'existe que sous l'un | tout ce qu'il appelle est cherché au départ. `native` passe donc par des fonctions que les deux ont, comme `memcpy` au lieu de `mempcpy`. Pour la mémoire partagée, qui n'a rien de commun d'un système à l'autre, `extern find { ... }` suffit : une fonction n'y est cherchée qu'au premier appel — **réglé** ainsi dans `platform/shared.gp` |
 | 54 | on ne peut pas demander à un objet quelle est sa classe exacte | le monde garde une liste par sorte de composant ; il a fallu une interface cachée et une classe générique par liste, et essayer chaque composant avec chacune |
 | 55 | `gallop debug --editor` n'attend qu'à une adresse que Gallop ne sait pas ouvrir | c'est une prise de fichier, faite pour VS Code. L'éditeur de code du moteur ne peut donc pas encore s'y joindre |
+
+| 56 | une variable qui s'appelle `new` ne peut pas être suivie de `is` | `let new = ...; if (new is Object) { }` : « « new » est de trop : le nom de la classe suffit. Solution : écris « is(...) » ». Gallop croit lire la création d'un objet d'une classe `is` ; partout ailleurs, `new` est un nom comme un autre |
 
 ### Messages d'erreur qui pourraient aider davantage
 

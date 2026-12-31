@@ -11,10 +11,11 @@ method(double?) hit(e: Entity, from: Vec3, way: Vec3, files: Files) {
         var low = vec(-0.5, -0.5, -0.5);
         var high = vec(0.5, 0.5, 0.5);
         var isRound = false;
-        if (p is Shape(s)) {
+        let seen = shown(p);
+        if (seen is Shape(s)) {
             if (s.form == Form.Plane) { low.y = -0.01; high.y = 0.01; }
             isRound = s.form == Form.Ball;
-        } else if (p is Figure(f)) {
+        } else if (seen is Figure(f)) {
             let m = files.model(f.file) ?? continue;
             low = vec(-m.width / 2, 0, -m.depth / 2);
             high = vec(m.width / 2, m.height, m.depth / 2);

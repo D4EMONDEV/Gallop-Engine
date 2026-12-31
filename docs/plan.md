@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 8 200 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 9 700 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 ## Les dossiers
@@ -60,13 +60,28 @@ Ces deux images ont été choisies le 31 décembre 2026 : l'éditeur doit leur r
 
 Dans l'ordre, chaque pas laissant un éditeur qui marche :
 
-1. **Un programme à part.** L'éditeur ne se reconstruit plus avec le jeu ; le jeu tourne dans le sien, et l'éditeur en montre l'image et les valeurs. C'est le pas le plus délicat, et tout le reste en dépend : comment les deux se parlent,
-   sous Linux comme sous Windows, est à essayer et à mesurer d'abord.
+1. **Un programme à part.** Fait le 31 décembre 2026 : voir juste en dessous.
 2. **Les panneaux** : couleurs, polices, icônes, onglets, que l'on agrandit, déplace et ferme, et qui reviennent à leur place au prochain lancement.
 3. **Les objets, les réglages et la scène** dans ces panneaux, avec tout ce que fait déjà l'éditeur d'aujourd'hui.
 4. **Les fichiers en images**, le journal, les erreurs, les mesures, et le champ qui cherche partout.
 5. **L'éditeur de code**, branché sur `gallop lsp`.
 6. **Le pas à pas**, une fois que `gallop debug` peut être joint par un programme en Gallop, puis sous Windows.
+
+### Le jeu dans son programme
+
+L'éditeur ne contient plus aucune classe du jeu, et ne se relance plus. Il connaît les composants par leurs sources, pour les noms, les types et les commentaires ; et par le jeu une fois construit, qui dit ce que contient un composant neuf.
+
+Quand on joue, il lance le jeu sans fenêtre, et lui parle une fois par image (`runtime/link.gp`) :
+
+- **L'éditeur demande** : voici ce que tape le joueur, le temps qui passe, d'où l'on regarde, et ce que l'on vient de régler.
+- **Le jeu répond** : voici ce qui a changé dans mon monde, et l'état de l'objet choisi. L'éditeur en tient un reflet, que montrent la liste et les réglages.
+- **L'image** passe par une mémoire que les deux programmes voient. L'autre façon essayée, par un tuyau, est deux fois plus lente : 1,4 ms au lieu de 0,7 pour 1440 × 900. Partager l'image dans la carte graphique elle-même irait plus vite
+  encore, mais se fait tout autrement d'un système à l'autre : pour 0,7 ms, cela n'en vaut pas la peine.
+
+Une tâche du jeu ne fait qu'attendre ces demandes : si l'éditeur s'en va, même tué net, le jeu s'arrête, même pris dans une boucle sans fin. Elle ne coûte rien que l'on puisse mesurer.
+
+Mesuré le 31 décembre 2026, dans une fenêtre de 1440 × 860 : le jeu d'exemple prend 6,4 ms par image, et l'éditeur 8,8 ms en tout, contre 6 quand on ne joue pas. Chaque image du jeu arrive à temps pour être montrée tout de suite, sans retard.
+Avec 5 000 objets de plus, le jeu en prend 13,6 : l'éditeur reste à 7,6 ms, et montre l'image d'avant en attendant.
 
 ## L'éditeur de code
 
@@ -79,7 +94,7 @@ On écrit le jeu en Gallop sans quitter le moteur.
 - **Les fautes sont dites comme dans le terminal**, avec leur solution et un bouton qui l'applique.
 - **Le débogueur** s'arrête à une ligne et montre les valeurs à côté du code. Deux choses manquent à Gallop pour cela : `gallop debug` n'attend l'éditeur qu'à une adresse qu'un programme en Gallop ne sait pas ouvrir, et il n'existe pas
   sous Windows.
-- **L'éditeur devient un programme à part**, que l'on ne relance plus : aujourd'hui, il est reconstruit avec le jeu à chaque changement. Le jeu tourne dans le sien. Une faute ou un arrêt du débogueur ne touche plus l'éditeur.
+- **Un arrêt du débogueur ne touche que le jeu**, qui tourne dans son propre programme : c'est fait.
 
 ## L'API de jeu
 
@@ -105,7 +120,7 @@ dans un seul composant qui les tient toutes. Le reste du jeu n'a pas à le savoi
 ## Sous Windows
 
 Fait le 31 décembre 2026, avant tout le reste : Gallop appelle les DLL, le paquet `native` donne leurs noms, et le moteur garde dans un seul fichier, `platform/system.gp`, ce qui change d'un système à l'autre. Sous Wine, les essais passent
-tous, l'éditeur crée un jeu, le construit, le relance quand une source change et revient après une faute ; le jeu d'exemple donne la même image que sous Linux, au pixel près.
+tous, l'éditeur crée un jeu, le construit, le reconstruit quand une source change, et continue quand le jeu s'arrête sur une faute ; le jeu d'exemple donne la même image que sous Linux, au pixel près.
 
 Il reste à l'essayer sur un vrai Windows, avec une vraie carte graphique : Wine dessine ici avec le processeur, à 6 images par seconde, et ne dit donc rien de la vitesse.
 
