@@ -4,6 +4,7 @@
 // Les longueurs sont en pixels ordinaires : sur un écran très fin, tout s'agrandit de lui-même.
 import platform.input;
 import platform.screen;
+import platform.system;
 import render.front;
 
 // --- Les couleurs : l'acier, et l'orange de la forge ---
@@ -103,8 +104,7 @@ class Ui {
     private var heldX: double = 0;          // où elle l'a pris
     private var heldY: double = 0;
     private var hasDragged: bool = false;
-    private let typewriter: string? = ["dejavu/DejaVuSansMono.ttf", "liberation/LiberationMono-Regular.ttf", "ubuntu/UbuntuMono-R.ttf", "noto/NotoSansMono-Regular.ttf"]
-        .map(f => "/usr/share/fonts/truetype/" + f).find(f => fileExists(f));
+    private let typewriter: string? = typewriterFont();
     private var heldValue: double = 0;      // le nombre que l'on fait glisser, avant tout arrondi
     private var writing: Writing? = null;
     private var fields: string[] = [];      // ceux de l'image d'avant, dans l'ordre : Tab passe au suivant

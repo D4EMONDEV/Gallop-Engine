@@ -3,6 +3,7 @@ import asset.gltf;
 import asset.model;
 import asset.objects;
 import core;
+import platform.system;
 
 private let PATIENCE = 1;                   // combien de secondes avant de regarder si un fichier a changé
 
@@ -21,7 +22,7 @@ class Files {
         all[path] = k;
         if (clock() < k.next) { return k.value; }
         k.next = clock() + PATIENCE;
-        let whole = if (path.startsWith("/")) path else folder + path;
+        let whole = if (isWholePath(path)) path else folder + path;
         let date = if (let d = fileDate(whole)) string(d) else "";
         if (date == k.date) { return k.value; }
         k.date = date;

@@ -2,6 +2,7 @@
 import core;
 import native.sdl;
 import platform.input;
+import platform.system;
 
 class Screen {
     let input: Input = Input { };
@@ -18,10 +19,12 @@ class Screen {
     // `isHidden` dessine sans rien montrer, même sans écran : pour les essais.
     constructor(title: string, width: int, height: int, isHidden: bool) {
         // Sans fenêtre, personne ne répondrait à une demande de fermeture : Ctrl + C arrête alors le programme, comme d'habitude.
-        if (isHidden) { SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen"); SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"); }
+        // Windows a toujours un écran, et sait garder une fenêtre cachée.
+        if (isHidden && !onWindows()) { SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen"); SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"); }
+        let hidden = if (isHidden && onWindows()) SDL_WINDOW_HIDDEN else 0;
         try {
             sdlCheck(SDL_Init(SDL_INIT_VIDEO));
-            window = sdlCheck(SDL_CreateWindow(title, width, height, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
+            window = sdlCheck(SDL_CreateWindow(title, width, height, hidden | SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
         } catch (e: SdlError) { throw EngineError { message: "impossible d'ouvrir une fenêtre : ${e.message}" }; }
     }
 
@@ -112,7 +115,7 @@ class Screen {
                 input.mouseY = m.y * fine;
             } else if (let w = event.wheel) { input.wheel += w.y; }
             else if (let t = event.text) { input.typed += t.text ?? ""; }
-            else if (event.type == SDL_EVENT_DROP_FILE) { if (let d = event.drop) { dropped.push(d.data ?? ""); } }
+            else if (event.type == SDL_EVENT_DROP_FILE) { if (let d = event.drop) { dropped.push(slashed(d.data ?? "")); } }
         }
     }
 

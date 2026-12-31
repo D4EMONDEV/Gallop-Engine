@@ -30,6 +30,8 @@ Une partie qui tient en un fichier est à la racine : `scene.gp`, et non `scene/
 
 ## Les étapes
 
+L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'éditeur, puis la physique.
+
 1. **Ranger.** Fait le 30 décembre 2026. Les dossiers ci-dessus, et le dessin de l'ancien paquet `scene`, réécrit sur le paquet `native`. La photo du jeu d'exemple est la même qu'avant, au pixel près, et à la même vitesse.
 2. **Le rendu.** Fait le 31 décembre 2026. Des centaines de lampes à la fois, des projecteurs, des ombres pour les lampes, celles du soleil en quatre morceaux ; ce qui ne se voit pas n'est plus dessiné, et ce qui est tout petit l'est
    plus simplement. Les matières réalistes, la lumière du ciel, le brouillard, le halo et les bords lissés y étaient déjà. Il reste, pour égaler Devex : l'ombre douce dans les recoins, et des couleurs réglées comme au cinéma.
@@ -51,16 +53,13 @@ Celui d'aujourd'hui sert à travailler, mais son interface est provisoire. Le bu
 - **Une icône et une couleur par sorte d'objet**, un œil pour le cacher.
 - **Des réglages rangés par composant**, que l'on replie, avec des nombres que l'on fait glisser.
 - **Un journal que l'on filtre**, des mesures, une ligne d'animation, sous la vue.
-- **Un thème** : une couleur de fond, une couleur vive, et tout le reste s'en déduit. Une police nette, livrée avec l'éditeur.
+- **Un thème** gris et bleu : une couleur de fond, une couleur vive, et tout le reste s'en déduit. Les deux se changent. Une police nette, livrée avec l'éditeur.
 
 ## Sous Windows
 
-Un programme en Gallop pour Windows ne peut pas encore appeler une bibliothèque. C'est ce qui manque en premier, et cela se règle dans Gallop :
+Fait le 31 décembre 2026, avant tout le reste : Gallop appelle les DLL, le paquet `native` donne leurs noms, et le moteur garde dans un seul fichier, `platform/system.gp`, ce qui change d'un système à l'autre. Sous Wine, les essais passent
+tous, l'éditeur crée un jeu, le construit, le relance quand une source change et revient après une faute ; le jeu d'exemple donne la même image que sous Linux, au pixel près.
 
-1. **Gallop** : `extern` pour un `.exe`. Gallop sait déjà appeler les DLL de Windows pour lui-même, avec des nombres entiers. Il reste les nombres à virgule, les struct, les fonctions que l'on donne à la bibliothèque, et le nom de la DLL.
-2. **Le paquet `native`** : `SDL3.dll`, `vulkan-1.dll` et `opengl32.dll` à la place des noms de Linux. `SDL3.dll` accompagne le jeu ; `vulkan-1.dll` vient avec le pilote de la carte.
-3. **Le moteur**, à six endroits : le dossier personnel (`main.gp`), celui des réglages et la commande qui lance le jeu (`editor/project.gp`), les polices (`editor/panels.gp`, `render/front.gp`), et l'ouverture de VS Code
-   (`editor/editor.gp`).
-4. **Les essais** : sous Wine d'abord, sans fenêtre, puis sur un vrai Windows.
+Il reste à l'essayer sur un vrai Windows, avec une vraie carte graphique : Wine dessine ici avec le processeur, à 6 images par seconde, et ne dit donc rien de la vitesse.
 
 Il n'y a pas d'équivalent de `managed/` : Devex a C# pour écrire un jeu sans refaire le moteur. Ici, le jeu et le moteur sont dans le même langage, et tout se reconstruit en moins d'une seconde.

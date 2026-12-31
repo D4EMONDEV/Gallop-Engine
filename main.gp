@@ -8,6 +8,7 @@ import editor.panels;
 import editor.project;
 import platform.input;
 import platform.screen;
+import platform.system;
 import runtime;
 
 method(int) main(args: string[]) { return guarded(() => {
@@ -30,7 +31,7 @@ private class Welcome {
     private let ui: Ui;
     private var chosen: string? = null;
     private var name: string = "";
-    private var place: string = (getEnv("HOME") ?? "") + "/Jeux";
+    private var place: string = homeFolder() + "/Jeux";
     private var other: string = "";
     private var problem: string = "";
 

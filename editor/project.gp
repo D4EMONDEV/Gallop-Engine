@@ -5,6 +5,7 @@ import editor.editor;
 import editor.guide;
 import physics;
 import platform.input;
+import platform.system;
 import runtime;
 import runtime.kinds;
 import scene;
@@ -15,8 +16,6 @@ struct Settings {
     engine: string = "";                    // où sont les sources du moteur
     projects: string[] = [];                // les derniers ouverts
 }
-
-private method(string) settingsFolder() { return (getEnv("XDG_CONFIG_HOME") ?? (getEnv("HOME") ?? ".") + "/.config") + "/gallop-engine"; }
 
 method(Settings) readSettings() {
     var s = Settings { };
@@ -57,7 +56,7 @@ method createProject(folder: string) {
     for (let c in nameOf(folder).toLower()) { name += if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') "${c}" else "-"; }
     let write = (file: string, text: string) => { if (!writeFile(folder + "/" + file, text)) { throw EngineError { message: "impossible d'écrire « ${folder}/${file} »" }; } };
     write("gallop.toml", "name = \"${name}\"\nversion = \"0.1.0\"\n\n[packages]\nengine = { path = \"${s.engine}\" }\n");
-    write(".gitignore", "/${name}\n/main\n/packages/\n/.engine/\n/captures/\n");
+    write(".gitignore", "/${name}\n/main\n/*.exe\n/packages/\n/.engine/\n/captures/\n");
     write("main.gp", """
         // Le jeu, sans l'éditeur : « gallop run » le lance, « gallop build » en fait un programme.
         import engine.runtime;
@@ -81,6 +80,7 @@ method createProject(folder: string) {
         """);
     write("scenes/depart.json", firstScene());
     writeGlue(folder);
+    if (onWindows()) { copyFile(s.engine + "/SDL3.dll", folder + "/SDL3.dll"); }        // pour lancer ce jeu sans l'éditeur
 }
 
 // De quoi commencer : un sol, un cube qui tourne, et un joueur.
@@ -132,11 +132,11 @@ method(int) build(folder: string) {
     createFolder(folder + "/.engine");
     let log = folder + "/.engine/build.txt";
     try { writeGlue(folder); } catch (e: EngineError) { writeFile(log, e.message); return 1; }
-    return shell("cd \"$1\" && NO_COLOR=1 gallop build edit.gp -o .engine/new > .engine/build.txt 2>&1 && mv .engine/new .engine/edit", folder);
+    // Windows cherche SDL3.dll à côté du programme : elle vient du jeu, ou des sources du moteur.
+    let sdl = [folder, readSettings().engine].map(f => f + "/SDL3.dll").find(f => fileExists(f));
+    if (onWindows() && sdl != null) { copyFile(sdl, folder + "/.engine/SDL3.dll"); }
+    return buildEditor(folder);
 }
-
-// Une ligne du terminal, où $1 est ce dossier.
-private method(int) shell(line: string, folder: string) { return runProgram("sh", ["-c", line, "sh", folder]) ?? 1; }
 
 // Ouvre ce jeu dans l'éditeur, et l'y rouvre tant qu'il le demande. Une faute du jeu arrête tout le programme : on revient alors où l'on en était.
 method(int) launch(folder: string) {
@@ -144,13 +144,13 @@ method(int) launch(folder: string) {
     if (build(folder) != 0) {
         eprintln(readFile(folder + "/.engine/build.txt") ?? "");
         // L'éditeur d'avant marche encore : il montrera ces erreurs.
-        if (!fileExists(folder + "/.engine/edit")) { return 1; }
+        if (!hasEditor(folder)) { return 1; }
         writeFile(folder + "/.engine/stop.txt", readFile(folder + "/.engine/build.txt") ?? "");
     } else { deleteFile(folder + "/.engine/stop.txt"); }
     deleteFile(folder + "/.engine/session.json");
     while (true) {
         let started = clock();
-        let code = shell("cd \"$1\" && .engine/edit \"$1\" 2> .engine/fault.txt", folder);
+        let code = runEditor(folder);
         let fault = readFile(folder + "/.engine/fault.txt") ?? "";
         if (code == 0) { return 0; }
         if (code == AGAIN) { continue; }
@@ -162,7 +162,7 @@ method(int) launch(folder: string) {
 
 // Le programme de edit.gp : l'éditeur de ce jeu.
 method(int) edit(args: string[], know: (World) => void) {
-    let folder = (if (args.length > 0) args[0] else fullPath(".")!) + "/";
+    let folder = slashed(if (args.length > 0) args[0] else fullPath(".")!) + "/";
     return guarded(() => {
         let ed = Editor(folder, nameOf(folder), know, args.contains("--cache"));
         openIn(ed, folder);

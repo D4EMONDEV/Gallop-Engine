@@ -1,6 +1,6 @@
 # Gallop Engine
 
-Un moteur de jeu en 3D et son éditeur, entièrement en [Gallop](https://github.com/D4EMONDEV/Gallop-Language) : la fenêtre par SDL3, le dessin par Vulkan, sans une ligne de C. Linux seulement.
+Un moteur de jeu en 3D et son éditeur, entièrement en [Gallop](https://github.com/D4EMONDEV/Gallop-Language) : la fenêtre par SDL3, le dessin par Vulkan, sans une ligne de C. Il marche sous Linux et sous Windows.
 
 ![L'éditeur : les objets à gauche, la scène au milieu, les réglages de la boule choisie à droite](docs/images/editeur.png)
 
@@ -64,6 +64,13 @@ Un composant connaît son objet par `entity()`, le monde par `world()` : `world(
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
+## Sous Windows
+
+Tout se fait pareil. Il faut Gallop pour Windows, un pilote de carte graphique qui connaît Vulkan 1.3, et rien d'autre : `SDL3.dll`, dont le moteur se sert, est ici, et chaque nouveau jeu en reçoit une copie.
+
+Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images et ses modèles, dans le même dossier. Le jeu d'exemple y dessine exactement la même
+image. Tout cela a été essayé sous Wine, pas encore sur un vrai Windows.
+
 ## La lumière
 
 ![Deux lampes, une orange et une bleue, et les ombres d'un cube, d'une boule, d'un cylindre et de dix piquets](docs/images/lampes.png)
@@ -104,7 +111,7 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 | | |
 |---|---|
 | `core.gp` | vecteurs, angles, places, caméra |
-| `platform/` | la fenêtre, le clavier et la souris, par SDL3 |
+| `platform/` | la fenêtre, le clavier et la souris, par SDL3 ; et ce qui change d'un système à l'autre (`system.gp`) |
 | `animation/` | les os et les mouvements d'un personnage |
 | `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples |
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
@@ -115,11 +122,12 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre |
 | `editor/` | l'éditeur : ses panneaux, sa vue 3D et ses poignées, ses réglages, et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
+| `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
 | `shaders/`, `samples/`, `tests/`, `docs/` | |
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 66 essais, en 8 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 68 essais, en 8 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

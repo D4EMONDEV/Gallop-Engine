@@ -134,7 +134,7 @@ class Card {
 
 // --- Choisir la carte ---
 
-private let FOR_WINDOWS = [VK_KHR_SURFACE_EXTENSION_NAME, "VK_KHR_xlib_surface", "VK_KHR_xcb_surface", "VK_KHR_wayland_surface", VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME];
+private let FOR_WINDOWS = [VK_KHR_SURFACE_EXTENSION_NAME, "VK_KHR_xlib_surface", "VK_KHR_xcb_surface", "VK_KHR_wayland_surface", "VK_KHR_win32_surface", VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME];
 private let NO_CARD = "aucune carte graphique ne répond à Vulkan : il manque sans doute son pilote, « mesa-vulkan-drivers » sur Ubuntu et Debian";
 private let TOO_OLD = "la carte graphique, ou son pilote, est trop ancienne : il faut Vulkan 1.3";
 

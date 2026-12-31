@@ -67,7 +67,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 7 | `fromJson` refuse un tableau d'objets de plusieurs classes (`Part[]`) | c'est la forme même d'une scène sauvée | ranger `{ kind, data }`, et donner au monde une fonction par classe : `world.know<Spin>("Spin")`, que l'éditeur écrit lui-même |
 | 8 | un programme ne peut pas demander la liste des champs d'une classe, ni les cas d'un enum | un éditeur qui montre les réglages d'un objet | l'éditeur lit les sources du jeu (`guide.gp`, 150 lignes). Il y gagne les commentaires, qu'il montre en explication |
 | 9 | une tâche reçoit toujours une copie | partager la physique entre les cœurs à chaque image : 1 ms pour envoyer 100 000 struct, 2 ms pour 100 000 objets, avant tout calcul | garder les tâches pour charger des fichiers ; gros calculs sur la carte |
-| 16 | un programme pour Windows ne peut pas appeler de bibliothèque en C (`extern`), d'après la référence de Gallop | un moteur qui parle lui-même à SDL3 et à Vulkan reste sous Linux | aucun |
+| 16 | un programme pour Windows ne pouvait pas appeler de bibliothèque en C | le moteur restait sous Linux. `extern "libSDL3.so.0" or "SDL3.dll" { ... }` donne maintenant les deux noms — **corrigé** | aucun |
 | 19 | un type générique ne se limite pas : `<T extends Component>` est refusé | `entity.add(12)` donne une erreur à l'intérieur du moteur, et non chez celui qui s'est trompé | aucun |
 | 24 | une faute (place hors d'un tableau, `!` sur null...) arrête tout le programme, et ne se rattrape pas : c'est voulu | l'éditeur s'arrête avec le jeu | un second programme surveille : il relance l'éditeur là où il en était, avec le message. Une demi-seconde, rien de perdu |
 | 25 | un programme ne sait pas dans quel dossier il est lui-même | le lanceur doit retrouver les sources du moteur | il retient ce dossier dans un fichier de réglages |
@@ -106,6 +106,9 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 47 | `gallop test`, dans un projet, donnait 0 aux champs `static` de certains fichiers | ceux que le premier fichier du projet n'importait pas : le test s'arrêtait sur une mémoire interdite. Trouvé en essayant `native` — **corrigé** |
 | 48 | on ne peut pas ranger l'adresse d'une méthode dans une struct du C | Vulkan l'attend dans `pfnUserCallback`. `native` 1.1.0 l'obtient par un détour : `PFN_vkDebugUtilsMessengerCallbackEXT(hear)` |
 | 49 | dans une classe, une méthode à elle cache toutes celles du projet qui portent le même nom | `along(1, 2.0)`, du fichier `core`, devient introuvable dès que la classe a un `along(ui, i)`. Pour celles de Gallop, comme `min`, le nombre d'arguments départage déjà. Désormais, il départage aussi celles du projet ; à nombre égal, comme ici, le message dit d'écrire `core.along` — **corrigé** |
+| 51 | sous Windows, un programme à fenêtre lancé par un autre perdait ce qu'il écrivait dans un fichier | `jeu.exe 2> faute.txt` laissait le fichier vide, et l'éditeur revenait après une faute sans dire laquelle — **corrigé** |
+| 52 | une fonction du C garde son nom dans le programme | celle que `native` cache et celle qu'il montre ne diffèrent parfois que par ce qu'elles rendent, comme `SDL_GetJoystickGUID` : il ajoute à la première un nombre que SDL ne regarde pas |
+| 53 | un programme pour les deux systèmes ne peut pas appeler une fonction qui n'existe que sous l'un | tout ce qu'il appelle est cherché au départ. `native` passe donc par des fonctions que les deux ont, comme `memcpy` au lieu de `mempcpy` |
 
 ### Messages d'erreur qui pourraient aider davantage
 

@@ -98,11 +98,11 @@ class Guide {
     }
 }
 
-// Les fichiers d'un projet, à partir de son dossier, sans ce qui est caché ni ses paquets.
+// Les fichiers d'un projet, à partir de son dossier, sans ce qui est caché, ses paquets, ni ce qui sert à Windows.
 method(string[]) filesOf(folder: string) {
     let from = if (folder.endsWith("/")) folder else folder + "/";
     return (listAllFiles(from) ?? []).map(f => if (f.startsWith(from)) f.substring(from.length, f.length) else f)
-        .filter(f => !f.startsWith("packages/") && !f.startsWith(".") && !f.contains("/."));
+        .filter(f => !f.startsWith("packages/") && !f.startsWith(".") && !f.contains("/.") && !f.endsWith(".dll") && !f.endsWith(".exe"));
 }
 
 // Une ligne, et le commentaire qui la finit.

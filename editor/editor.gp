@@ -9,6 +9,7 @@ import editor.project;
 import editor.stage;
 import platform.input;
 import platform.screen;
+import platform.system;
 import runtime;
 import runtime.kinds;
 import scene;
@@ -770,10 +771,8 @@ private method(Source?) sourceIn(text: string) {
     return Source { file: parts[0], line: parts[1].trim().toInt() ?? return null };
 }
 
-// Ouvre une source dans VS Code s'il est là, sinon avec le programme habituel. À part, pour ne pas figer l'éditeur.
-private method openSource(path: string, line: int) {
-    start(() => { if ((runProgram("code", ["-g", "${path}:${line}"]) ?? 1) != 0) { open(path); } });
-}
+// À part, pour ne pas figer l'éditeur.
+private method openSource(path: string, line: int) { start(() => { openAt(path, line); }); }
 
 // « modeles/robot.glb » devient « robot ».
 private method(string) baseOf(f: string) {
