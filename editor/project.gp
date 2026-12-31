@@ -159,5 +159,5 @@ method openIn(ed: Editor) {
     if (ed.hasScene()) { return; }
     let scenes = (listFolder(ed.folder + "scenes") ?? []).filter(f => f.endsWith(".json"));
     scenes.sort();
-    if (scenes.length > 0) { ed.load("scenes/" + (if (scenes.contains("depart.json")) "depart.json" else scenes[0])); }
+    if (scenes.length > 0) { ed.openDoc("scenes/" + (if (scenes.contains("depart.json")) "depart.json" else scenes[0])); }
 }

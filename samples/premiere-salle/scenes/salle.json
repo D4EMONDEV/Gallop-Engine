@@ -294,37 +294,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:7"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 9,
+          "id": 27,
           "name": "Pièce",
           "place": {
             "x": -5.4,
@@ -343,37 +323,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:27"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 11,
+          "id": 28,
           "name": "Pièce",
           "place": {
             "x": -2.8,
@@ -392,37 +352,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:28"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 13,
+          "id": 29,
           "name": "Pièce",
           "place": {
             "x": -0.1999999999999993,
@@ -441,37 +381,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:29"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 15,
+          "id": 30,
           "name": "Pièce",
           "place": {
             "x": 2.4000000000000004,
@@ -490,37 +410,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:30"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 17,
+          "id": 31,
           "name": "Pièce",
           "place": {
             "x": 5,
@@ -539,37 +439,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:31"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 19,
+          "id": 32,
           "name": "Pièce",
           "place": {
             "x": 8,
@@ -588,37 +468,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:32"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 20,
+          "id": 33,
           "name": "Pièce",
           "place": {
             "x": 10,
@@ -637,37 +497,17 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:33"
               }
             }
           ],
           "children": []
         },
         {
-          "id": 21,
+          "id": 34,
           "name": "Pièce",
           "place": {
             "x": 12,
@@ -686,30 +526,10 @@
           },
           "parts": [
             {
-              "kind": "Shape",
+              "kind": "copy of",
               "data": {
-                "isActive": true,
-                "form": "Tube",
-                "color": "Gold",
-                "matter": "Metal",
-                "rough": 0.25,
-                "power": 3,
-                "hasGrid": false,
-                "picture": "",
-                "tiles": 1
-              }
-            },
-            {
-              "kind": "Spin",
-              "data": {
-                "isActive": true,
-                "speed": 140
-              }
-            },
-            {
-              "kind": "Coin",
-              "data": {
-                "isActive": true
+                "template": "objets/piece.json",
+                "ids": "1:34"
               }
             }
           ],
@@ -1317,7 +1137,10 @@
                 "alpha": 255
               }
             },
-            "power": 6
+            "power": 6,
+            "beam": 0,
+            "reach": 0,
+            "hasShadows": true
           }
         },
         {

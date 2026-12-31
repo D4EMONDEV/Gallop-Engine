@@ -1,5 +1,7 @@
 // Le panneau « Scène » : ses objets, rangés les uns dans les autres.
 import editor.editor;
+import editor.files;
+import editor.inspector;
 import editor.look;
 import editor.panels;
 import physics;
@@ -8,6 +10,8 @@ import scene;
 // Une ligne de la liste, et où poser les objets que l'on déplace.
 private struct Row { entity: Entity; depth: int; }
 private struct Drop { parent: Entity?; rank: int; }
+// Un petit signe à droite d'un objet, et les composants dont il parle.
+private struct Mark { sign: Sign; kinds: string[]; }
 
 private let STEP = 17.0;                    // de combien un objet porté est décalé
 
@@ -37,15 +41,17 @@ class Things {
         if (now == "") { for (let e in ed.world.tops()) { gather(e, 0, rows); } }
         else { for (let e in ed.world.all()) { if (e.name.toLower().contains(now)) { rows.push(Row { entity: e, depth: 0 }); } } }
         dropAt = null;
-        ui.scroll("objects", area(a.x + 6, a.y + 34, a.width - 10, a.height - 40), (rows.length + 1) * ROW + 30, (offset, b) => {
+        ui.scroll("objects", area(a.x + 6, a.y + 34, a.width - 10, a.height - 40), (rows.length + 2) * ROW + 30, (offset, b) => {
             let first = area(b.x, b.y - offset, b.width, ROW);
-            sky(ed, first);
+            let isAlone = ed.chosen().length == 0;
+            if (sky(ui, first, "Soleil", Sign.Sun, Ink.Yellow, isAlone && ed.isSunChosen())) { ed.chooseSun(); }
+            if (sky(ui, area(b.x, first.y + ROW, b.width, ROW), "Ciel", Sign.Sky, Ink.Sky, isAlone && !ed.isSunChosen())) { ed.choose(null, false); }
             for (let i, r in rows) {
-                let place = area(b.x, first.y + (i + 1) * ROW, b.width, ROW);
+                let place = area(b.x, first.y + (i + 2) * ROW, b.width, ROW);
                 if (place.bottom() < b.y || place.y > b.bottom()) { continue; }
                 row(ed, r, place);
             }
-            let end = first.y + (rows.length + 1) * ROW;
+            let end = first.y + (rows.length + 2) * ROW;
             let rest = area(b.x, end, b.width, max(30, b.bottom() - end));
             if (ui.wasClicked(rest)) { ed.choose(null, false); }
             if (ui.wasRightClicked(rest)) { ed.askObject(ui.x, ui.y, null); }
@@ -71,9 +77,12 @@ class Things {
     private method gather(e: Entity, depth: int, rows: Row[]) {
         if (e.isGone) { return; }
         rows.push(Row { entity: e, depth: depth });
-        if (folded[e.id] ?? false) { return; }
+        if (isFolded(e)) { return; }
         for (let c in e.children()) { gather(c, depth + 1, rows); }
     }
+
+    // Un exemplaire se montre d'un bloc, tant qu'on ne l'ouvre pas.
+    private method(bool) isFolded(e: Entity) { return folded[e.id] ?? (e.head() == e && e.origin != 0 && e.parent()?.head() != e); }
 
     // Ce qui est derrière une ligne : du bleu si elle est choisie.
     private static method ground(ui: Ui, a: Area, isOn: bool) {
@@ -82,14 +91,13 @@ class Things {
         else if (ui.isOver(a) && !ui.isBusy()) { ui.box(b, Ink.Raised.color(), 6); }
     }
 
-    // Le ciel se règle quand rien d'autre n'est choisi.
-    private method sky(ed: Editor, a: Area) {
-        let ui = ed.ui;
-        ui.put("sky", a);
-        ground(ui, a, ed.chosen().length == 0);
-        ui.sign(Sign.Sky, a.x + 21, a.y + 4, 17, Ink.Sky.color());
-        ui.label(area(a.x + 45, a.y, a.width - 50, a.height), "Ciel", NORMAL, Ink.Text.color());
-        if (ui.wasClicked(a)) { ed.choose(null, false); }
+    // Le soleil et le ciel se règlent quand aucun objet n'est choisi. Vrai si l'on vient d'y cliquer.
+    private static method(bool) sky(ui: Ui, a: Area, name: string, sign: Sign, ink: Ink, isOn: bool) {
+        ui.put(name, a);
+        ground(ui, a, isOn);
+        ui.sign(sign, a.x + 21, a.y + 4, 17, ink.color());
+        ui.label(area(a.x + 45, a.y, a.width - 50, a.height), name, NORMAL, Ink.Text.color());
+        return ui.wasClicked(a);
     }
 
     private method row(ed: Editor, r: Row, a: Area) {
@@ -102,13 +110,20 @@ class Things {
         for (let d in 1..<r.depth + 1) { ui.rect(area(a.x + 12 + (d - 1) * STEP, a.y, 1, a.height), Ink.Line.color()); }
         if (e.children().length > 0) {
             let arrow = area(at - 3, a.y + 4, 17, 17);
-            if (ui.mark(arrow, if (folded[e.id] ?? false) Sign.Right else Sign.Down, 12, Ink.Pale.color())) { folded[e.id] = !(folded[e.id] ?? false); return; }
+            ui.put("fold ${e.name}", arrow);
+            if (ui.mark(arrow, if (isFolded(e)) Sign.Right else Sign.Down, 12, Ink.Pale.color())) { folded[e.id] = !isFolded(e); return; }
         }
         let look = lookOf(e);
         ui.sign(look.sign, at + 15, a.y + 4, 17, look.ink.color());
         // À droite, ce dont il est fait en plus.
         var end = a.right() - 24;
-        for (let s in extras(ed, e, look.sign)) { ui.sign(s, end, a.y + 6, 13, (if (isMine) Ink.Pale else Ink.Faint).color()); end -= 19; }
+        for (let m in marksOf(ed, e, look.sign)) {
+            let spot = area(end - 3, a.y + 3, 19, 19);
+            ui.put("sign ${m.kinds[0]} ${e.name}", spot);
+            ui.explain(spot, if (m.sign == Sign.Template) "Ouvrir son modèle" else if (m.sign == Sign.Code) "Ouvrir son code" else "Régler : ${m.kinds.map(k => titleOf(k).toLower()).join(", ")}");
+            if (ui.mark(spot, m.sign, 13, (if (isMine) Ink.Pale else Ink.Faint).color())) { follow(ed, e, m, spot); return; }
+            end -= 19;
+        }
         let words = area(at + 39, a.y, end - at - 28, a.height - 1);
         if (renaming == e.id || isNaming && isMine) {
             ui.field("rename", area(words.x - 6, a.y + 1, a.right() - words.x + 2, a.height - 3), e.name, "", s => ed.change("Renommer", "", () => { e.name = s; }));
@@ -128,6 +143,9 @@ class Things {
             if (ui.input.isDown(Key.Shift) && ed.chosen().length > 0) { ed.chooseTo(e); } else if (isMore || !isMine) { ed.choose(e, isMore); }
         }
         ui.hold("object ${e.id}", a);
+        if (let f = Files.carried(ui)) {
+            if (a.has(ui.x, ui.y) && !isScene(f)) { ui.frame(a, Ink.Blue.color(), 6); if (ui.wasDropped()) { ed.dropFile(f, e); } }
+        }
         if (!isMoving(ed) || !a.has(ui.x, ui.y) || ed.chosen().any(c => c == e || e.isIn(c))) { return; }
         // Dans l'objet, ou entre deux.
         let part = (ui.y - a.y) / a.height;
@@ -137,23 +155,38 @@ class Things {
         else { dropAt = Drop { parent: e, rank: e.children().length }; ui.frame(a, Ink.Blue.color(), 6); }
     }
 
-    // Les autres composants d'un objet, par leur signe : ce que ne dit pas déjà celui qui est devant son nom.
-    private static method(Sign[]) extras(ed: Editor, e: Entity, main: Sign) {
-        let all: Sign[] = [];
+    // Les autres composants d'un objet, par leur signe : ce que ne dit pas déjà celui qui est devant son nom. Et son modèle, s'il en a un.
+    private static method(Mark[]) marksOf(ed: Editor, e: Entity, main: Sign) {
+        let all: Mark[] = [];
+        if (e.template != "") { all.push(Mark { sign: Sign.Template, kinds: ["model"] }); }
         for (let p in e.all()) {
-            let k = ed.guide.kinds[ed.world.kindOf(p)];
+            let kind = ed.world.kindOf(p);
+            let k = ed.guide.kinds[kind];
             let s = if (k == null || !k.isOurs) Sign.Code else signOf(k.name);
-            if (s != main && !(s == Sign.Shape && e.get<Shape>() != null) && !all.contains(s)) { all.push(s); }
+            if (s == main && s != Sign.Code) { continue; }
+            if (let same = all.find(m => m.sign == s)) { same.kinds.push(kind); } else { all.push(Mark { sign: s, kinds: [kind] }); }
         }
         return all;
     }
 
+    // Un clic sur un signe va à ce qu'il montre : le modèle, le code, ou le réglage.
+    private static method follow(ed: Editor, e: Entity, m: Mark, spot: Area) {
+        if (m.sign == Sign.Template) { ed.openDoc(e.template); return; }
+        if (!ed.isChosen(e)) { ed.choose(e, false); }
+        if (m.sign != Sign.Code) { ed.reveal(m.kinds[0]); return; }
+        let go = (kind: string) => { if (let k = ed.guide.kinds[kind]) { ed.edit(ed.folder + k.file, k.line); } };
+        if (m.kinds.length == 1) { go(m.kinds[0]); return; }
+        ed.ui.menu(spot.x, spot.bottom() + 4, 170, m.kinds, -1, i => go(m.kinds[i]));
+    }
+
     // Donne les objets choisis à porter à un autre, sans qu'ils bougent.
     private static method move(ed: Editor, d: Drop) {
-        let all = ed.tops();
         let world = ed.world;
+        let all = ed.tops().filter(e => !e.isPiece());
+        if (all.length < ed.tops().length) { ed.note("Ce qui vient d'un modèle se range dans ce modèle : ouvre-le, ou détache l'exemplaire", true); }
+        if (all.length == 0) { return; }
         ed.change("Ranger", "", () => {
-            var rank = d.rank;
+            var rank = if (d.parent?.head() != null) d.parent!.children().length else d.rank;       // après ce que donne le modèle
             for (let e in all) {
                 let pose = e.pose();
                 if (e.parent() == d.parent && world.rankOf(e) < rank) { rank--; }
@@ -168,6 +201,7 @@ class Things {
 // Le signe d'un objet, et sa couleur, qui dit de quelle sorte il est.
 struct Look { sign: Sign; ink: Ink; }
 method(Look) lookOf(e: Entity) {
+    if (e.lost != null) { return Look { sign: Sign.Warning, ink: Ink.Bad }; }
     if (e.get<Walker>() != null) { return Look { sign: Sign.Player, ink: Ink.Good }; }
     if (let l = e.get<Lamp>()) { return Look { sign: if (l.beam > 0) Sign.Spot else Sign.Lamp, ink: Ink.Yellow }; }
     if (e.get<Eye>() != null) { return Look { sign: Sign.Camera, ink: Ink.Violet }; }

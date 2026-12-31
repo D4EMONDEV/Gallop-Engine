@@ -76,6 +76,12 @@ class Robot {
     method(Area) at(name: string) { return ed.ui.places![name] ?? throw EngineError { message: "« ${name} » ne se voit pas : ${ed.ui.places!.keys().join(", ")}" }; }
     method(bool) sees(name: string) { return ed.ui.places![name] != null; }
     method tap(name: string) { let a = at(name); click(a.x + a.width / 2, a.y + a.height / 2); }
+    method doubleTap(name: string) {
+        let a = at(name);
+        go(a.x + a.width / 2, a.y + a.height / 2);
+        for (let i in 1..2) { press(1, i); release(1); }
+        wait(1);
+    }
     // Tire cet élément de tant de pixels.
     method pull(name: string, x: double, y: double) { let a = at(name); drag(a.x + a.width / 2, a.y + a.height / 2, a.x + a.width / 2 + x, a.y + a.height / 2 + y); }
     // Tire cet élément sur un autre : 0 en haut de celui-ci, 1 en bas.

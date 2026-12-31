@@ -107,7 +107,7 @@ class Follower {
             if (isSame && !isWithParent) { continue; }
             isSent[e.id] = true;
             if (old != null) { n.gone.push(e.id); }
-            if (!isWithParent) { n.arrivals.push(Arrival { parent: s.parent, rank: world.rankOf(e), text: world.textOf(e) }); }
+            if (!isWithParent) { n.arrivals.push(Arrival { parent: s.parent, rank: world.rankOf(e), text: world.wholeTextOf(e) }); }
         }
         for (let id in known.keys()) { if (now[id] == null) { n.gone.push(id); } }
         known = now;

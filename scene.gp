@@ -16,6 +16,7 @@
 import core;
 import maths.space;
 import platform.input;
+import template;
 import ui;
 
 // --- Les composants ---
@@ -80,6 +81,10 @@ class Entity {
     var turn: Vec3 = Vec3 { };              // penché vers nous (x), tourné comme une toupie (y), penché sur le côté (z)
     var size: Vec3 = Vec3 { x: 1, y: 1, z: 1 };
     var isGone: bool = false;
+    var template: string = "";              // pour un exemplaire, le fichier de son modèle : objets/pièce.json
+    var origin: int = 0;                    // le numéro, dans ce modèle, de l'objet dont il est la copie
+    var lost: Json? = null;                 // ce que la scène disait de lui, si son modèle manque : il est gardé tel quel
+    private weak var first: Entity? = null; // l'exemplaire dont il fait partie
     private weak var home: World? = null;
     private weak var holder: Entity? = null;
     private let held: Entity[] = [];
@@ -141,6 +146,14 @@ class Entity {
     // Un nouvel objet, que celui-ci porte : il bouge et tourne avec lui.
     method(Entity) carry(name: string, place: Vec3) { return world().add(name, place, this); }
 
+    // --- Son modèle ---
+
+    // L'exemplaire dont il fait partie : lui-même, ou celui qui le porte. null s'il ne vient d'aucun modèle.
+    method(Entity?) head() { return first; }
+
+    // Fait-il partie d'un exemplaire, sans en être le premier objet ?
+    method(bool) isPiece() { return first != null && first != this; }
+
     // --- Où il est ---
 
     method(Pose) ownPose() {
@@ -183,6 +196,8 @@ class Entity {
     method hold(e: Entity, rank: int?) { e.holder = this; held.insert(rank ?? held.length, e); }
     method drop(e: Entity) { e.holder = null; if (let i = held.indexOf(e)) { held.removeAt(i); } }
     method forget() { home = null; }
+    // Fait partie de cet exemplaire ; null : ne vient plus d'aucun modèle.
+    method follow(head: Entity?, origin: int, template: string) { first = head; this.origin = origin; this.template = template; }
 }
 
 // --- Le monde ---
@@ -191,13 +206,13 @@ class Entity {
 struct Sky {
     isReal: bool = true;                            // un vrai ciel, dont la couleur suit la hauteur du soleil ; sinon, une seule couleur
     color: Color = Color.Rgb(40, 46, 60, 255);      // celle-ci
-    sunHeight: double = 45;                         // 90 au-dessus de nos têtes, 5 le soir, -10 la nuit
-    sunTurn: double = 30;                           // de quel côté : 0 derrière nous, 90 à droite
+    sunHeight: double = 45;                         // en degrés, de -90 à 90 : 90 au-dessus de nos têtes, 5 le soir, -10 la nuit
+    sunTurn: double = 30;                           // de quel côté, en degrés, de 0 à 360 : 0 derrière nous, 90 à droite
     hasShadows: bool = true;
     ambient: double = 0.4;                          // la part de lumière qui reste à l'ombre, de 0 à 1
-    fog: double = 0;                                // 0.02 en met un peu, 0.2 cache tout à vingt pas
-    halo: double = 0.5;                             // de combien déborde ce qui éblouit
-    exposure: double = 1;                           // plus grand, tout est plus clair
+    fog: double = 0;                                // de 0 à 0.2 : 0.02 en met un peu, 0.2 cache tout à vingt pas
+    halo: double = 0.5;                             // de combien déborde ce qui éblouit, de 0 à 2
+    exposure: double = 1;                           // de 0 à 4 : plus grand, tout est plus clair
 
     // Vers le soleil.
     method(Vec3) sun() {
@@ -225,7 +240,7 @@ private class Group<T> implements Kept {
 }
 
 // Ce qui est écrit d'une scène.
-private struct SavedPart { kind: string; data: Json; }
+struct SavedPart { kind: string; data: Json; }
 private struct SavedEntity { id: int; name: string; place: Vec3 = Vec3 { }; turn: Vec3 = Vec3 { }; size: Vec3 = Vec3 { x: 1, y: 1, z: 1 }; parts: SavedPart[] = []; children: SavedEntity[] = []; }
 private struct SavedWorld { sky: Sky; entities: SavedEntity[]; }
 
@@ -236,6 +251,7 @@ class World {
     var changes: int = 0;                   // combien de fois un objet ou un composant est arrivé ou parti
     var isShadow: bool = false;             // le reflet d'un monde qui est dans un autre programme : ses propres objets ont des numéros négatifs
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
+    let problems: string[] = [];            // ce qui manquait en lisant une scène
     var hear: ((string) => void)? = null;   // qui écoute ce que disent les composants
     var foreign: ((string, Json) => Component)? = null;         // que faire d'un composant d'une classe inconnue ; null : c'est une faute
     private var roots: Entity[] = [];
@@ -243,7 +259,9 @@ class World {
     private var running: Component[]? = null;       // et tous leurs composants, dans le même ordre
     private let groups: Kept[] = [];        // ceux de chaque classe que l'on a demandée
     private let named: Entity[string] = []; // les objets que l'on a cherchés par leur nom
-    private let kinds: Kind[] = [];
+    private var kinds: Kind[] = [];
+    private var templates: Template[string] = [];   // les modèles déjà lus
+    private var opening: string[] = [];     // ceux que l'on est en train de lire, l'un dans l'autre
     private var lastId: int = 0;
     private var lowestId: int = 0;
     private var next: string? = null;       // la scène demandée par un composant
@@ -416,13 +434,41 @@ class World {
 
     // --- Garder une scène dans un fichier ---
 
-    private method(SavedEntity) saved(e: Entity) {
-        return SavedEntity { id: e.id, name: e.name, place: e.place, turn: e.turn, size: e.size,
-            parts: e.all().map(p => SavedPart { kind: kindOf(p), data: if (p is Unknown(u)) u.data else dataOf(p) }), children: e.children().map(c => saved(c)) };
+    method(SavedPart[]) partsOf(e: Entity) { return e.all().map(p => SavedPart { kind: kindOf(p), data: if (p is Unknown(u)) u.data else dataOf(p) }); }
+
+    // `isWhole` écrit tout d'un exemplaire, comme s'il n'avait pas de modèle.
+    private method(SavedEntity) saved(e: Entity, isWhole: bool) {
+        let s = SavedEntity { id: e.id, name: e.name, place: e.place, turn: e.turn, size: e.size };
+        if (!isWhole) {
+            if (let data = e.lost) { s.parts.push(SavedPart { kind: COPY, data: data }); return s; }
+            if (e.head() == e) { s.parts.push(SavedPart { kind: COPY, data: copyData(e) }); return s; }
+        }
+        s.parts.pushAll(partsOf(e));
+        for (let c in e.children()) { s.children.push(saved(c, isWhole)); }
+        return s;
+    }
+
+    // Ce qu'il faut retenir d'un exemplaire : son modèle, les numéros de ses objets, et ce qu'il a de différent.
+    private method(Json) copyData(e: Entity) {
+        let t = templateOf(e.template);
+        let ids: string[] = [];
+        let isThere: bool[int] = [];
+        let changes: Json[string] = [];
+        for (let p in piecesOf(e)) {
+            ids.push("${p.origin}:${p.id}");
+            isThere[p.origin] = true;
+            if (let c = changeOf(this, p, t)) { changes["${p.origin}"] = c; }
+        }
+        let gone = t.home.all().filter(o => !(isThere[o.id] ?? false)).map(o => "${o.id}");
+        let data = ["template": Json.Text(e.template), "ids": Json.Text(ids.join(" "))];
+        if (gone.length > 0) { data["gone"] = Json.Text(gone.join(" ")); }
+        if (changes.length > 0) { data["changes"] = Json.Object(changes); }
+        return Json.Object(data);
     }
 
     // `isCopy` : c'est un autre objet, qui lui ressemble.
     private method(Entity) made(s: SavedEntity, isCopy: bool) {
+        if (s.parts.length == 1 && s.parts[0].kind == COPY) { return copied(s, s.parts[0].data, isCopy); }
         let e = Entity(this, if (isCopy) freshId() else s.id, s.name, s.place);
         lastId = max(lastId, s.id);
         e.turn = s.turn;
@@ -433,16 +479,20 @@ class World {
     }
 
     // Un objet et ceux qu'il porte, en texte ; puis le même, remis dans le monde.
-    method(string) textOf(e: Entity) { return toJson(saved(e)); }
+    method(string) textOf(e: Entity) { return toJson(saved(e, false)); }
+    // De même, sans modèle : pour qui n'a pas à le lire.
+    method(string) wholeTextOf(e: Entity) { return toJson(saved(e, true)); }
     method(Entity) fromText(text: string, parent: Entity?, rank: int?, isCopy: bool) {
-        let e = made(fromJson<SavedEntity>(text), isCopy);
+        let s = fromJson<SavedEntity>(text);
+        if (!isCopy) { lastId = max(lastId, highest(s)); }
+        let e = made(s, isCopy);
         settle(e, parent, rank);
         return e;
     }
 
-    method(string) toText() { return toJson(SavedWorld { sky: sky, entities: roots.map(e => saved(e)) }, 2); }
+    method(string) toText() { return toJson(SavedWorld { sky: sky, entities: roots.map(e => saved(e, false)) }, 2); }
     // De même, sur une seule ligne : trois fois moins long, pour une copie que personne ne lira.
-    method(string) copyText() { return toJson(SavedWorld { sky: sky, entities: roots.map(e => saved(e)) }); }
+    method(string) copyText() { return toJson(SavedWorld { sky: sky, entities: roots.map(e => saved(e, false)) }); }
 
     // Remplace tout ce que contient ce monde par cette scène.
     method fromText(text: string) {
@@ -462,8 +512,184 @@ class World {
     private static method(int) highest(s: SavedEntity) {
         var id = s.id;
         for (let c in s.children) { id = max(id, highest(c)); }
+        for (let p in s.parts) {
+            if (p.kind != COPY) { continue; }
+            let c = copyingOf(p.data, false);
+            for (let of, here in c.ids) { id = max(id, here); }
+            for (let of, change in c.changes) { if (change["children"] is List(more)) { for (let m in more) { id = max(id, highest(fromJson<SavedEntity>(m))); } } }
+        }
         return id;
     }
+
+    // --- Les objets modèles : voir template.gp ---
+
+    // Un nouvel exemplaire de cet objet modèle : world().copyOf("objets/pièce.json", place).
+    method(Entity) copyOf(path: string, place: Vec3) { return copyOf(path, place, null); }
+    method(Entity) copyOf(path: string, place: Vec3, parent: Entity?) {
+        let t = templateOf(path);
+        let e = pieceOf(t, t.root, Copying { isNew: true }, path, null);
+        e.place = place;
+        settle(e, parent, null);
+        return e;
+    }
+
+    // Tous les objets de cet exemplaire qui viennent de son modèle, le premier d'abord.
+    method(Entity[]) piecesOf(head: Entity) {
+        let all: Entity[] = [];
+        gather(head, all);
+        return all.filter(e => e.head() == head);
+    }
+
+    // L'objet du modèle dont celui-ci est la copie, et ce que contiennent ses composants ; null s'il ne vient d'aucun modèle.
+    method(Entity?) originalOf(e: Entity) { return if (let h = e.head()) templateOf(h.template).pieces[e.origin] else null; }
+    method(SavedPart[]) originalParts(e: Entity) { return if (let h = e.head()) templateOf(h.template).parts[e.origin] ?? [] else []; }
+
+    // Le modèle `path` est-il `other`, ou s'en sert-il ? Un modèle ne peut pas se contenir lui-même.
+    method(bool) isMadeOf(path: string, other: string) { return path == other || templateOf(path).home.all().any(e => e.template == other); }
+
+    // Remet cet exemplaire comme son modèle, à la même place.
+    method(Entity) renew(e: Entity) { return again(e, e.template); }
+    private method(Entity) again(e: Entity, path: string) {
+        let t = templateOf(path);
+        let n = pieceOf(t, t.root, Copying { ids: [t.root.id: e.id] }, path, null);
+        n.name = e.name;
+        n.place = e.place;
+        n.turn = e.turn;
+        let parent = e.parent();
+        let rank = rankOf(e);
+        delete(e);
+        settle(n, parent, rank);
+        return n;
+    }
+
+    // Garde cet objet dans ce fichier, avec ceux qu'il porte, comme modèle ; il en devient le premier exemplaire.
+    method(Entity) toTemplate(e: Entity, path: string) {
+        let w = workshop([]);
+        w.fromText(textOf(e), null, null, true).place = Vec3 { };
+        w.writeTemplate(path);
+        templates.remove(path);
+        return again(e, path);
+    }
+
+    // Donne à son modèle tout ce que cet exemplaire a de différent : les autres le suivront.
+    method(Entity) teach(e: Entity) {
+        let path = e.template;
+        let old = templateOf(path);
+        let t = opened(path);                   // un autre, que l'on peut changer
+        let w = t.home;
+        let isThere: bool[int] = [];
+        for (let p in piecesOf(e)) {
+            isThere[p.origin] = true;
+            if (changeOf(this, p, old) == null) { continue; }
+            let o = t.pieces[p.origin] ?? continue;
+            if (p != e) { o.name = p.name; o.place = p.place; o.turn = p.turn; }
+            o.size = p.size;
+            while (o.all().length > 0) { o.replace(o.all().length - 1, null); }
+            for (let s in partsOf(p)) { o.add(w.read(s.kind, s.data)); }
+            for (let c in p.children()) { if (c.head() != e) { w.fromText(textOf(c), o, null, true); } }
+        }
+        for (let id, o in t.pieces) { if (!(isThere[id] ?? false) && (o.parent() == null || (isThere[o.parent()!.id] ?? false))) { w.delete(o); } }
+        let id = e.id;
+        let text = copyText();                  // les autres exemplaires, par rapport au modèle d'avant
+        w.writeTemplate(path);
+        templates.clear();
+        fromText(text);
+        return renew(find(id)!);
+    }
+
+    // Des modèles ont changé sur le disque : les relit, et leurs exemplaires les suivent.
+    method refresh() { reload(copyText()); }
+    // De même, avec cette scène-ci.
+    method reload(text: string) {
+        templates.clear();
+        fromText(text);
+    }
+
+    // Cet exemplaire ne suit plus son modèle : ses objets deviennent des objets ordinaires.
+    method detach(e: Entity) { for (let p in piecesOf(e)) { p.follow(null, 0, ""); } }
+
+    // Écrit le premier objet de ce monde dans ce fichier : c'est un modèle entier.
+    method writeTemplate(path: string) {
+        createFolder(folder + path.substring(0, path.lastIndexOf("/") ?? 0));
+        if (!writeFile(folder + path, toJson(saved(roots[0], false), 2))) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
+    }
+
+    // Ouvre un modèle pour le changer : ce monde ne contient plus que lui.
+    method loadTemplate(path: string) {
+        let t = opened(path);
+        fromText("{\"sky\": ${toJson(Sky { })}, \"entities\": [${t.home.textOf(t.root)}]}");
+    }
+
+    // Un monde qui connaît les mêmes composants et les mêmes modèles.
+    private method(World) workshop(opening: string[]) {
+        let w = World(input);
+        w.kinds = kinds;
+        w.folder = folder;
+        w.foreign = foreign;
+        w.templates = templates;
+        w.opening = opening;
+        return w;
+    }
+
+    private method(Template) templateOf(path: string) {
+        if (let t = templates[path]) { return t; }
+        let t = opened(path);
+        templates[path] = t;
+        return t;
+    }
+    private method(Template) opened(path: string) {
+        if (opening.contains(path)) { throw EngineError { message: "le modèle « ${path} » se contient lui-même" }; }
+        let w = workshop(opening + [path]);
+        let text = readFile(folder + path) ?? throw EngineError { message: "le modèle « ${path} » manque" };
+        try {
+            let e = w.fromText(text, null, null, false);
+            problems.pushAll(w.problems);
+            return Template(w, e);
+        } catch (e: JsonError) { throw EngineError { message: "le modèle « ${path} » ne se lit pas : ${e.message}" }; }
+    }
+
+    // L'exemplaire que décrit une scène. Si son modèle manque, il ne se voit pas, mais ce que la scène en disait n'est pas perdu.
+    private method(Entity) copied(s: SavedEntity, data: Json, isCopy: bool) {
+        let path = data["template"].text() ?? "";
+        var e: Entity? = null;
+        try {
+            let t = templateOf(path);
+            let c = copyingOf(data, isCopy);
+            if (!isCopy) { c.ids[t.root.id] = s.id; }
+            e = pieceOf(t, t.root, c, path, null);
+        } catch (wrong: EngineError) {
+            if (!problems.contains(wrong.message)) { problems.push(wrong.message); }
+            let left = Entity(this, if (isCopy) freshId() else s.id, s.name, s.place);
+            left.size = s.size;
+            left.lost = data;
+            left.template = path;
+            e = left;
+        }
+        e!.name = s.name;
+        e!.place = s.place;
+        e!.turn = s.turn;
+        lastId = max(lastId, s.id);
+        return e!;
+    }
+
+    // La copie de cet objet d'un modèle, et de ceux qu'il porte. `head` : l'exemplaire, ou null si c'est lui.
+    private method(Entity) pieceOf(t: Template, o: Entity, c: Copying, template: string, head: Entity?) {
+        let own = c.changes["${o.id}"] ?? Json.Null;
+        let known = if (c.isNew) null else c.ids[o.id];
+        let e = Entity(this, known ?? freshId(), own["name"].text() ?? o.name, vectorIn(own["place"]) ?? o.place);
+        if (known != null) { lastId = max(lastId, known); }
+        e.turn = vectorIn(own["turn"]) ?? o.turn;
+        e.size = vectorIn(own["size"]) ?? o.size;
+        e.follow(head ?? e, o.id, template);
+        if (own["allParts"] is List(all)) { for (let p in all) { addPart(e, p); } } else {
+            for (let i, p in t.parts[o.id]!) { e.add(read(p.kind, merged(p.data, own["fields"]["${i}"]))); }
+            if (own["parts"] is List(more)) { for (let p in more) { addPart(e, p); } }
+        }
+        for (let child in o.children()) { if (!(c.gone[child.id] ?? false)) { e.hold(pieceOf(t, child, c, child.template, head ?? e), null); } }
+        if (own["children"] is List(more)) { for (let m in more) { e.hold(made(fromJson<SavedEntity>(m), c.isNew), null); } }
+        return e;
+    }
+    private method addPart(e: Entity, p: Json) { let s = fromJson<SavedPart>(p); e.add(read(s.kind, s.data)); }
 
     method save(path: string) { if (!writeFile(path, toText())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; } }
     method load(path: string) { fromText(readFile(path) ?? throw EngineError { message: "impossible de lire « ${path} »" }); }
@@ -481,8 +707,8 @@ class Shape extends Component {
     var form: Form = Form.Box;
     var color: Color = Color.Rgb(200, 200, 205, 255);
     var matter: Matter = Matter.Plain;
-    var rough: double = 0.2;                // pour ce qui est poli, en métal ou en verre : de 0, un miroir, à 1, tout mat
-    var power: double = 3;                  // pour ce qui est fait de lumière : au-delà de 1, elle déborde
+    var rough: double = 0.2;                // de 0 à 1, un miroir ou tout mat : pour ce qui est poli, en métal ou en verre
+    var power: double = 3;                  // de 0 à 10, pour ce qui est fait de lumière : au-delà de 1, elle déborde
     var hasGrid: bool = false;              // des lignes tous les mètres, pour voir les tailles
     var picture: string = "";               // une image collée dessus : images/herbe.png
     var tiles: double = 1;                  // combien de fois elle se répète
@@ -506,7 +732,7 @@ class Figure extends Component {
 class Lamp extends Component {
     var color: Color = Color.Rgb(255, 220, 170, 255);
     var power: double = 3;                  // sa force à un mètre : deux fois plus loin, elle éclaire quatre fois moins
-    var beam: double = 0;                   // pour en faire un projecteur : de combien il s'ouvre, en degrés, comme 45
+    var beam: double = 0;                   // pour en faire un projecteur, de combien il s'ouvre, en degrés, de 0 à 160
     var reach: double = 0;                  // jusqu'où elle éclaire, en mètres ; 0 : aussi loin que cela se voit
     var hasShadows: bool = true;            // ce qu'elle éclaire fait de l'ombre
 
@@ -515,9 +741,9 @@ class Lamp extends Component {
 
 // L'œil du joueur. Le premier du monde est celui qui sert.
 class Eye extends Component {
-    var height: double = 0;                 // au-dessus du milieu de l'objet
-    var pitch: double = 0;                  // de combien il lève la tête
-    var angle: double = 70;                 // ce qu'il voit de haut en bas, en degrés
+    var height: double = 0;                 // au-dessus du milieu de l'objet, en mètres
+    var pitch: double = 0;                  // de combien il lève la tête, en degrés, de -89 à 89
+    var angle: double = 70;                 // ce qu'il voit de haut en bas, en degrés, de 20 à 120
 
     method(Vec3) place() { return entity().worldPlace().plus(vec(0, height, 0)); }
 

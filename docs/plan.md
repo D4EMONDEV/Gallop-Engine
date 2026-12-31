@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 9 700 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 12 700 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 ## Les dossiers
@@ -16,7 +16,7 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `render/` | ce qu'il faut montrer : matières, lampes, ombres, ciel | `render` | fait |
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
 | `ui` | les écrans d'un jeu : textes, boutons, barres | `ui` | textes et rectangles |
-| `scene` | le monde, les objets, les composants, les scènes enregistrées | `scene`, `serialization` | fait |
+| `scene`, `template` | le monde, les objets, les composants, les scènes enregistrées, les modèles | `scene`, `serialization` | fait |
 | `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | des murs et un joueur |
 | `audio/`, `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
 | `runtime` | la boucle d'un jeu, sa construction | `runtime` | fait |
@@ -37,7 +37,7 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
    plus simplement. Les matières réalistes, la lumière du ciel, le brouillard, le halo et les bords lissés y étaient déjà. Il reste, pour égaler Devex : l'ombre douce dans les recoins, et des couleurs réglées comme au cinéma.
 3. **La physique.** Boîtes, boules, capsules et décors qui tombent, roulent et s'empilent ; articulations, rayons, zones. En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. C'est l'étape qui
    éprouvera le plus la vitesse de Gallop.
-4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. Objets modèles que l'on pose en plusieurs exemplaires, explorateur de fichiers avec images, courbes, essais dans l'éditeur.
+4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. Les objets modèles et les fichiers en images sont faits ; il reste des courbes, et des essais dans l'éditeur.
 5. **Animation, sons, particules.** Mélanger des animations, un son placé dans l'espace, du feu et de la fumée.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
@@ -45,7 +45,7 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
 
 ## L'éditeur que l'on veut
 
-Celui d'aujourd'hui sert à travailler, mais son interface est provisoire. Le but est un vrai éditeur, que l'on garde ouvert toute la journée, sous Linux comme sous Windows. **Il se range comme Godot ou Unity**, parce que c'est pratique :
+Le but est un vrai éditeur, que l'on garde ouvert toute la journée, sous Linux comme sous Windows. **Il se range comme Godot ou Unity**, parce que c'est pratique :
 des panneaux fixes autour de la scène, que l'on agrandit, déplace et ferme. Le reste est à lui : l'acier du fer à cheval, un seul bleu pour ce qui est choisi ou en marche, et le code partout où l'on en a besoin.
 
 ![Les objets à gauche, la scène au milieu, les réglages à droite, les fichiers en bas](images/interface-scene.png)
@@ -63,8 +63,9 @@ Dans l'ordre, chaque pas laissant un éditeur qui marche :
 1. **Un programme à part.** Fait le 31 décembre 2026 : voir juste en dessous.
 2. **Les panneaux** : couleurs, polices, icônes, onglets, que l'on agrandit, déplace et ferme, et qui reviennent à leur place au prochain lancement. Fait le 31 décembre 2026, avec les menus, les outils posés sur la scène et la boussole. Cet
    aspect coûte 0,3 ms par image.
-3. **Les objets, les réglages et la scène** dans ces panneaux, avec tout ce que fait déjà l'éditeur d'aujourd'hui.
-4. **Les fichiers en images**, le journal, les erreurs, les mesures, et le champ qui cherche partout.
+3. **Les objets, les réglages et la scène** dans ces panneaux. Fait le 31 décembre 2026, avec les objets modèles et leurs exemplaires, plusieurs onglets, des curseurs, et les signes sur lesquels on clique.
+4. **Les fichiers en images**, le journal, les erreurs, les mesures, et le champ qui cherche partout. Fait le 31 décembre 2026. Les images des fichiers se dessinent à part, par une tâche qui a son propre lien vers la carte graphique :
+   l'éditeur n'attend jamais, et un fichier qui change refait aussi l'image de tous ceux qui s'en servent.
 5. **L'éditeur de code**, branché sur `gallop lsp`.
 6. **Le pas à pas**, une fois que `gallop debug` peut être joint par un programme en Gallop, puis sous Windows.
 
@@ -104,7 +105,7 @@ Ce qu'un jeu voit du moteur, et rien d'autre. Un jeu s'écrit avec des **composa
 Ce n'est pas obligé. En Rust, deux objets ne peuvent pas se désigner l'un l'autre librement ; les moteurs y rangent donc toutes les données dans des tableaux, à part des fonctions : c'est un ECS. Gallop compte les références, et un composant
 y est une classe ordinaire, qui connaît son objet. On garde les composants parce qu'ils se mélangent : une porte qui tourne et qui sonne n'a pas besoin de sa propre classe.
 
-Ce qui existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say`. Ce qui vient, avec l'étape qui l'apporte :
+Ce qui existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ; et `world().copyOf("objets/piece.json", place)`, un exemplaire d'un modèle. Ce qui vient, avec l'étape qui l'apporte :
 
 | | |
 |---|---|
@@ -112,7 +113,6 @@ Ce qui existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say`. Ce 
 | `world().ray(from, way)` | ce que l'on vise : l'objet, le point, la distance (physique) |
 | `after(2, () => ...)` | plus tard, si l'objet est encore là |
 | `input().isHeld("Sauter")` | une action, et non une touche : le joueur choisit la sienne, au clavier ou à la manette |
-| `world().add("objets/pièce.json", place)` | un exemplaire d'un objet modèle |
 | `play("ding.ogg")` | un son, placé dans l'espace (sons) |
 
 **Et pour les foules**, des tableaux. Le même calcul coûte 80 fois moins dans quatre tableaux de nombres que dans des composants : 0,1 ms au lieu de 8 pour 100 000 objets. Les particules, l'herbe, une nuée d'oiseaux se feront donc ainsi,

@@ -25,6 +25,7 @@ private let STEPS = [0.1, 0.25, 0.5, 1.0, 2.0];
 // Un bout de la boussole.
 private struct End { axis: int; way: Vec3; x: double; y: double; depth: double; }
 
+private struct Touched { entity: Entity; far: double; }
 private struct Start { entity: Entity; pose: Pose; size: Vec3; }
 
 class Stage {
@@ -221,6 +222,9 @@ class Stage {
         camera.place = p.place.minus(camera.front().times(min(far, 60)));
     }
 
+    // Voit ce monde en entier.
+    method frame(w: World) { camera = wholeView(w, view.files, camera.angle); }
+
     // --- Viser ---
 
     private method(Vec3) ray(ui: Ui) { return camera.toward(ui.x - place.x, ui.y - place.y, place.width, place.height); }
@@ -236,16 +240,27 @@ class Stage {
             if (!hasMarks || !hasMark(e)) { continue; }
             if (let s = seen(e.worldPlace())) { if (abs(s.x - ui.x) < 12 && abs(s.y - ui.y) < 12) { ed.choose(e, isMore); return; } }
         }
-        var best: Entity? = null;
-        var nearest = 1e30;
-        let way = ray(ui);
         // Pendant le jeu, lui seul sait où est chaque objet.
-        if (let p = ed.play) { p.point(Aim { from: camera.place, way: way }, e => ed.choose(e, isMore)); return; }
+        if (let p = ed.play) { p.point(Aim { from: camera.place, way: ray(ui) }, e => ed.choose(e, isMore)); return; }
+        ed.choose(under(ed), isMore);
+    }
+
+    // L'objet qui est sous la souris, et où elle le touche : là, sur le sol, ou devant nous.
+    method(Entity?) under(ed: Editor) { return underMouse(ed)?.entity; }
+    method(Vec3) touched(ed: Editor) {
+        let way = ray(ed.ui);
+        if (let t = underMouse(ed)) { return camera.place.plus(way.times(t.far)); }
+        let t = if (way.y < -0.01) -camera.place.y / way.y else -1;
+        return camera.place.plus(way.times(if (t > 0 && t < 200) t else 8));
+    }
+    private method(Touched?) underMouse(ed: Editor) {
+        var best: Touched? = null;
+        let way = ray(ed.ui);
         for (let e in ed.world.all()) {
             let t = hit(e, camera.place, way, view.files) ?? continue;
-            if (t < nearest) { nearest = t; best = e; }
+            if (best == null || t < best.far) { best = Touched { entity: e, far: t }; }
         }
-        ed.choose(best, isMore);
+        return best;
     }
 
     // Où poser un nouvel objet : sur le sol que l'on regarde, ou devant nous.

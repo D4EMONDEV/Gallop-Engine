@@ -1,0 +1,49 @@
+{
+  "id": 1,
+  "name": "Pièce",
+  "place": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 90
+  },
+  "size": {
+    "x": 0.5,
+    "y": 0.08,
+    "z": 0.5
+  },
+  "parts": [
+    {
+      "kind": "Shape",
+      "data": {
+        "isActive": true,
+        "form": "Tube",
+        "color": "Gold",
+        "matter": "Metal",
+        "rough": 0.25,
+        "power": 3,
+        "hasGrid": false,
+        "picture": "",
+        "tiles": 1
+      }
+    },
+    {
+      "kind": "Spin",
+      "data": {
+        "isActive": true,
+        "speed": 140
+      }
+    },
+    {
+      "kind": "Coin",
+      "data": {
+        "isActive": true
+      }
+    }
+  ],
+  "children": []
+}

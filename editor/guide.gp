@@ -5,6 +5,26 @@ class FieldInfo {
     let name: string;
     let type: string;
     let help: string;
+
+    // Entre quoi il se règle, si son commentaire le dit : « de 0 à 10 ». L'éditeur montre alors un curseur.
+    method(double[]?) span() {
+        let words = help.replace(",", " ").replace(" :", " ").replace(";", " ").split(" ").filter(w => w != "");
+        for (let i, w in words) {
+            if (!(w is "de" or "De") || i + 3 >= words.length || words[i + 2] != "à") { continue; }
+            let low = words[i + 1].toDouble() ?? continue;
+            let high = (if (words[i + 3].endsWith(".")) words[i + 3].substring(0, words[i + 3].length - 1) else words[i + 3]).toDouble() ?? continue;
+            if (high > low) { return [low, high]; }
+        }
+        return null;
+    }
+
+    // Ce qu'il mesure, si son commentaire le dit : « en mètres », « en degrés par seconde ».
+    method(string) unit() {
+        let h = help.toLower();
+        let isRate = h.contains(" par seconde");
+        return if (h.contains("en mètres")) (if (isRate) " m/s" else " m") else if (h.contains("en degrés")) (if (isRate) "°/s" else if (h.contains("par pixel")) "" else "°")
+            else if (h.contains("en secondes")) " s" else "";
+    }
 }
 
 class KindInfo {
@@ -176,6 +196,13 @@ test "le guide lit les composants, leurs champs et leurs commentaires" {
     check(g.parts(false).map(k => k.name) == ["Boss", "Enemy"]);
 }
 
+test "un commentaire dit entre quoi un nombre se règle, et ce qu'il mesure" {
+    let f = (help: string) => FieldInfo { name: "x", type: "double", help: help };
+    check(f("de 0 à 10 : sa force").span() == [0.0, 10.0] && f("sa force, de -1.5 à 2.").span() == [-1.5, 2.0] && f("en degrés, de 0 à 360, à droite").span() == [0.0, 360.0]);
+    check(f("de quel côté").span() == null && f("de 5 à 1").span() == null && f("").span() == null && f("de 0 à").span() == null);
+    check(f("en degrés par seconde").unit() == "°/s" && f("En mètres.").unit() == " m" && f("en mètres par seconde").unit() == " m/s" && f("en secondes").unit() == " s" && f("rien").unit() == "");
+}
+
 test "le guide connaît les composants du moteur" {
     let g = Guide { };
     g.readEngine();
@@ -183,4 +210,6 @@ test "le guide connaît les composants du moteur" {
     check(g.enums["Form"]!.length == 5);
     check(g.kinds["Sky"]!.fields[0].name == "isReal" && g.kinds["Sky"]!.fields.length == 9);
     check(g.field("Walker", "jump")!.help.contains("6"));
+    check(g.field("Shape", "rough")!.span() == [0.0, 1.0] && g.field("Eye", "angle")!.span() == [20.0, 120.0] && g.field("Walker", "speed")!.unit() == " m/s");
+    check(g.kinds["Sky"]!.fields.filter(f => f.span() != null).length == 6);
 }

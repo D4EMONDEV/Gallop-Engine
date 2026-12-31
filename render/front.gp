@@ -402,6 +402,13 @@ class Front {
         return album!;
     }
 
+    // Sans fenêtre : garde tout ce qui a été dessiné depuis begin() dans ce fichier .png.
+    method keep(path: string) {
+        let picture = Canvas(width, height);
+        picture.setPixels(develop().pixels().map(p => p | 0xFF000000));
+        picture.save(path);
+    }
+
     // Donne à la carte ce dont paint se servira.
     private method prepare(format: int) {
         letters.send(card);

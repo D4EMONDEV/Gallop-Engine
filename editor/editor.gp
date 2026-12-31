@@ -4,12 +4,16 @@
 // ce que contient un composant neuf. Le jeu que l'on essaie tourne dans son propre programme (play.gp) ; une faute n'arrête que lui.
 import core;
 import editor.bar;
+import editor.doc;
 import editor.docks;
+import editor.faults;
 import editor.files;
 import editor.guide;
 import editor.inspector;
 import editor.journal;
+import editor.known;
 import editor.look;
+import editor.meter;
 import editor.panels;
 import editor.play;
 import editor.project;
@@ -18,25 +22,20 @@ import editor.things;
 import maths.space;
 import platform.screen;
 import platform.system;
+import runtime.aim;
 import runtime.kinds;
 import scene;
 
-private let MOST_UNDO = 200;                // combien de changements s'annulent,
-private let MOST_TEXT = 200000000;          // et la place que prennent toutes leurs copies de la scène, en lettres
 private let CHECK = 0.5;                    // tous les combien regarder si une source a changé, en secondes
-private let RESCUE = 20;                    // et mettre à l'abri une scène qui n'est pas enregistrée
+private let RESCUE = 20;                    // et mettre à l'abri ce qui n'est pas enregistré
 private let WAIT = 0.009;                   // combien de temps une image attend celle du jeu, avant de montrer celle d'avant
-
-// Comment était la scène avant un changement.
-private struct Before { what: string; key: string; scene: string; time: double; }
 
 // Ce que l'éditeur garde d'une fois à l'autre.
 struct Session {
-    scene: string = "";                     // le chemin de la scène
-    content: string = "";                   // ce qu'elle contenait, si elle n'est pas enregistrée ; vide si elle l'est
-    camera: Camera = Camera { place: vec(9, 7, 13), yaw: 35, pitch: -22 };
-    chosen: int[] = [];
+    docs: SavedDoc[] = [];                  // les onglets du milieu
+    shown: int = 0;                         // et celui que l'on voyait
     docks: Dock[] = [];                     // où sont les panneaux ; vide : à leur place habituelle
+    panels: int = 4;                        // et combien l'éditeur en connaissait
 }
 
 class Editor {
@@ -46,7 +45,9 @@ class Editor {
     let stage: Stage;
     let folder: string;                     // le dossier du projet, avec un / à la fin
     let name: string;
-    var world: World;                       // celui que l'on voit : la scène, ou le reflet du jeu en cours
+    var world: World;                       // celui que l'on voit : la scène, l'objet modèle, ou le reflet du jeu en cours
+    var docs: Doc[] = [];                   // les onglets du milieu,
+    var doc: Doc;                           // et celui de devant
     var play: Play? = null;                 // le jeu en cours
     var elapsed: double = 0;
     var isStepped: bool = false;            // les poignées avancent par pas ; Ctrl fait l'inverse
@@ -55,32 +56,29 @@ class Editor {
     let docks: Docks = Docks { };
     var files: string[] = [];               // ceux du projet
     var isPaused: bool = false;
-    var faults: int = 0;                    // les erreurs de la dernière construction, ou de la dernière partie
-    private let bar: Bar = Bar { };
+    let faults: Faults = Faults { };        // les erreurs de la dernière construction, ou de la dernière partie
+    private let meter: Meter = Meter { };
+    let bar: Bar = Bar { };
     private let things: Things = Things { };
     private let inspector: Inspector = Inspector { };
-    private let fileList: Files = Files { };
+    let fileList: Files;
     private let notes: Journal = Journal { };
-    private var edited: World;              // la scène
-    private var path: string = "";
-    private var isChanged: bool = false;
-    private var chosenIds: int[] = [];
-    private let undo: Before[] = [];
-    private let redo: Before[] = [];
+    private let known: Known = Known { };   // les composants du jeu
+    private var copied: string[] = [];      // les objets que l'on a copiés
+    private var before: Doc? = null;        // l'onglet d'où l'on a lancé le jeu, si ce n'était pas une scène
     private var filesAt: double = 0;        // quand les relire
     private var dates: string = "";         // celles des sources
     private var building: Task<int>? = null;
     private var isBuilt: bool = false;      // le jeu construit est celui des sources d'aujourd'hui
     private var isWaiting: bool = false;    // on veut jouer dès qu'il le sera
-    private var parts: Json[string] = [];   // ce que contient un composant neuf de chaque classe du jeu
-    private var edits: int = 0;             // combien de fois la scène a changé
-    private var rescued: int = 0;           // où elle en était la dernière fois qu'elle a été mise à l'abri
+    private var rescued: int = 0;           // combien de changements étaient déjà à l'abri
     private var rescueAt: double = 0;
     private var isQuitting: bool = false;
 
     constructor(folder: string, name: string, isHidden: bool) {
         this.folder = folder;
         this.name = name;
+        fileList = Files(folder);
         let s = Screen("${name} - Gallop Engine", 1440, 860, isHidden);
         screen = s;
         let u = Ui(s);
@@ -88,40 +86,18 @@ class Editor {
         stage = Stage(u.front);
         let w = newWorld(s.input);
         world = w;
-        edited = w;
-        prepare(w);
+        let d = Doc(w, "");
+        doc = d;
+        docs = [d];
         stage.view.files.folder = folder;
         learn();
-    }
-
-    // Apprend à ce monde à lire les composants du jeu.
-    private method prepare(w: World) { w.foreign = (kind, data) => strange(kind, data); }
-
-    private method(Component) strange(kind: string, data: Json) {
-        let whole = complete(kind, data);
-        let ours = guide.oursOf(kind);
-        var twin: Component? = null;
-        if (ours != null) { try { twin = world.read(ours, whole); } catch (e: JsonError) { } }
-        return Unknown(kind, whole, twin);
-    }
-
-    // Les champs de cette classe tels qu'ils sont aujourd'hui, avec les valeurs gardées dans la scène.
-    private method(Json) complete(kind: string, data: Json) {
-        let fresh = parts[kind] ?? return data;
-        if (!(fresh is Object) || !(data is Object)) { return data; }
-        let whole = parseJson(toJson(fresh));
-        let fields = whole.fields();
-        for (let name, value in data.fields()) { if (fields[name] != null) { fields[name] = value; } }
-        return whole;
+        known.prepare(w, folder);
     }
 
     // Relit ce que les sources, et le jeu construit, disent des composants.
     private method learn() {
-        let g = Guide { };
-        g.readEngine();
-        for (let f in sources()) { g.read(f, readFile(folder + f) ?? ""); }
-        guide = g;
-        try { parts = parseJson(readFile(folder + ".engine/parts.json") ?? "{}").fields(); } catch (e: JsonError) { parts = []; }
+        known.learn(folder);
+        guide = known.guide;
     }
 
     // --- Les fichiers du projet ---
@@ -143,10 +119,10 @@ class Editor {
 
     // --- Ce qui est choisi ---
 
-    method(bool) isChosen(e: Entity) { return chosenIds.contains(e.id); }
+    method(bool) isChosen(e: Entity) { return doc.chosen.contains(e.id); }
     method(Entity[]) chosen() {
         let all: Entity[] = [];
-        for (let id in chosenIds) { if (let e = world.find(id)) { if (!e.isGone) { all.push(e); } } }
+        for (let id in doc.chosen) { if (let e = world.find(id)) { if (!e.isGone) { all.push(e); } } }
         return all;
     }
 
@@ -158,86 +134,87 @@ class Editor {
 
     // `isMore` l'ajoute aux autres, ou l'en retire.
     method choose(e: Entity?, isMore: bool) {
-        if (e == null) { if (!isMore) { chosenIds = []; } return; }
-        if (!isMore) { chosenIds = [e.id]; }
-        else if (let i = chosenIds.indexOf(e.id)) { chosenIds.removeAt(i); }
-        else { chosenIds.push(e.id); }
+        inspector.isSun = false;
+        if (e == null) { if (!isMore) { doc.chosen = []; } return; }
+        if (!isMore) { doc.chosen = [e.id]; }
+        else if (let i = doc.chosen.indexOf(e.id)) { doc.chosen.removeAt(i); }
+        else { doc.chosen.push(e.id); }
         things.unfold(e);
     }
-    method chooseAll() { chosenIds = world.all().map(e => e.id); }
+    method chooseAll() { doc.chosen = world.all().map(e => e.id); }
+
+    // Ni un objet, ni le ciel : le soleil.
+    method chooseSun() { doc.chosen = []; inspector.isSun = true; }
+    method(bool) isSunChosen() { return doc.chosen.length == 0 && inspector.isSun; }
+
+    // Montre ce composant de l'objet choisi dans les réglages.
+    method reveal(kind: string) { docks.show(Panel.Settings); inspector.reveal(kind); }
 
     // Du dernier choisi jusqu'à celui-ci.
     method chooseTo(e: Entity) {
         let all = world.all().map(x => x.id);
-        let a = all.indexOf(chosenIds.last()) ?? 0;
+        let a = all.indexOf(doc.chosen.last()) ?? 0;
         let b = all.indexOf(e.id) ?? 0;
-        for (let i in min(a, b)..max(a, b)) { if (!chosenIds.contains(all[i])) { chosenIds.push(all[i]); } }
+        for (let i in min(a, b)..max(a, b)) { if (!doc.chosen.contains(all[i])) { doc.chosen.push(all[i]); } }
     }
 
     method rename() { let all = chosen(); if (all.length > 0) { docks.show(Panel.Things); things.rename(all.last()); } }
 
     // --- Changer la scène ---
 
-    method(bool) isRunning() { return world != edited; }
+    method(bool) isRunning() { return play != null; }
 
     // Fait un changement, que l'on pourra annuler. Deux changements de suite avec la même clé n'en font qu'un : un nombre que l'on fait glisser.
     method change(what: string, key: string, action: () => void) {
-        let last = if (undo.length > 0) undo.last() else null;
-        let isSame = key != "" && last != null && last.key == key && clock() - last.time < 1.5;
         if (isRunning()) { attempt(() => nudge(action)); return; }          // pendant le jeu, un réglage n'est qu'un essai
-        if (isSame) { undo[undo.length - 1].time = clock(); } else { touch(what, key); }
+        doc.touch(what, key);
+        title();
         attempt(action);
+        if (doc.isTemplate()) { keepWhole(); }
     }
 
     // Change les objets choisis, sans le retenir : le changement a déjà commencé.
     method nudge(action: () => void) {
-        edits++;
+        doc.edits++;
         if (let p = play) { p.change(chosen(), action); } else { action(); }
     }
 
     // Retient la scène telle qu'elle est : un changement commence.
-    method touch(what: string) { touch(what, ""); }
-    method touch(what: string, key: string) {
-        if (isRunning()) { return; }
-        undo.push(Before { what: what, key: key, scene: world.copyText(), time: clock() });
-        var size = undo.map(b => b.scene.length).sum();
-        while (undo.length > MOST_UNDO || undo.length > 1 && size > MOST_TEXT) { size -= undo[0].scene.length; undo.removeAt(0); }
-        redo.clear();
-        edits++;
-        isChanged = true;
-        title();
-    }
+    method touch(what: string) { if (!isRunning()) { doc.touch(what, ""); title(); } }
 
     private method attempt(action: () => void) {
         try { action(); } catch (e: JsonError) { note(e.message, true); } catch (e: EngineError) { note(e.message, true); }
     }
 
-    private method goBack(from: Before[], to: Before[], verb: string) {
-        if (isRunning() || from.length == 0) { return; }
-        let b = from.pop();
-        to.push(Before { what: b.what, key: "", scene: world.copyText(), time: 0 });
-        world.fromText(b.scene);
-        edits++;
-        isChanged = true;
-        title();
-        note("${verb} : ${b.what.toLower()}", false);
+    // Un modèle est un seul objet, qui porte les autres ; et il ne peut pas se contenir lui-même.
+    private method keepWhole() {
+        let tops = world.tops().copy();
+        if (tops.length == 0) { doc.refuse(); note("« ${doc.title()} » est cet objet : il ne s'efface pas d'ici", true); return; }
+        for (let e in tops.slice(1, tops.length)) {
+            let pose = e.pose();
+            world.put(e, tops[0], null);
+            e.poseAs(pose);
+        }
+        if (world.all().any(e => e.template != "" && e.lost == null && world.isMadeOf(e.template, doc.path))) {
+            doc.refuse();
+            note("Un modèle ne peut pas se contenir lui-même : « ${doc.title()} » y serait dans « ${doc.title()} »", true);
+        }
     }
 
-    method undoLast() { goBack(undo, redo, "Annulé"); }
-    method redoLast() { goBack(redo, undo, "Refait"); }
-    method(string?) undoName() { return if (undo.length == 0) null else undo.last().what; }
-    method(string?) redoName() { return if (redo.length == 0) null else redo.last().what; }
-    method(bool) hasChanged() { return isChanged; }
+    method undoLast() { if (!isRunning()) { if (let what = doc.undoLast()) { title(); note("Annulé : ${what.toLower()}", false); } } }
+    method redoLast() { if (!isRunning()) { if (let what = doc.redoLast()) { title(); note("Refait : ${what.toLower()}", false); } } }
+    method(string?) undoName() { return doc.undoName(); }
+    method(string?) redoName() { return doc.redoName(); }
+    method(bool) hasChanged() { return doc.isChanged; }
 
-    private method title() { screen.rename("${if (isChanged) "• " else ""}${path} - ${name} - Gallop Engine"); }
+    private method title() { screen.rename("${if (doc.isChanged) "• " else ""}${if (doc.path == "") "Sans nom" else doc.path} - ${name} - Gallop Engine"); }
 
     // --- Des objets ---
 
     method(Component) newPart(kind: string) { return world.read(kind, parseJson("{}")); }
 
     private method(Entity) added(name: string, parent: Entity?, size: Vec3, kinds: string[]) {
-        let at = if (parent == null) stage.spot() else vec(0, 0, 0);
-        let e = world.add(name, at, parent);
+        let e = world.add(name, if (parent == null) stage.spot() else vec(0, 0, 0), parent);
         e.size = size;
         if (kinds.contains("Shape") && parent == null) { e.place.y += size.y / 2; }
         for (let k in kinds) { e.add(newPart(k)); }
@@ -247,9 +224,15 @@ class Editor {
 
     // Le menu des nouveaux objets.
     method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "", "Modèle...", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "", "Objet modèle...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
-            if (names[i] == "Modèle...") { askFile(area(x, y, 200, ROW), false, f => addModel(f, parent)); return; }
+            if (names[i] == "Objet modèle...") {
+                let all = files.filter(f => isTemplate(f));
+                if (all.length == 0) { note("Le projet n'a aucun objet modèle : un clic droit sur un objet de la scène en fait un", true); return; }
+                ui.menu(x, y, 200, all.map(f => baseOf(f)), -1, k => addCopy(all[k], parent, null));
+                return;
+            }
+            if (names[i] == "Fichier 3D...") { chooseFile(area(x, y, 200, ROW), false, f => addModel(f, parent, null)); return; }
             change("Ajouter « ${names[i]} »", "", () => {
                 match (names[i]) {
                     "Cube" => { added("Cube", parent, vec(1, 1, 1), ["Shape", "Solid"]); }
@@ -281,30 +264,105 @@ class Editor {
         });
     }
 
-    private method addModel(file: string, parent: Entity?) {
-        change("Ajouter un modèle", "", () => { added(baseOf(file), parent, vec(1, 1, 1), ["Figure"]).get<Figure>()!.file = file; });
+    // `at` : où dans le monde ; null, devant la caméra.
+    private method addModel(file: string, parent: Entity?, at: Vec3?) {
+        change("Ajouter « ${baseOf(file)} »", "", () => {
+            let e = added(baseOf(file), parent, vec(1, 1, 1), ["Figure"]);
+            e.get<Figure>()!.file = file;
+            if (at != null) { e.moveTo(at); }
+        });
+    }
+
+    // Un exemplaire de cet objet modèle, posé sur ce que l'on montre.
+    private method addCopy(file: string, parent: Entity?, at: Vec3?) {
+        change("Ajouter « ${baseOf(file)} »", "", () => {
+            let e = world.copyOf(file, at ?? (if (parent == null) stage.spot() else vec(0, 0, 0)), parent);
+            if (parent == null) { e.place.y -= bottomOf(e, stage.view.files) - e.place.y; }
+            choose(e, false);
+        });
     }
 
     // Ce que l'on peut faire de cet objet.
     method askAbout(e: Entity, x: double, y: double) {
-        let items = [Item { name: "Ajouter dedans...", sign: Sign.Plus }, Item { name: "" }, Item { name: "Dupliquer", keys: "Ctrl D" }, Item { name: "Renommer", keys: "F2" },
-            Item { name: "Effacer", keys: "Suppr" }, Item { name: "" }, Item { name: "Se rapprocher", sign: Sign.Search, keys: "F" }];
-        ui.menu(x, y, 190, items, i => {
-            match (i) {
-                0 => askObject(x, y, e);
-                2 => duplicate();
-                3 => rename();
-                4 => delete();
-                else => stage.focus(this);
-            }
+        let items: Item[] = [];
+        let acts: (() => void)[] = [];
+        let add = (item: Item, act: () => void) => { items.push(item); acts.push(act); };
+        let line = () => add(Item { name: "" }, () => { });
+        add(Item { name: "Ajouter dedans...", sign: Sign.Plus }, () => askObject(x, y, e));
+        line();
+        add(Item { name: "Dupliquer", keys: "Ctrl D" }, () => duplicate());
+        add(Item { name: "Copier", keys: "Ctrl C" }, () => copy());
+        add(Item { name: "Renommer", keys: "F2" }, () => rename());
+        add(Item { name: "Effacer", keys: "Suppr" }, () => delete());
+        add(Item { name: "Se rapprocher", sign: Sign.Search, keys: "F" }, () => stage.focus(this));
+        line();
+        if (let h = e.head()) {
+            let isStill = !isRunning();
+            let isOther = isStill && isDifferent(h);
+            add(Item { name: "Ouvrir le modèle", sign: Sign.Template, isActive: isStill }, () => openDoc(h.template));
+            add(Item { name: "Revenir au modèle", isActive: isOther }, () => renew(h));
+            add(Item { name: "Donner au modèle", isActive: isOther }, () => teach(h));
+            add(Item { name: "Détacher du modèle", isActive: isStill }, () => change("Détacher du modèle", "", () => world.detach(h)));
+        } else { add(Item { name: "En faire un modèle...", sign: Sign.Template, isActive: !isRunning() && e.lost == null }, () => askTemplate(e)); }
+        ui.menu(x, y, 200, items, i => acts[i]());
+    }
+
+    // --- Les objets modèles ---
+
+    // Cet exemplaire a-t-il quelque chose de différent de son modèle ?
+    method(bool) isDifferent(e: Entity) { return world.textOf(e).contains("\"changes\":") || world.textOf(e).contains("\"gone\":"); }
+
+    method askTemplate(e: Entity) {
+        askName("Garder « ${e.name} » comme modèle", "pièce, sapin...", e.name.toLower(), s => {
+            let file = "objets/${s}.json";
+            if (fileExists(folder + file)) { note("« ${file} » existe déjà", true); return; }
+            change("En faire un modèle", "", () => { choose(world.toTemplate(e, file), false); });
+            filesAt = 0;
+            note("${file} est prêt : « ${e.name} » en est le premier exemplaire", false);
         });
     }
+
+    // Remet cet exemplaire comme son modèle.
+    method renew(e: Entity) { change("Revenir au modèle", "", () => { choose(world.renew(e), false); }); }
+
+    // Donne à son modèle ce que cet exemplaire a de différent.
+    method teach(e: Entity) {
+        let file = e.template;
+        if (docs.any(d => d.path == file && d.isChanged)) { note("Enregistre d'abord « ${baseOf(file)} », qui est ouvert et a changé", true); return; }
+        change("Donner au modèle", "", () => { choose(world.teach(e), false); });
+        spread(file, doc);
+        note("${file} a changé, et ses exemplaires avec lui", false);
+    }
+
+    // Ce modèle vient de changer sur le disque : tous ceux qui s'en servent le suivent, sauf cet onglet-là, qui le sait déjà.
+    private method spread(file: string, source: Doc) {
+        for (let d in docs) {
+            if (d == source) { continue; }
+            if (d.path == file) { attempt(() => d.world.loadTemplate(file)); }
+            else if (d.world.all().any(e => e.template == file)) { d.world.refresh(); }
+        }
+    }
+
+    // --- Copier ---
+
+    method copy() {
+        let all = tops();
+        if (all.length > 0) { copied = all.map(e => world.textOf(e)); }
+    }
+    method cut() { if (tops().length > 0) { copy(); delete(); } }
+
+    // Dans la même scène ou dans une autre, au même endroit du monde.
+    method paste() {
+        if (copied.length == 0) { return; }
+        change("Coller", "", () => { doc.chosen = copied.map(t => world.fromText(t, null, null, true).id); });
+    }
+    method(bool) hasCopied() { return copied.length > 0; }
 
     method duplicate() {
         let all = tops();
         if (all.length == 0) { return; }
         change("Dupliquer", "", () => {
-            chosenIds = all.map(e => world.fromText(world.textOf(e), e.parent(), world.rankOf(e) + 1, true).id);
+            doc.chosen = all.map(e => world.fromText(world.textOf(e), e.parent(), world.rankOf(e) + 1, true).id);
         });
     }
 
@@ -312,8 +370,11 @@ class Editor {
         let all = tops();
         if (all.length == 0) { return; }
         change("Effacer", "", () => { for (let e in all) { world.delete(e); } });
-        chosenIds = [];
+        doc.chosen = doc.chosen.filter(id => world.find(id) != null);
     }
+
+    // Ajoute ce composant à tous les objets choisis.
+    method addPart(kind: string) { change("Ajouter « ${titleOf(kind)} »", "", () => { for (let e in chosen()) { e.add(newPart(kind)); } }); }
 
     // --- Demander ---
 
@@ -328,14 +389,14 @@ class Editor {
     }
 
     // Un fichier du projet : une image, ou un modèle.
-    method askFile(a: Area, isPicture: bool, pick: (string) => void) {
+    method chooseFile(a: Area, isPicture: bool, pick: (string) => void) {
         let all = filesOf(folder).filter(f => if (isPicture) isImage(f) else isModel(f));
         if (all.length == 0) { note(if (isPicture) "Le projet n'a aucune image : dépose un .png ou un .jpg dans la fenêtre" else "Le projet n'a aucun modèle : dépose un .glb, un .gltf ou un .obj dans la fenêtre", true); return; }
         ui.menu(a.x, a.bottom() + 2, a.width, all, -1, i => pick(all[i]));
     }
 
-    private method askName(title: string, hint: string, done: (string) => void) {
-        var name = "";
+    private method askName(title: string, hint: string, first: string, done: (string) => void) {
+        var name = first;
         ui.open(area(ui.width / 2 - 200, ui.height / 2 - 70, 400, 128), true, a => {
             ui.label(a.inner(16).atTop(ROW), title, NORMAL, Ink.Text.color());
             ui.field("ask", area(a.x + 16, a.y + 46, a.width - 32, 26), name, hint, s => { name = s; });
@@ -348,7 +409,7 @@ class Editor {
     }
 
     method askNewPart() {
-        askName("Un nouveau composant : une classe, dans un fichier à elle", "Door, Enemy...", s => {
+        askName("Un nouveau composant : une classe, dans un fichier à elle", "Door, Enemy...", "", s => {
             var name = "";
             for (let word in s.split(" ")) { for (let i, c in word) { if (isLetter(c)) { name += if (i == 0) c.toUpper() else c; } } }
             let file = name.toLower() + ".gp";
@@ -384,12 +445,20 @@ class Editor {
             return;
         }
         isWaiting = false;
-        let text = edited.copyText();
+        // Le jeu lit les modèles dans leurs fichiers. Et depuis un modèle, on joue la dernière scène que l'on a ouverte.
+        for (let d in docs.copy()) { if (d.isTemplate() && d.isChanged) { saveDoc(d); } }
+        if (doc.isTemplate()) {
+            let from = doc;
+            show(docs.find(d => !d.isTemplate()) ?? { note("Ouvre une scène pour y jouer", true); return; });
+            before = from;
+        }
+        let text = world.copyText();
         writeFile(folder + ".engine/play.json", text);
-        try { play = Play(gameOf(root()), root(), ".engine/play.json", text, ui.front, w => prepare(w)); } catch (e: EngineError) { note(e.message, true); return; }
+        try { play = Play(gameOf(root()), root(), ".engine/play.json", text, ui.front, w => known.prepare(w, folder)); } catch (e: EngineError) { note(e.message, true); return; }
         world = play!.world;
         isPaused = false;
-        faults = 0;
+        meter.restart();
+        faults.all = faults.all.filter(f => f.isAdvice);
         stage.isGame = world.every<Eye>().length > 0;
         if (!stage.isGame) { note("Aucun objet n'a d'œil (Eye) : le jeu se voit par la caméra de l'éditeur", false); }
         screen.hold(stage.isGame);
@@ -402,15 +471,16 @@ class Editor {
         isWaiting = false;
         if (!isRunning()) { return; }
         play = null;
-        world = edited;
+        world = doc.world;
         screen.hold(false);
+        if (let d = before) { before = null; if (docs.contains(d)) { show(d); } }
     }
 
     // Demande au jeu son image pour ce cadre, et montre la dernière. `eye` : la caméra de l'éditeur, ou null pour l'œil du joueur.
     method show(p: Play, a: Area, eye: Camera?) {
         let k = screen.scale();
         if (eye == null && !ui.isWriting()) { p.hear(ui.input, (ui.x - a.x) * k, (ui.y - a.y) * k); } else { p.hearNothing(); }
-        p.ask(round(a.width * k), round(a.height * k), k, if (isPaused) 0 else elapsed, eye, chosenIds);
+        p.ask(round(a.width * k), round(a.height * k), k, if (isPaused) 0 else elapsed, eye, doc.chosen);
         p.draw(round(a.x * k), round(a.y * k));
         if (let t = p.silence()) { Stage.hint(ui, a.aboveBottom(34), "Le jeu ne répond pas depuis ${floor(t)} secondes. F5 l'arrête."); }
     }
@@ -429,45 +499,83 @@ class Editor {
         if (!isOver) { return; }
         // La faute s'écrit un peu avant que le programme ne finisse : elle a pu arriver à l'image d'avant.
         let isWrong = clock() - wrongAt < 1;
-        if (isWrong) { faults = 1; }
+        if (isWrong) { faults.all.pushAll(faultsIn(notes.text())); docks.show(Panel.Faults); }
         note(if (isWrong) "Le jeu s'est arrêté sur cette faute. La scène n'a pas changé." else "Le jeu s'est arrêté.", isWrong);
         stop();
     }
 
     private method(string) root() { return folder.substring(0, folder.length - 1); }
 
-    // --- Les scènes ---
+    // --- Les onglets : des scènes et des modèles ---
 
-    method load(file: string) {
-        stop();
-        try { edited.load(folder + file); } catch (e: EngineError) { note(e.message, true); return; }
-        path = file;
-        isChanged = false;
-        chosenIds = [];
-        undo.clear();
-        redo.clear();
+    // Passe à cet onglet.
+    method show(d: Doc) {
+        if (d == doc) { return; }
+        if (isRunning()) { note("Arrête le jeu pour passer à « ${d.title()} »", true); return; }
+        doc.camera = stage.camera;
+        doc = d;
+        world = d.world;
+        stage.camera = d.camera;
         title();
-        note("${file} : ${edited.all().length} objets", false);
+    }
+
+    // Ouvre cette scène ou ce modèle, dans un onglet à lui ; ou y retourne s'il est déjà ouvert.
+    method openDoc(file: string) {
+        if (let d = docs.find(d => d.path == file)) { show(d); return; }
+        if (isRunning()) { note("Arrête le jeu pour ouvrir « ${baseOf(file)} »", true); return; }
+        let d = blank(file);
+        try { if (isTemplate(file)) { d.world.loadTemplate(file); } else { d.world.load(folder + file); } } catch (e: EngineError) { note(e.message, true); return; }
+        insert(d);
+        if (d.isTemplate()) { stage.frame(d.world); d.chosen = [d.world.tops()[0].id]; }
+        note("${file} : ${d.world.all().length} objets", false);
+    }
+
+    private method(Doc) blank(file: string) {
+        let w = newWorld(screen.input);
+        known.prepare(w, folder);
+        return Doc(w, file);
+    }
+
+    // L'ajoute derrière les autres, et le montre. Une scène vide et sans nom, celle du départ, lui laisse sa place.
+    private method insert(d: Doc) {
+        docs = docs.filter(o => o.path != "" || o.isChanged) + [d];
+        show(d);
+    }
+
+    method close(d: Doc) {
+        if (docs.length < 2 || isRunning()) { return; }
+        unlessLost([d], () => {
+            let i = docs.indexOf(d) ?? return;
+            if (d == doc) { show(docs[if (i > 0) i - 1 else 1]); }
+            docs.removeAt(i);
+        });
     }
 
     method save() {
-        if (isRunning()) { note("Arrête le jeu pour enregistrer la scène", true); return; }
-        if (path == "") { path = "scenes/depart.json"; }
-        createFolder(folder + "scenes");
-        try { edited.save(folder + path); } catch (e: EngineError) { note(e.message, true); return; }
-        isChanged = false;
-        filesAt = 0;
-        title();
-        note("${path} est enregistrée", false);
+        if (isRunning()) { note("Arrête le jeu pour enregistrer", true); return; }
+        saveDoc(doc);
     }
 
-    // Avant de perdre la scène, demande s'il faut l'enregistrer.
-    private method unlessLost(then: () => void) {
-        if (!isChanged) { then(); return; }
+    private method saveDoc(d: Doc) {
+        if (d.path == "") { d.path = "scenes/depart.json"; }
+        createFolder(folder + "scenes");
+        try { if (d.isTemplate()) { d.world.writeTemplate(d.path); } else { d.world.save(folder + d.path); } } catch (e: EngineError) { note(e.message, true); return; }
+        if (d.isTemplate()) { spread(d.path, d); }
+        d.isChanged = false;
+        filesAt = 0;
+        title();
+        note("${d.path} est enregistré${if (d.isTemplate()) "" else "e"}", false);
+    }
+
+    // Avant de perdre ces onglets, demande s'il faut enregistrer ceux qui ont changé.
+    private method unlessLost(all: Doc[], then: () => void) {
+        let lost = all.filter(d => d.isChanged);
+        if (lost.length == 0) { then(); return; }
+        let text = if (lost.length == 1) "« ${lost[0].title()} » a changé. L'enregistrer ?" else "${lost.map(d => "« ${d.title()} »").join(", ")} ont changé. Les enregistrer ?";
         ui.open(area(ui.width / 2 - 210, ui.height / 2 - 60, 420, 112), true, a => {
-            ui.label(a.inner(16).atTop(ROW), "« ${path} » a changé. L'enregistrer ?", NORMAL, Ink.Text.color());
+            ui.label(a.inner(16).atTop(ROW), text, NORMAL, Ink.Text.color());
             let row = area(a.x + 16, a.bottom() - 42, a.width - 32, 28);
-            if (ui.button(row.share(0, 3, 8), "Enregistrer", true, true)) { ui.close(); save(); then(); return; }
+            if (ui.button(row.share(0, 3, 8), "Enregistrer", true, true)) { ui.close(); for (let d in lost) { saveDoc(d); } then(); return; }
             if (ui.button(row.share(1, 3, 8), "Ne pas enregistrer")) { ui.close(); then(); return; }
             if (ui.button(row.share(2, 3, 8), "Annuler") || ui.input.wasPressed(Key.Escape)) { ui.close(); }
         });
@@ -475,34 +583,47 @@ class Editor {
 
     // --- Reprendre où l'on en était ---
 
-    // Garde de quoi reprendre exactement ici. Une scène qui n'est pas enregistrée est gardée elle aussi, si on le demande.
-    method keep(hasScene: bool) {
+    // Garde de quoi reprendre exactement ici ; et, si on le demande, ce qui n'est pas enregistré.
+    method keep(hasContent: bool) {
         createFolder(folder + ".engine");
-        writeFile(folder + ".engine/session.json", toJson(Session { scene: path, content: if (hasScene && isChanged) edited.copyText() else "", camera: stage.camera,
-            chosen: chosenIds, docks: docks.state() }));
-        rescued = edits;
+        doc.camera = stage.camera;
+        writeFile(folder + ".engine/session.json", toJson(Session { docs: docs.filter(d => d.path != "" || d.isChanged).map(d => d.saved(hasContent)), shown: docs.indexOf(doc) ?? 0,
+            docks: docks.state(), panels: PANELS.length }));
+        rescued = edits();
         rescueAt = clock() + RESCUE;
     }
 
+    private method(int) edits() { return docs.map(d => d.edits).sum(); }
+
     // De temps en temps, quand rien ne bouge : si l'éditeur s'arrête sans prévenir, une panne de courant par exemple, il ne manquera que quelques secondes.
     private method rescue() {
-        if (isChanged && edits != rescued && clock() > rescueAt && !ui.input.isMouseDown(MouseButton.Left) && !isRunning()) { keep(true); }
+        if (edits() != rescued && clock() > rescueAt && !ui.input.isMouseDown(MouseButton.Left) && !isRunning()) { keep(true); }
     }
 
-    method(bool) hasScene() { return path != ""; }
-    method(string) scenePath() { return path; }
+    method(bool) hasScene() { return doc.path != ""; }
+    method(string) scenePath() { return doc.path; }
+    // La scène que lancerait F5 : depuis un modèle, celle que l'on a ouverte.
+    method(string) sceneToPlay() { return if (doc.isTemplate()) docs.find(d => !d.isTemplate())?.path ?? "" else doc.path; }
 
     method resume(s: Session) {
-        docks.restore(s.docks);
-        stage.camera = s.camera;
-        if (s.content != "") {
-            path = s.scene;
-            try { edited.fromText(s.content); } catch (e: EngineError) { note(e.message, true); return; }
-            isChanged = true;
-            title();
-            note("L'éditeur s'était arrêté sans enregistrer « ${path} » : la voici telle qu'elle était", true);
-        } else if (s.scene != "" && fileExists(folder + s.scene)) { load(s.scene); }
-        chosenIds = s.chosen;
+        docks.restore(s.docks, s.panels);
+        for (let k in s.docs) {
+            if (k.content == "") {
+                if (!fileExists(folder + k.path)) { continue; }
+                openDoc(k.path);
+                if (doc.path != k.path) { continue; }
+            } else {
+                let d = blank(k.path);
+                try { d.world.fromText(k.content); } catch (e: EngineError) { note(e.message, true); continue; }
+                d.isChanged = true;
+                insert(d);
+                note("L'éditeur s'était arrêté sans enregistrer « ${d.title()} » : la voici telle qu'elle était", true);
+            }
+            stage.camera = k.camera;
+            doc.chosen = k.chosen;
+        }
+        if (s.shown < docs.length) { show(docs[s.shown]); }
+        title();
     }
 
     // --- Construire le jeu ---
@@ -510,7 +631,6 @@ class Editor {
     method build() {
         if (building != null) { return; }
         isBuilt = false;
-        faults = 0;
         dates = datesNow();
         let here = root();
         building = start(() => project.build(here));
@@ -525,12 +645,14 @@ class Editor {
             if (!isDone) {
                 isWaiting = false;
                 let said = readFile(folder + ".engine/build.txt") ?? "Le jeu ne se construit pas";
-                faults = max(1, said.split("╭─ Erreur").length - 1);
+                faults.all = faultsIn(said);
                 note(said, true);
+                if (faults.count() > 0) { docks.show(Panel.Faults); }
                 return;
             }
             isBuilt = true;
-            edited.fromText(edited.copyText());         // ses composants ont peut-être d'autres champs
+            faults.all = faultsIn(readFile(folder + ".engine/build.txt") ?? "");
+            for (let d in docs) { d.world.refresh(); }           // leurs composants ont peut-être d'autres champs
             if (isWaiting) { launch(); } else if (hasNews) { note(if (isRunning()) "Le jeu est prêt : relance-le pour voir ce qui a changé" else "Le jeu est prêt", false); }
             return;
         }
@@ -557,10 +679,10 @@ class Editor {
             last = now;
             frame();
             if (!screen.isOpen && !isQuitting) {
-                if (!isChanged) { break; }
+                if (!docs.any(d => d.isChanged)) { break; }
                 screen.isOpen = true;
                 stop();
-                unlessLost(() => { isQuitting = false; isChanged = false; screen.isOpen = false; });
+                unlessLost(docs, () => { isQuitting = false; for (let d in docs) { d.isChanged = false; } screen.isOpen = false; });
             }
         }
         stop();
@@ -570,14 +692,18 @@ class Editor {
     method frame() {
         let until = clock() + WAIT;
         watch();
+        if (!isLazy && !isRunning()) { fileList.pictures.watch(files); }
         listen();
         rescue();
         for (let p in stage.view.files.problems) { note(p, true); }
         stage.view.files.problems.clear();
+        for (let d in docs) { for (let p in d.world.problems) { note(p, true); } d.world.problems.clear(); }
         drops();
         ui.begin();
         keys();
         let all = area(0, 0, ui.width, ui.height);
+        docks.faults = faults.count();
+        meter.add(this);
         docks.arrange(area(6, 44, all.width - 12, all.height - 44 - 26));
         middle(docks.centre);
         docks.draw(ui, (p, a, head) => {
@@ -586,20 +712,36 @@ class Editor {
                 Settings => inspector.draw(this, a);
                 Files => fileList.draw(this, a);
                 Journal => notes.draw(this, a, head);
+                Faults => faults.draw(this, a);
+                Meter => meter.draw(this, a);
             }
         });
         bar.draw(this, all.atTop(44));
         bar.low(this, all.atBottom(26));
         things.drag(this);
+        fileList.drag(this);
         docks.drag(ui);
         if (let p = play) { p.read(until); }
         ui.end();
     }
 
-    // La scène, sous son onglet.
+    // La scène, sous les onglets de tout ce qui est ouvert.
     private method middle(a: Area) {
         ui.box(a, Ink.Panel.color(), 9);
-        docks.tab(ui, a.x + 6, a.y + 5, "${if (path == "") "Sans nom" else baseOf(path)}${if (isChanged) " •" else ""}", Sign.Scene, true);
+        var x = a.x + 6;
+        for (let d in docs.copy()) {
+            // Trop nombreux, ils se serrent.
+            let room = max(60, (a.width - 12) / docs.length - 4);
+            let t = docks.tab(ui, x, a.y + 5, "${d.title()}${if (d.isChanged) " •" else ""}", d.sign(), d == doc, room, docs.length > 1);
+            x = t.right() + 4;
+            if (docs.length > 1 && !isRunning()) {
+                let cross = area(t.right() - 20, t.y + 5, 16, 16);
+                ui.put("close ${d.title()}", cross);
+                if (d == doc || ui.isOver(t)) { if (ui.mark(cross, Sign.Close, 9, Ink.Pale.color())) { close(d); return; } }
+                if (ui.isOver(t) && ui.input.wasClicked(MouseButton.Middle)) { close(d); return; }
+            }
+            if (ui.wasClicked(t)) { show(d); }
+        }
         stage.draw(this, area(a.x + 4, a.y + HEAD, a.width - 8, a.height - HEAD - 4));
     }
 
@@ -615,17 +757,22 @@ class Editor {
         let input = ui.input;
         if (input.wasPressed(Key.F12)) { photo(); }
         if (input.wasPressed(Key.F5)) { if (isRunning()) { stop(); } else { launch(); } return; }
+        if (!screen.isHolding() && !ui.isWriting() && input.isDown(Key.Control) && input.wasPressed(Key.K)) { bar.find(this); return; }
         if (isRunning() && stage.isGame) { if (input.wasPressed(Key.Escape)) { if (screen.isHolding()) { screen.hold(false); } else { stop(); } } return; }
         if (ui.isWriting() || input.isMouseDown(MouseButton.Right)) { return; }
         if (input.isDown(Key.Control)) {
             if (input.wasPressed(Key.S)) { save(); }
             if (input.wasPressed(Key.D)) { duplicate(); }
+            if (input.wasPressed(Key.C)) { copy(); }
+            if (input.wasPressed(Key.X)) { cut(); }
+            if (input.wasPressed(Key.V)) { paste(); }
+            if (input.wasPressed(Key.W)) { close(doc); }
             if (input.wasTyped(Key.Y) || input.wasTyped(Key.Z) && input.isDown(Key.Shift)) { redoLast(); }
             else if (input.wasTyped(Key.Z)) { undoLast(); }
             if (input.wasPressed(Key.A)) { chooseAll(); }
             return;
         }
-        if (input.wasPressed(Key.Escape)) { if (isRunning()) { stop(); } else { chosenIds = []; } }
+        if (input.wasPressed(Key.Escape)) { if (isRunning()) { stop(); } else { doc.chosen = []; } }
         if (input.wasPressed(Key.D)) { stage.tool = Tool.Move; }
         if (input.wasPressed(Key.T)) { stage.tool = Tool.Turn; }
         if (input.wasPressed(Key.G)) { stage.tool = Tool.Size; }
@@ -649,18 +796,112 @@ class Editor {
 
     // --- Les fichiers ---
 
-    // Ce que fait un clic sur ce fichier.
+    // Ce que fait un double clic sur ce fichier.
     method openFile(f: string) {
-        if (isScene(f)) { if (f != path && !isRunning()) { unlessLost(() => load(f)); } }
-        else if (isModel(f)) { addModel(f, null); }
-        else if (isImage(f)) { change("Coller une image", "", () => { for (let e in chosen()) { paste(e, f); } }); }
-        else { edit(folder + f, 1); }
+        if (isScene(f) || isTemplate(f)) { openDoc(f); }
+        else if (isModel(f)) { addModel(f, null, null); }
+        else if (isCode(f)) { edit(folder + f, 1); }
+        else { let path = folder + f; start(() => { open(path); }); }
+    }
+
+    // Pose ce fichier là où est la souris, ou sur cet objet : un modèle dans la scène, une image sur une forme, les composants d'un code sur un objet.
+    method dropFile(f: string, on: Entity?) {
+        if (isScene(f)) { openDoc(f); return; }
+        let e = on ?? stage.under(this);
+        if (isTemplate(f) || isModel(f)) {
+            let at = if (on == null) stage.touched(this) else null;
+            if (isTemplate(f)) { addCopy(f, on, at); } else { addModel(f, on, at); }
+        } else if (isImage(f)) {
+            if (e == null || !e.all().any(p => shown(p) is Shape)) { note("Tire cette image sur un objet qui a une forme", true); return; }
+            choose(e, false);
+            change("Coller une image", "", () => cover(e, f));
+        } else if (isCode(f)) {
+            let kinds = guide.parts(false).filter(k => k.file == f).map(k => k.name);
+            if (e == null || kinds.length == 0) { note(if (e == null) "Tire ce code sur un objet" else "« ${f} » ne contient aucun composant", true); return; }
+            choose(e, false);
+            change("Ajouter « ${kinds.join(", ")} »", "", () => { for (let k in kinds) { e.add(newPart(k)); } });
+        }
+    }
+
+    // Ce que l'on peut faire de ce fichier.
+    method askFile(f: string, x: double, y: double) {
+        let items: Item[] = [];
+        let acts: (() => void)[] = [];
+        let add = (item: Item, act: () => void) => { items.push(item); acts.push(act); };
+        let line = () => add(Item { name: "" }, () => { });
+        if (!isModel(f)) { add(Item { name: "Ouvrir" }, () => openFile(f)); }
+        if (isTemplate(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addCopy(f, null, null)); }
+        if (isModel(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addModel(f, null, null)); }
+        if (isImage(f)) { add(Item { name: "Coller sur l'objet choisi", sign: Sign.Picture, isActive: chosen().length > 0 }, () => change("Coller une image", "", () => { for (let e in chosen()) { cover(e, f); } })); }
+        line();
+        let isMine = f != "main.gp" && f != "gallop.toml";                  // sans eux, il n'y a plus de jeu
+        add(Item { name: "Renommer...", isActive: isMine && !isRunning() }, () => askRename(f));
+        add(Item { name: "Mettre à la corbeille...", isActive: isMine && !isRunning() }, () => askTrash(f));
+        line();
+        add(Item { name: "Montrer son dossier", sign: Sign.Folder }, () => { let d = folder + folderOf(f); start(() => { open(d); }); });
+        ui.menu(x, y, 210, items, i => acts[i]());
+    }
+    // De même, dans le vide.
+    method askFiles(x: double, y: double) {
+        ui.menu(x, y, 200, [Item { name: "Nouvelle scène...", sign: Sign.Scene }, Item { name: "Nouveau code...", sign: Sign.Code }, Item { name: "" }, Item { name: "Ouvrir le dossier", sign: Sign.Folder }],
+            i => { if (i == 0) { newScene(); } else if (i == 1) { askNewPart(); } else { openFolder(); } });
+    }
+
+    // Les scènes, les modèles et les codes qui parlent de ce fichier.
+    private method(string[]) usersOf(f: string) {
+        let word = if (isCode(f)) "import ${moduleOf(f)};" else "\"${f}\"";
+        return files.filter(o => o != f && o != "components.gp" && (isScene(o) || isTemplate(o) || isCode(o)) && (readFile(folder + o) ?? "").contains(word));
+    }
+    private static method(string) moduleOf(f: string) { return f.substring(0, f.length - 3).replace("/", "."); }
+
+    private method askRename(f: string) {
+        askName("Un autre nom pour « ${baseOf(f)} »", "", baseOf(f), s => {
+            let to = (if (folderOf(f) == "") "" else folderOf(f) + "/") + s + f.substring(f.lastIndexOf(".")!, f.length);
+            if (to != f) { renameFile(f, to); }
+        });
+    }
+
+    // Donne ce nom à ce fichier, et le dit à tous ceux qui s'en servent.
+    method renameFile(f: string, to: string) {
+        if (isCode(f) && !isModuleName(baseOf(to))) { note("« ${baseOf(to)} » ne peut pas nommer un code : des lettres sans accents, des chiffres et des _", true); return; }
+        if (fileExists(folder + to)) { note("« ${to} » existe déjà", true); return; }
+        let users = usersOf(f);
+        if (!moveFile(folder + f, folder + to)) { note("Impossible de renommer « ${f} » en « ${to} »", true); return; }
+        let word = if (isCode(f)) "import ${moduleOf(f)};" else "\"${f}\"";
+        let new = if (isCode(to)) "import ${moduleOf(to)};" else "\"${to}\"";
+        for (let u in users) { writeFile(folder + u, readFile(folder + u)!.replace(word, new)); }
+        for (let d in docs) { d.follow(f, to); }
+        filesAt = 0;
+        fileList.reveal(to);
+        title();
+        note("${f} s'appelle maintenant ${nameIn(to)}${if (users.length == 0) "" else ", et ${users.join(", ")} le ${if (users.length == 1) "sait" else "savent"}"}", false);
+    }
+
+    private method askTrash(f: string) {
+        let users = usersOf(f);
+        ui.open(area(ui.width / 2 - 230, ui.height / 2 - 66, 460, 132), true, a => {
+            ui.label(area(a.x + 16, a.y + 14, a.width - 32, ROW), "Mettre « ${nameIn(f)} » à la corbeille ?", NORMAL, Ink.Text.color());
+            let text = if (users.length == 0) "Aucun autre fichier ne s'en sert." else "Encore utilisé par ${users.map(u => nameIn(u)).join(", ")}.";
+            ui.label(area(a.x + 16, a.y + 40, a.width - 32, ROW), text, SMALL, (if (users.length == 0) Ink.Pale else Ink.Bad).color());
+            let row = area(a.x + 16, a.bottom() - 42, a.width - 32, 28);
+            if (ui.button(row.share(0, 2, 8), "Annuler", true, true) || ui.input.wasPressed(Key.Escape)) { ui.close(); return; }
+            if (ui.button(row.share(1, 2, 8), "Mettre à la corbeille")) { ui.close(); trash(f); }
+        });
+    }
+    private method trash(f: string) {
+        if (!moveToTrash(folder + f)) { note("Impossible de mettre « ${f} » à la corbeille", true); return; }
+        // Son onglet n'a plus de quoi s'enregistrer.
+        if (let d = docs.find(d => d.path == f)) { d.isChanged = false; if (docs.length > 1) { close(d); } else { d.path = ""; } }
+        if (fileList.picked == f) { fileList.picked = ""; }
+        filesAt = 0;
+        title();
+        note("${f} est à la corbeille", false);
     }
 
     method openFolder() { let f = root(); start(() => { open(f); }); }
 
     // Colle cette image sur la forme d'un objet, que sa classe soit du moteur ou du jeu.
-    private method paste(e: Entity, picture: string) {
+    private method cover(e: Entity, picture: string) {
         for (let i, p in e.all().copy()) {
             if (!(shown(p) is Shape)) { continue; }
             let data = world.dataOf(p);
@@ -669,20 +910,18 @@ class Editor {
         }
     }
 
-    method newScene() { unlessLost(() => makeScene()); }
-    private method makeScene() {
-        askName("Une nouvelle scène", "niveau 1", s => {
+    method newScene() {
+        askName("Une nouvelle scène", "niveau 1", "", s => {
             let file = "scenes/${s}.json";
             if (fileExists(folder + file)) { note("« ${file} » existe déjà", true); return; }
-            edited.fromText("{\"sky\": ${toJson(Sky { })}, \"entities\": []}");
-            path = file;
-            chosenIds = [];
-            undo.clear();
-            redo.clear();
+            insert(blank(file));
             save();
         });
     }
 }
+
+// « jump_pad » peut nommer un fichier de code, et donc suivre « import ».
+private method(bool) isModuleName(s: string) { return s != "" && !(s[0] >= '0' && s[0] <= '9') && s.all(c => isLetter(c) || c == '_'); }
 
 private method(bool) isLetter(c: char) { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'; }
 

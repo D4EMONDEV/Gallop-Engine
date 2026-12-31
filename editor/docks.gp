@@ -5,11 +5,11 @@ import editor.panels;
 import platform.input;
 
 enum Panel {
-    Things, Settings, Files, Journal
+    Things, Settings, Files, Journal, Faults, Meter
 
-    method(string) title() { return match (this) { Things => "Scène"; Settings => "Réglages"; Files => "Fichiers"; Journal => "Journal"; }; }
+    method(string) title() { return match (this) { Things => "Scène"; Settings => "Réglages"; Files => "Fichiers"; Journal => "Journal"; Faults => "Erreurs"; Meter => "Mesures"; }; }
 }
-let PANELS = [Panel.Things, Panel.Settings, Panel.Files, Panel.Journal];
+let PANELS = [Panel.Things, Panel.Settings, Panel.Files, Panel.Journal, Panel.Faults, Panel.Meter];
 
 enum Side { Left, Right, Bottom }
 
@@ -18,7 +18,7 @@ struct Dock { side: Side; panels: Panel[]; shown: int; size: double; }
 
 private method(Dock[]) usual() {
     return [Dock { side: Side.Left, panels: [Panel.Things], shown: 0, size: 268 }, Dock { side: Side.Right, panels: [Panel.Settings], shown: 0, size: 330 },
-        Dock { side: Side.Bottom, panels: [Panel.Files, Panel.Journal], shown: 0, size: 222 }];
+        Dock { side: Side.Bottom, panels: [Panel.Files, Panel.Journal, Panel.Faults, Panel.Meter], shown: 0, size: 222 }];
 }
 
 private let GAP = 6.0;                      // entre deux panneaux
@@ -29,6 +29,7 @@ private struct Landing { side: int; rank: int; area: Area; }
 
 class Docks {
     var centre: Area = area(0, 0, 0, 0);    // ce qui reste pour la scène
+    var faults: int = 0;                    // combien d'erreurs montre l'onglet qui en parle
     private var docks: Dock[] = usual();
     private let areas: Area[] = [area(0, 0, 0, 0), area(0, 0, 0, 0), area(0, 0, 0, 0)];
 
@@ -37,7 +38,12 @@ class Docks {
     method(Dock[]) state() { return docks.copy(); }
 
     // Remet les panneaux comme ils étaient. Une liste à laquelle il manque un côté ne compte pas.
-    method restore(all: Dock[]) { if (all.length == 3) { docks = all.copy(); } }
+    // `known` : combien il y avait de panneaux ; les nouveaux prennent leur place habituelle.
+    method restore(all: Dock[], known: int) {
+        if (all.length != 3) { return; }
+        docks = all.map(d => d with { panels: d.panels.copy() });
+        for (let i, p in PANELS) { if (i >= known) { for (let k, d in usual()) { if (d.panels.contains(p)) { docks[k].panels.push(p); } } } }
+    }
     method reset() { docks = usual(); }
 
     method(bool) isOpen(p: Panel) { return docks.any(d => d.panels.contains(p)); }
@@ -90,7 +96,8 @@ class Docks {
             ui.box(a, Ink.Panel.color(), 9);
             var x = a.x + 6;
             for (let k, p in d.panels.copy()) {
-                let t = tab(ui, x, a.y + 5, p.title(), null, k == d.shown);
+                let t = tab(ui, x, a.y + 5, if (p == Panel.Faults && faults > 0) "${p.title()} ${faults}" else p.title(), null, k == d.shown);
+                ui.put("tab ${p.title()}", t);
                 x = t.right() + 4;
                 if (ui.hold("tab ${p.title()}", t)) { docks[i].shown = k; }
                 if (ui.wasRightClicked(t)) { menu(ui, p); }
@@ -102,16 +109,18 @@ class Docks {
     }
 
     // Un onglet, et sa place. Celui de devant a un fond.
-    method(Area) tab(ui: Ui, x: double, y: double, name: string, sign: Sign?, isOn: bool) {
+    method(Area) tab(ui: Ui, x: double, y: double, name: string, sign: Sign?, isOn: bool) { return tab(ui, x, y, name, sign, isOn, 1000, false); }
+    // `room` : sa plus grande largeur. `hasCross` garde la place d'une croix.
+    method(Area) tab(ui: Ui, x: double, y: double, name: string, sign: Sign?, isOn: bool, room: double, hasCross: bool) {
         let face = if (isOn) Face.Bold else Face.Plain;
         let before = if (sign == null) 12.0 else 32.0;
-        let a = area(x, y, before + ui.textWidth(name, NORMAL, face) + 14, 26);
+        let a = area(x, y, min(room, before + ui.textWidth(name, NORMAL, face) + (if (hasCross) 26 else 14)), 26);
         ui.put("tab ${name}", a);
         let isHot = ui.isOver(a) && !ui.isBusy();
         if (isOn) { ui.box(a, Ink.Raised.color(), 6); } else if (isHot) { ui.box(a, Ink.Field.color(), 6); }
         if (isHot) { ui.show(Pointer.Hand); }
         if (let s = sign) { ui.sign(s, a.x + 9, a.y + 5, 16, (if (isOn) Ink.Blue else Ink.Faint).color()); }
-        ui.label(a.afterLeft(before), name, NORMAL, (if (isOn) Ink.Text else Ink.Pale).color(), face);
+        ui.label(a.afterLeft(before).beforeRight(if (hasCross) 20 else 0), name, NORMAL, (if (isOn) Ink.Text else Ink.Pale).color(), face);
         return a;
     }
 
@@ -190,14 +199,21 @@ test "les panneaux se partagent la fenêtre, changent de côté, se ferment et r
     check(d.state()[1].panels == [Panel.Settings, Panel.Journal]);
     // Un côté vide laisse sa place à la scène.
     d.close(Panel.Things);
-    d.close(Panel.Files);
+    for (let p in [Panel.Files, Panel.Faults, Panel.Meter]) { d.close(p); }
     d.arrange(area(6, 44, 1428, 790));
     check(d.centre == area(6, 44, 1092, 790) && !d.isOpen(Panel.Things));
     d.show(Panel.Things);
     check(d.isSeen(Panel.Things) && d.state()[0].panels == [Panel.Things]);
     let again = Docks { };
-    again.restore(d.state());
+    again.restore(d.state(), PANELS.length);
     check(again.state() == d.state());
     d.reset();
     check(d.isSeen(Panel.Files) && !d.isSeen(Panel.Journal));
+    // Un éditeur plus récent a des panneaux que l'on n'avait pas : ils arrivent à leur place.
+    d.close(Panel.Faults);
+    d.close(Panel.Meter);
+    again.restore(d.state(), 4);
+    check(again.isOpen(Panel.Faults) && again.isOpen(Panel.Meter));
+    again.restore(d.state(), PANELS.length);
+    check(!again.isOpen(Panel.Faults));
 }

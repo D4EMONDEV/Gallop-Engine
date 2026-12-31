@@ -4,19 +4,27 @@ import editor.editor;
 import editor.files;
 import editor.look;
 import editor.panels;
+import editor.search;
 import platform.input;
+
+// Une ligne d'un menu, et ce qu'elle fait.
+struct Command { menu: string; item: Item; act: () => void; }
 
 private let MENUS = ["Scène", "Objet", "Projet", "Affichage", "Aide"];
 
 // Ce que l'on ne devine pas : « touches | ce qu'elles font ». Une ligne seule est un titre.
 private let KEYS = ["Se promener dans la scène", "Clic droit tenu|Regarder autour, et voler avec ZQSD ou les flèches", "E, A|Monter, descendre", "Molette|Avancer ; pendant le vol, changer de vitesse",
     "Clic du milieu|Glisser la vue", "F|Se rapprocher de l'objet choisi", "",
-    "Les objets", "Ctrl + clic, Maj + clic|En choisir plusieurs", "D, T, G|Déplacer, tourner, agrandir", "Ctrl tenu|Par pas, ou librement", "Alt, Maj|Sur un nombre que l'on tire : dix fois moins, dix fois plus", "",
-    "Jouer", "F5|Jouer, ou arrêter", "Échap|Rendre la souris"];
+    "Les objets", "Ctrl + clic, Maj + clic|En choisir plusieurs", "Ctrl C, X, V|Copier, couper, coller, même dans une autre scène", "D, T, G|Déplacer, tourner, agrandir", "Ctrl tenu|Par pas, ou librement", "Alt, Maj|Sur un nombre que l'on tire : dix fois moins, dix fois plus", "",
+    "Partout", "Ctrl K|Chercher un objet, un fichier, un réglage, une action", "F5|Jouer, ou arrêter", "Échap|Rendre la souris"];
 
 class Bar {
     private var open: int? = null;          // le menu ouvert
     private var times: double[] = [];       // les dernières images, pour les compter
+
+    private let search: Search = Search { };
+
+    method find(ed: Editor) { search.open(ed); }
 
     method draw(ed: Editor, a: Area) {
         let ui = ed.ui;
@@ -35,16 +43,25 @@ class Bar {
             x += b.width + 4;
         }
         // La fenêtre peut être étroite : de quoi jouer ne passe jamais sur les menus.
-        play(ed, area(max(x + 12, a.x + a.width / 2 - 118), a.y + 6, 236, 32));
-        state(ed, a);
+        let middle = max(x + 12, a.x + a.width / 2 - 118);
+        play(ed, area(middle, a.y + 6, 236, 32));
+        let left = state(ed, a);
+        if (left - middle - 236 > 226) { search.field(ed, area(left - 212, a.y + 9, 204, 26)); }
     }
 
     // --- Les menus ---
 
     private method show(ed: Editor, menu: int, b: Area) {
-        let items: Item[] = [];
-        let acts: (() => void)[] = [];
-        let add = (item: Item, act: () => void) => { items.push(item); acts.push(act); };
+        let all = this.menu(ed, menu);
+        ed.ui.menu(b.x, b.bottom() + 4, 210, all.map(c => c.item), i => all[i].act());
+    }
+
+    method(int) count() { return MENUS.length; }
+
+    // Ce que contient ce menu.
+    method(Command[]) menu(ed: Editor, menu: int) {
+        let all: Command[] = [];
+        let add = (item: Item, act: () => void) => all.push(Command { menu: MENUS[menu], item: item, act: act });
         let line = () => add(Item { name: "" }, () => { });
         let isStill = !ed.isRunning();
         let some = ed.chosen().length > 0;
@@ -52,6 +69,7 @@ class Bar {
             0 => {
                 add(Item { name: "Nouvelle scène...", sign: Sign.Plus, isActive: isStill }, () => ed.newScene());
                 add(Item { name: "Enregistrer", sign: Sign.Scene, keys: "Ctrl S", isActive: isStill && ed.hasChanged() }, () => ed.save());
+                add(Item { name: "Fermer l'onglet", keys: "Ctrl W", isActive: isStill && ed.docs.length > 1 }, () => ed.close(ed.doc));
                 line();
                 let last = ed.undoName();
                 let next = ed.redoName();
@@ -62,9 +80,12 @@ class Bar {
                 for (let f in scenes) { add(Item { name: baseOf(f), isOn: f == ed.scenePath() }, () => ed.openFile(f)); }
             }
             1 => {
-                add(Item { name: "Ajouter...", sign: Sign.Plus }, () => ed.askObject(b.x, b.bottom() + 4, null));
+                add(Item { name: "Ajouter...", sign: Sign.Plus }, () => ed.askObject(170, 44, null));
                 line();
                 add(Item { name: "Dupliquer", keys: "Ctrl D", isActive: some }, () => ed.duplicate());
+                add(Item { name: "Couper", keys: "Ctrl X", isActive: some }, () => ed.cut());
+                add(Item { name: "Copier", keys: "Ctrl C", isActive: some }, () => ed.copy());
+                add(Item { name: "Coller", keys: "Ctrl V", isActive: ed.hasCopied() }, () => ed.paste());
                 add(Item { name: "Renommer", keys: "F2", isActive: some }, () => ed.rename());
                 add(Item { name: "Effacer", keys: "Suppr", isActive: some }, () => ed.delete());
                 line();
@@ -88,7 +109,7 @@ class Bar {
             }
             else => { add(Item { name: "Touches et souris", sign: Sign.Arrow }, () => help(ed.ui)); }
         }
-        ed.ui.menu(b.x, b.bottom() + 4, 210, items, i => acts[i]());
+        return all;
     }
 
     private static method help(ui: Ui) {
@@ -133,18 +154,18 @@ class Bar {
         let scenes = ed.files.filter(f => isScene(f));
         let hasChoice = !isOn && !isWaiting && scenes.length > 1;
         if (hasChoice && ui.isOver(name) && !ui.isBusy()) { ui.box(name, Ink.Raised.color(), 13); ui.show(Pointer.Hand); }
-        ui.label(name.afterLeft(8).beforeRight(if (hasChoice) 22 else 6), if (isWaiting) "Se prépare..." else if (!isOn) baseOf(ed.scenePath()) else if (ed.isPaused) "En pause" else "En jeu",
+        ui.label(name.afterLeft(8).beforeRight(if (hasChoice) 22 else 6), if (isWaiting) "Se prépare..." else if (!isOn) baseOf(ed.sceneToPlay()) else if (ed.isPaused) "En pause" else "En jeu",
             NORMAL, (if (isOn) Ink.Blue else Ink.Text).color());
         if (!hasChoice) { return; }
         ui.sign(Sign.Down, name.right() - 20, name.y + 6, 14, Ink.Faint.color());
-        if (ui.wasClicked(name)) { ui.menu(name.x, name.bottom() + 6, name.width, scenes.map(f => baseOf(f)), scenes.indexOf(ed.scenePath()) ?? -1, i => ed.openFile(scenes[i])); }
+        if (ui.wasClicked(name)) { ui.menu(name.x, name.bottom() + 6, name.width, scenes.map(f => baseOf(f)), scenes.indexOf(ed.sceneToPlay()) ?? -1, i => ed.openFile(scenes[i])); }
     }
 
-    // À droite : tout va bien, ou non. Un clic montre le journal.
-    private method state(ed: Editor, a: Area) {
+    // À droite : tout va bien, ou non. Un clic montre les erreurs, ou le journal. Rend où cela commence.
+    private method(double) state(ed: Editor, a: Area) {
         let ui = ed.ui;
         let isBuilding = ed.isBuilding();
-        let count = ed.faults;
+        let count = ed.faults.count();
         let text = if (isBuilding) "Se construit..." else if (count == 0) "Prêt" else if (count == 1) "1 erreur" else "${count} erreurs";
         let ink = if (isBuilding) Ink.Pale else if (count == 0) Ink.Good else Ink.Bad;
         let b = area(a.right() - ui.textWidth(text, NORMAL) - 48, a.y + 9, ui.textWidth(text, NORMAL) + 40, 26);
@@ -152,7 +173,8 @@ class Bar {
         if (ui.isOver(b) && !ui.isBusy()) { ui.box(b, Ink.Panel.color(), 6); ui.show(Pointer.Hand); }
         ui.sign(if (isBuilding) Sign.Dots else if (count == 0) Sign.Fine else Sign.Wrong, b.x + 8, b.y + 5, 16, ink.color());
         ui.label(b.afterLeft(30), text, NORMAL, ink.color());
-        if (ui.wasClicked(b)) { ed.docks.show(Panel.Journal); }
+        if (ui.wasClicked(b)) { ed.docks.show(if (count > 0) Panel.Faults else Panel.Journal); }
+        return b.x;
     }
 
     // --- En bas ---

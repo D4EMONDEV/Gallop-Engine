@@ -1,13 +1,15 @@
 // L'ordre des dossiers, tel que docs/plan.md le donne : chacun ne se sert que de ceux d'avant.
 
 private let ORDER = ["core", "platform", "animation", "asset", "render", "ui", "scene", "physics", "engine", "runtime", "editor", "main"];
+// template.gp et scene.gp ne vont pas l'un sans l'autre : une scène contient des modèles, et un modèle est un bout de scène.
+private method(int?) rankOf(module: string) { return ORDER.indexOf(if (module == "template") "scene" else module); }
 private let ASIDE = ["packages", "samples", "tests", "benchmarks"];
 
 private method(string) start(path: string, mark: string) { return path.substring(0, path.indexOf(mark) ?? path.length); }
 
 // Ce que ce fichier importe et ne devrait pas.
 private method(string[]) faults(file: string, text: string) {
-    let own = ORDER.indexOf(start(start(file, "/"), ".gp")) ?? return ["${file} n'est dans aucun dossier connu"];
+    let own = rankOf(start(start(file, "/"), ".gp")) ?? return ["${file} n'est dans aucun dossier connu"];
     let found: string[] = [];
     for (let line in text.split("\n")) {
         if (!line.startsWith("import ")) { continue; }
@@ -21,7 +23,7 @@ private method(string[]) faults(file: string, text: string) {
             continue;
         }
         if (module == "maths") { continue; }                 // des calculs, dont tous se servent
-        if ((ORDER.indexOf(module) ?? ORDER.length) > own) { found.push("${file} se sert de ${name}, qui vient après"); }
+        if ((rankOf(module) ?? ORDER.length) > own) { found.push("${file} se sert de ${name}, qui vient après"); }
         if (file == "render/frame.gp" && name.startsWith("render.")) { found.push("${file} ne doit rien savoir du dessin"); }
     }
     return found;

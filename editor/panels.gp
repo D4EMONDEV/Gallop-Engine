@@ -173,11 +173,13 @@ class Ui {
         layer = 0;
         if (input.wasReleased(MouseButton.Left)) { held = null; }
         if (isTipNow && clock() - tipSince > 0.5 && held == null) {
-            let w = textWidth(tip, SMALL) + 16;
-            let a = area(max(4, min(tipArea.x, width - w - 4)), if (tipArea.bottom() + 32 > height) tipArea.y - 30 else tipArea.bottom() + 6, w, 24);
+            let lines = tip.split("\n");
+            let w = lines.map(l => textWidth(l, SMALL)).max()! + 16;
+            let tall = lines.length * 17.0 + 7;
+            let a = area(max(4, min(tipArea.x, width - w - 4)), if (tipArea.bottom() + tall + 8 > height) tipArea.y - tall - 6 else tipArea.bottom() + 6, w, tall);
             shadow(a);
             box(a, Ink.Hover.color(), 6);
-            label(area(a.x + 8, a.y, w, a.height), tip, SMALL, Ink.Text.color());
+            for (let i, l in lines) { label(area(a.x + 8, a.y + 3 + i * 17, w, 18), l, SMALL, (if (i == 0) Ink.Text else Ink.Pale).color()); }
         }
         if (!isTipNow) { tip = ""; }
         screen.point(pointer);
@@ -346,6 +348,31 @@ class Ui {
         return if (wasClicked(b)) !isOn else isOn;
     }
 
+    // Un curseur, de `low` à `high`, avec son nombre à droite, qui s'écrit aussi ; écrit, il peut sortir de ces bornes.
+    method slider(id: string, a: Area, value: double, low: double, high: double, isWhole: bool, unit: string, change: (double) => void) {
+        let t = a.beforeRight(68);
+        let name = "slide " + id;
+        put(name, t);
+        let isMine = hold(name, t);
+        let isHot = isMine || isOver(t) && held == null;
+        if (isHot) { pointer = Pointer.Hand; }
+        let long = t.width - 14;
+        let part = max(0, min(1, (value - low) / (high - low)));
+        let y = t.y + t.height / 2;
+        box(area(t.x, y - 2, t.width, 4), Ink.Field.color(), 2);
+        box(area(t.x, y - 2, 7 + part * long, 4), Ink.Blue.color(), 2);
+        circle(t.x + 7 + part * long, y, if (isHot) 7.5 else 6.5, Ink.Text.color());
+        number(id, a.atRight(60), null, value, (high - low) / 200, unit, change);
+        if (!isMine || !input.isMouseDown(MouseButton.Left)) { return; }
+        // Des nombres ronds : un centième de ce qu'il parcourt, au plus près de 1, 2 ou 5.
+        let wide = (high - low) / 100;
+        let ten = pow(10.0, floor(log10(wide) + 1e-9));
+        let step = if (isWhole) 1.0 else ten * (if (wide / ten < 1.5) 1 else if (wide / ten < 3.5) 2 else 5);
+        let now = max(low, min(high, round((low + (x - t.x - 7) / long * (high - low)) / step) * step));
+        let clean = round(now * 1000) / 1000.0;
+        if (clean != value) { change(clean); }
+    }
+
     // Où chercher parmi une liste. Renvoie ce que l'on y a écrit, lettre après lettre.
     method(string) search(id: string, a: Area, value: string, hint: string, done: (string) => void) {
         field(id, a, value, hint, done, 28);
@@ -467,7 +494,9 @@ class Ui {
 
     // Un nombre : on le fait glisser vers la droite ou la gauche, ou l'on clique pour l'écrire. `step` est ce qu'ajoute un pixel.
     // `edge` : la couleur d'un trait à gauche, pour x, y et z.
-    method number(id: string, a: Area, edge: Color?, value: double, step: double, change: (double) => void) {
+    method number(id: string, a: Area, edge: Color?, value: double, step: double, change: (double) => void) { number(id, a, edge, value, step, "", change); }
+    // `unit` : ce qu'il mesure, écrit derrière lui.
+    method number(id: string, a: Area, edge: Color?, value: double, step: double, unit: string, change: (double) => void) {
         put(id, a);
         let read = (s: string) => { if (let v = s.trim().replace(",", ".").replace("−", "-").toDouble()) { change(v); } };
         if (let w = writing) { if (w.id == id) { field(id, a, "", "", read); return; } }
@@ -478,7 +507,9 @@ class Ui {
         if (isMine) { frame(a, Ink.Blue.color(), 6); } else if (isOver(a) && held == null) { frame(a, Ink.Line.color(), 6); }
         if (let c = edge) { box(area(a.x, a.y + 6, 2.5, a.height - 12), c, 1); }
         let inside = area(a.x + 9, a.y, a.width - 13, a.height);
-        label(inside, fitting(value, inside.width), NORMAL, Ink.Text.color());
+        let text = fitting(value, inside.width);
+        label(inside, text, NORMAL, Ink.Text.color());
+        if (unit != "") { label(inside.afterLeft(textWidth(text, NORMAL)), unit, NORMAL, Ink.Faint.color()); }
         if (isMine || isOver(a) && held == null) { pointer = Pointer.Across; }
         if (!isMine) { return; }
         if (!hasDragged) { heldValue = value; }

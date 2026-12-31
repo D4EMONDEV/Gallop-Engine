@@ -12,8 +12,16 @@ ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyr
 
 ## L'éditeur
 
-La scène est au milieu, et quatre panneaux l'entourent : les objets, les réglages, les fichiers et le journal. **On les range comme on veut** : on tire un onglet vers un autre côté, on tire un bord pour agrandir, un clic droit sur l'onglet le
-ferme, et le menu Affichage le rouvre ou remet tout en place. Chaque jeu retrouve les siens comme on les a laissés.
+Ce que l'on a ouvert est au milieu, scènes et modèles, chacun dans son onglet. Des panneaux l'entourent : les objets, les réglages, les fichiers, le journal, les erreurs et les mesures. **On les range comme on veut** : on tire un onglet
+vers un autre côté, on tire un bord pour agrandir, un clic droit sur l'onglet le ferme, et le menu Affichage le rouvre ou remet tout en place. Chaque jeu retrouve les siens comme on les a laissés.
+
+- **Les objets.** De petits signes disent de quoi chacun est fait ; un clic sur l'un d'eux mène à ce composant. Le soleil et le ciel ont leur ligne, en haut.
+- **Les réglages.** Un bloc par composant, avec un curseur quand un nombre a des bornes, et seulement ce qui sert : la rugosité ne se montre pas pour une matière mate.
+- **Les fichiers.** Chaque modèle, chaque scène et chaque image se voit tel qu'il est. Un double clic l'ouvre ; tiré dans la scène, un modèle s'y pose, et une image se colle sur l'objet qu'elle touche. Renommer un fichier corrige les
+  scènes, les modèles et les codes qui s'en servent ; l'effacer le met à la corbeille, après avoir dit qui s'en sert encore.
+- **Les erreurs.** Une ligne par faute, avec sa solution ; un clic mène au code.
+- **Les mesures.** Ce que prend chaque image, le jeu et son dessin à part, contre le trait des 60 images par seconde.
+- **Chercher partout**, par Ctrl + K : un objet, un fichier, un réglage, une action d'un menu, un composant à ajouter. Les accents ne comptent pas.
 
 Dans le coin de la scène, la boussole la montre d'un côté ou d'un autre : un clic sur Y, et on la voit du dessus.
 
@@ -25,18 +33,31 @@ Dans le coin de la scène, la boussole la montre d'un côté ou d'un autre : un 
 | F | se rapprocher de l'objet choisi |
 | Ctrl + clic, Maj + clic, Ctrl + A | choisir plusieurs objets, ou tous |
 | F2, Ctrl + D, Suppr | renommer, dupliquer, effacer |
+| Ctrl + C, Ctrl + X, Ctrl + V | copier, couper, coller, même dans un autre onglet |
+| Ctrl + K, Ctrl + W | chercher partout, fermer l'onglet |
 | Ctrl + Z, Ctrl + Y, Ctrl + S | annuler, refaire, enregistrer |
 | F5 | jouer, ou arrêter : la scène revient telle quelle. Échap rend la souris |
 | F12 | photographier la fenêtre, dans `captures/` |
 
 Un objet déposé sur un autre, dans la liste, est porté par lui. Une image, un modèle ou un son déposé dans la fenêtre rejoint le projet.
 
+### Les modèles
+
+Neuf pièces identiques, c'est une seule pièce posée neuf fois. Un clic droit sur un objet, « En faire un modèle... », et il est gardé dans `objets/` avec tout ce qu'il porte ; il n'y a plus qu'à le tirer dans la scène.
+
+Le modèle s'ouvre dans son onglet, par un double clic : on y change une couleur, on enregistre, et tous ses exemplaires changent. **Chacun peut pourtant avoir ses différences** : une pièce qui tourne plus vite garde sa vitesse, et suit le
+modèle pour le reste. Une flèche, à côté du réglage, y renonce ; un clic droit sur l'objet le rend tout entier pareil au modèle, donne au contraire ses différences au modèle, ou l'en détache. La scène n'enregistre que ces différences.
+
+Un modèle peut en contenir d'autres, mais pas lui-même. S'il manque, l'exemplaire se voit en rouge dans la liste, et rien de lui n'est perdu : il revient avec son fichier.
+
+### Jouer
+
 **Le jeu tourne dans son propre programme**, et l'éditeur en montre l'image. Une faute ou une boucle sans fin n'arrête donc que lui : l'éditeur continue, et le journal dit à quelle ligne ; un clic y mène. Pendant que l'on joue, la liste
 des objets et les réglages montrent le jeu lui-même : on y change une couleur ou une vitesse pour voir, et la scène revient telle quelle.
 
 Un fichier `.gp` qui change reconstruit le jeu en une seconde, sans que l'on ait à attendre, et un champ ajouté à un composant apparaît parmi ses réglages. Ce que le jeu affiche par `println` va aussi dans le journal.
 
-L'éditeur retient la scène ouverte, la caméra et la taille des panneaux. S'il s'arrête sans prévenir, il retrouve à la prochaine ouverture la scène que l'on n'avait pas enregistrée, à vingt secondes près.
+L'éditeur retient les onglets ouverts, leurs caméras et la place des panneaux. S'il s'arrête sans prévenir, il retrouve à la prochaine ouverture la scène que l'on n'avait pas enregistrée, à vingt secondes près.
 
 ## Écrire un jeu
 
@@ -63,14 +84,14 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | Composant | |
 |---|---|
 | `Shape` | ce que l'on voit : un cube, une boule, un cylindre, un cône ou un sol, sa couleur, sa matière, une image collée dessus |
-| `Figure` | un modèle `.glb`, `.gltf` ou `.obj`, et son animation |
+| `Figure` | un fichier 3D, `.glb`, `.gltf` ou `.obj`, et son animation |
 | `Lamp` | une lampe qui éclaire tout autour, ou un projecteur : sa force, sa couleur, son faisceau, sa portée, et si elle fait de l'ombre |
 | `Solid` | ce qui arrête les autres |
 | `Eye` | la caméra |
 | `Walker` | marcher, courir, sauter, regarder autour de soi |
 
-Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().open("scenes/niveau 2.json")` passe à une autre scène, et
-`say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. [L'exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score.
+Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().copyOf("objets/piece.json", place)` pose un exemplaire d'un modèle,
+`world().open("scenes/niveau 2.json")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. [L'exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score.
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
@@ -119,7 +140,7 @@ Et une ville de 2 000 formes, avec le soleil et ses ombres :
 Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
 benchmarks/editor.gp` refait ces mesures.
 
-Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
+Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lui faut 1,1 s, et 1,7 s pour l'éditeur.
 
 ## Les fichiers
 
@@ -134,10 +155,10 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
 | `ui.gp` | ce qu'un jeu écrit par-dessus la 3D |
-| `scene.gp` | le monde, les objets, les composants, les scènes enregistrées |
+| `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
 | `physics.gp` | ce qui arrête, et ce qui marche |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`), leur rangement (`docks.gp`), les menus (`bar.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -146,7 +167,7 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 83 essais, en 20 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 108 essais, en 40 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

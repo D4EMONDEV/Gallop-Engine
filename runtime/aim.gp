@@ -1,5 +1,6 @@
 // Viser : quel objet est sous la souris, ou devant quelqu'un.
 import asset.files;
+import core;
 import maths.space;
 import scene;
 
@@ -26,6 +27,50 @@ method(double?) hit(e: Entity, from: Vec3, way: Vec3, files: Files) {
         if (nearest == null || t < nearest) { nearest = t; }
     }
     return nearest;
+}
+
+// La boîte qui contient un objet et tous ceux qu'il porte, le long des axes du monde.
+struct Bounds {
+    low: Vec3 = Vec3 { x: 1e30, y: 1e30, z: 1e30 };
+    high: Vec3 = Vec3 { x: -1e30, y: -1e30, z: -1e30 };
+
+    method(bool) isEmpty() { return low.x > high.x; }
+    method(Vec3) middle() { return low.plus(high).times(0.5); }
+    // Du milieu à un coin.
+    method(double) radius() { return high.minus(low).length() / 2; }
+
+    method add(pose: Pose, a: Vec3, b: Vec3) {
+        for (let i in 0..7) {
+            let p = pose.point(vec(if ((i & 1) == 0) a.x else b.x, if ((i & 2) == 0) a.y else b.y, if ((i & 4) == 0) a.z else b.z));
+            low = low.low(p);
+            high = high.high(p);
+        }
+    }
+    // `isAll` compte aussi ceux qu'il porte.
+    method add(e: Entity, files: Files, isAll: bool) {
+        for (let p in e.all()) {
+            let seen = shown(p);
+            if (seen is Shape(s)) { let h = if (s.form == Form.Plane) 0.0 else 0.5; add(e.pose(), vec(-0.5, -h, -0.5), vec(0.5, h, 0.5)); }
+            else if (seen is Figure(f)) { let m = files.model(f.file) ?? continue; add(e.pose(), vec(-m.width / 2, 0, -m.depth / 2), vec(m.width / 2, m.height, m.depth / 2)); }
+        }
+        if (isAll) { for (let c in e.children()) { add(c, files, true); } }
+    }
+}
+
+// Le bas de cet objet dans le monde, avec ceux qu'il porte : de quoi le poser sur le sol.
+method(double) bottomOf(e: Entity, files: Files) {
+    var b = Bounds { };
+    b.add(e, files, true);
+    return if (b.isEmpty()) e.worldPlace().y else b.low.y;
+}
+
+// D'où regarder ce monde pour le voir en entier.
+method(Camera) wholeView(world: World, files: Files, angle: double) {
+    var b = Bounds { };
+    for (let e in world.tops()) { b.add(e, files, true); }
+    let c = Camera { yaw: 35, pitch: -22, angle: angle };
+    let far = (if (b.isEmpty()) 1 else max(0.05, b.radius())) / sin(radians(angle) / 2) * 1.05;
+    return c with { place: (if (b.isEmpty()) vec(0, 0, 0) else b.middle()).minus(c.front().times(far)) };
 }
 
 private method(double?) toBall(at: Vec3, way: Vec3) {

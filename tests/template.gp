@@ -1,0 +1,185 @@
+// Les objets modèles et leurs exemplaires.
+import core;
+import maths.space;
+import physics;
+import platform.input;
+import runtime.kinds;
+import runtime.link;
+import scene;
+
+class Coin extends Component {
+    var speed: double = 90;
+    var value: int = 1;
+}
+
+private method(World) worldIn(folder: string) {
+    let w = newWorld(Input { });
+    w.know<Coin>("Coin");
+    w.folder = folder;
+    return w;
+}
+
+// Une pièce faite de deux objets, gardée comme modèle, et la scène où elle a été faite.
+private method(World) coins(folder: string) {
+    let w = worldIn(folder);
+    w.add("Sol", vec(0, 0, 0)).add(Shape { });
+    let e = w.add("Pièce", vec(1, 2, 3));
+    e.size = vec(1, 0.1, 1);
+    e.add(Shape { form: Form.Tube });
+    e.add(Coin { });
+    e.carry("Reflet", vec(0, 1, 0)).add(Lamp { });
+    w.toTemplate(e, "objets/pièce.json");
+    return w;
+}
+
+private method(World) again(w: World) {
+    let other = worldIn(w.folder);
+    other.fromText(w.copyText());
+    return other;
+}
+
+test "un objet devient un modèle, et son premier exemplaire" {
+    let w = coins(createTempFolder()! + "/");
+    let e = w.find("Pièce")!;
+    check(e.template == "objets/pièce.json" && e.head() == e && !e.isPiece());
+    check(e.place == vec(1, 2, 3) && e.size == vec(1, 0.1, 1) && w.rankOf(e) == 1 && e.id == 2);
+    check(e.children()[0].isPiece() && e.children()[0].head() == e);
+    // La scène ne retient que son nom, sa place et son modèle.
+    let text = w.toText();
+    check(text.contains("objets/pièce.json") && !text.contains("Coin") && !text.contains("Lamp") && !text.contains("changes"));
+}
+
+test "un exemplaire réglé à part garde ses différences, et suit son modèle pour le reste" {
+    let w = coins(createTempFolder()! + "/");
+    let a = w.find("Pièce")!;
+    let b = w.copyOf("objets/pièce.json", vec(5, 0, 0));
+    b.name = "Riche";
+    b.get<Coin>()!.value = 50;
+    b.children()[0].place = vec(0, 2, 0);
+    b.add(Solid { });
+    b.carry("Étiquette", vec(0, 3, 0)).add(Shape { });
+    let text = w.copyText();
+    let ids = w.all().map(e => e.id);
+
+    // On change le modèle, comme le ferait l'éditeur dans son onglet.
+    let m = worldIn(w.folder);
+    m.loadTemplate("objets/pièce.json");
+    check(m.tops().length == 1 && m.all().length == 2 && m.find("Pièce")!.place == vec(0, 0, 0));
+    let c = m.find("Pièce")!.get<Coin>()!;
+    c.speed = 180;
+    c.value = 2;
+    m.find("Pièce")!.size = vec(2, 0.2, 2);
+    m.find("Reflet")!.place = vec(0, 9, 0);
+    m.find("Reflet")!.name = "Lueur";
+    m.find("Pièce")!.carry("Ombre", vec(0, -1, 0));
+    m.writeTemplate("objets/pièce.json");
+    w.refresh();
+
+    let x = w.find("Pièce")!;
+    let y = w.find("Riche")!;
+    check(x.get<Coin>()!.speed == 180 && x.get<Coin>()!.value == 2 && x.size == vec(2, 0.2, 2));
+    check(y.get<Coin>()!.speed == 180 && y.get<Coin>()!.value == 50 && y.size == vec(2, 0.2, 2) && y.get<Solid>() != null);
+    check(x.children().map(e => e.name) == ["Lueur", "Ombre"] && y.children().map(e => e.name) == ["Lueur", "Ombre", "Étiquette"]);
+    check(x.children()[0].place.y == 9 && y.children()[0].place.y == 2);
+    // Les objets d'avant ont toujours le même numéro.
+    check(ids.all(id => w.find(id) != null) && x.id == a.id && y.id == b.id);
+    // Et la scène relue ailleurs est la même.
+    check(again(w).copyText() == w.copyText());
+    check(again(w).all().map(e => e.id) == w.all().map(e => e.id));
+    // Elle ne dit que ce qui est différent.
+    check(text.contains("\"value\":50") && !text.contains("speed") && !text.contains("Lamp"));
+}
+
+test "effacer une pièce d'un exemplaire, ou en retirer un composant, est une différence" {
+    let w = coins(createTempFolder()! + "/");
+    let e = w.find("Pièce")!;
+    w.delete(e.children()[0]);
+    e.replace(0, null);
+    let n = again(w).find("Pièce")!;
+    check(n.children().length == 0 && n.all().length == 1 && n.get<Coin>() != null);
+    let r = w.renew(e);
+    check(r.children().length == 1 && r.all().length == 2 && r.id == e.id && r.place == vec(1, 2, 3) && w.rankOf(r) == 1);
+}
+
+test "un exemplaire apprend ses différences à son modèle" {
+    let w = coins(createTempFolder()! + "/");
+    let b = w.copyOf("objets/pièce.json", vec(5, 0, 0));
+    b.name = "Riche";
+    b.get<Coin>()!.value = 50;
+    b.carry("Étiquette", vec(0, 3, 0)).add(Shape { });
+    w.delete(b.children()[0]);
+    let taught = w.teach(b);
+    check(taught.name == "Riche" && taught.id == b.id && taught.children().map(e => e.name) == ["Étiquette"]);
+    let a = w.find("Pièce")!;
+    check(a.get<Coin>()!.value == 50 && a.children().map(e => e.name) == ["Étiquette"] && a.place == vec(1, 2, 3));
+    check(!w.copyText().contains("changes") && !w.copyText().contains("gone"));
+    // Détaché, il ne suit plus rien.
+    w.detach(taught);
+    check(taught.head() == null && taught.children()[0].head() == null && w.copyText().contains("Coin"));
+}
+
+test "un modèle se sert d'un autre, et jamais de lui-même" {
+    let w = coins(createTempFolder()! + "/");
+    let chest = w.add("Coffre", vec(9, 0, 0));
+    chest.add(Shape { });
+    let inside = w.copyOf("objets/pièce.json", vec(0, 1, 0), chest);
+    inside.get<Coin>()!.value = 7;
+    w.toTemplate(chest, "objets/coffre.json");
+    let c = w.find("Coffre")!;
+    let p = c.children()[0];
+    check(p.template == "objets/pièce.json" && p.head() == c && p.isPiece() && p.children()[0].head() == c);
+    check(readFile(w.folder + "objets/coffre.json")!.contains("objets/pièce.json"));
+    p.children()[0].get<Lamp>()!.power = 12;
+    check(again(w).find("Coffre")!.children()[0].children()[0].get<Lamp>()!.power == 12);
+
+    // Changer la pièce change celle du coffre, sauf sa valeur.
+    let m = worldIn(w.folder);
+    m.loadTemplate("objets/pièce.json");
+    m.find("Pièce")!.get<Coin>()!.speed = 5;
+    m.find("Pièce")!.get<Coin>()!.value = 3;
+    m.writeTemplate("objets/pièce.json");
+    w.refresh();
+    let k = w.find("Coffre")!.children()[0].get<Coin>()!;
+    check(k.speed == 5 && k.value == 7);
+    check(w.isMadeOf("objets/coffre.json", "objets/pièce.json") && !w.isMadeOf("objets/pièce.json", "objets/coffre.json") && w.isMadeOf("objets/pièce.json", "objets/pièce.json"));
+
+    // Un modèle qui se contiendrait lui-même se dit, sans tourner en rond.
+    let bad = worldIn(w.folder);
+    writeFile(w.folder + "objets/pièce.json", readFile(w.folder + "objets/coffre.json")!.replace("objets/pièce.json", "objets/coffre.json"));
+    bad.fromText(w.copyText());
+    check(bad.problems.any(p => p.contains("se contient lui-même")));
+}
+
+test "sans son modèle, un exemplaire ne perd rien" {
+    let w = coins(createTempFolder()! + "/");
+    w.find("Pièce")!.get<Coin>()!.value = 50;
+    let text = w.copyText();
+    moveFile(w.folder + "objets/pièce.json", w.folder + "ailleurs.json");
+    let other = worldIn(w.folder);
+    other.fromText(text);
+    check(other.problems == ["le modèle « objets/pièce.json » manque"]);
+    let e = other.find("Pièce")!;
+    check(e.lost != null && e.all().length == 0);
+    e.place = vec(7, 7, 7);
+    let kept = other.copyText();
+    moveFile(w.folder + "ailleurs.json", w.folder + "objets/pièce.json");
+    let back = worldIn(w.folder);
+    back.fromText(kept);
+    check(back.find("Pièce")!.get<Coin>()!.value == 50 && back.find("Pièce")!.place == vec(7, 7, 7) && back.find("Reflet") != null);
+    // Le modèle n'est pas lisible.
+    writeFile(w.folder + "objets/pièce.json", "{ rien");
+    let last = worldIn(w.folder);
+    last.fromText(text);
+    check(last.problems.length == 1 && last.problems[0].contains("ne se lit pas"));
+}
+
+test "l'éditeur reçoit entiers les exemplaires qu'un jeu crée" {
+    let w = coins(createTempFolder()! + "/");
+    let mirror = worldIn("/nulle/part/");
+    mirror.fromText("{\"sky\": ${toJson(w.sky)}, \"entities\": []}");
+    let mine = Follower(w);
+    let theirs = Follower(mirror);
+    w.copyOf("objets/pièce.json", vec(5, 0, 0)).name = "Riche";
+    theirs.apply(mine.look(true));
+    check(mirror.find("Riche")!.get<Coin>() != null && mirror.find("Riche")!.children().length == 1 && mirror.problems.length == 0);
+}

@@ -1,7 +1,9 @@
 // À droite de l'éditeur : tout ce qui se règle sur l'objet choisi, ou le ciel si aucun ne l'est.
 //
 // Un composant n'a rien à décrire de plus que ses champs : l'éditeur les lit dans son JSON, et leurs types et leurs commentaires dans les sources.
+import editor.docks;
 import editor.editor;
+import editor.files;
 import editor.guide;
 import editor.look;
 import editor.panels;
@@ -9,6 +11,29 @@ import editor.stage;
 import editor.things;
 import platform.input;
 import scene;
+import template;
+
+// Un réglage que l'on peut chercher : son nom, celui de son composant, et comment le montrer.
+struct Setting { name: string; title: string; sign: Sign; ink: Ink; go: () => void; }
+
+// Ceux du ciel et du soleil, et ceux de l'objet choisi.
+method(Setting[]) settingsOf(ed: Editor) {
+    let all: Setting[] = [];
+    if (ed.chosen().length > 0) {
+        for (let p in ed.chosen().last().all()) {
+            let kind = ed.world.kindOf(p);
+            for (let f in ed.guide.fieldsOf(kind)) {
+                if (f.name != "isActive") { all.push(Setting { name: nameOf(f.name) ?? spaced(f.name), title: titleOf(kind), sign: signOf(kind), ink: inkOf(kind), go: () => ed.reveal(kind) }); }
+            }
+        }
+    }
+    for (let f in ed.guide.kinds["Sky"]!.fields) {
+        let isSun = SUN.contains(f.name);
+        all.push(Setting { name: nameOf(f.name) ?? spaced(f.name), title: if (isSun) "Soleil" else "Ciel", sign: if (isSun) Sign.Sun else Sign.Sky, ink: if (isSun) Ink.Yellow else Ink.Sky,
+            go: () => { ed.docks.show(Panel.Settings); if (isSun) { ed.chooseSun(); } else { ed.choose(null, false); } } });
+    }
+    return all;
+}
 
 private method(string?) nameOf(name: string) {
     return match (name) {
@@ -24,7 +49,7 @@ private method(string?) nameOf(name: string) {
 }
 private method(string?) kindName(name: string) {
     return match (name) {
-        "Shape" => "Forme"; "Figure" => "Modèle"; "Lamp" => "Lampe"; "Solid" => "Solide"; "Eye" => "Œil"; "Walker" => "Marcheur";
+        "Shape" => "Forme"; "Figure" => "Fichier 3D"; "Lamp" => "Lampe"; "Solid" => "Solide"; "Eye" => "Œil"; "Walker" => "Marcheur";
         else => null;
     };
 }
@@ -36,6 +61,7 @@ private method(string?) valueName(name: string) {
     };
 }
 private let WORDS = 112.0;                  // la largeur des noms
+private let SUN = ["sunHeight", "sunTurn", "hasShadows"];          // du ciel, ce qui est au soleil
 
 // Les mots de l'éditeur pour ce que le moteur contient. Ce qu'écrit un jeu garde les siens.
 
@@ -52,22 +78,32 @@ private method(string) spaced(name: string) {
 class Inspector {
     private let folded: bool[string] = [];
     private var tall: double = 0;
-    private var top: double = 0;            // où dessiner la prochaine ligne
+    private var start: double = 0;          // où est la première ligne,
+    private var top: double = 0;            // et où dessiner la prochaine
+    var isSun: bool = false;                // quand rien n'est choisi : le soleil, et non le ciel
+    private var wanted: string? = null;     // le composant à montrer,
+    private var shownAt: double? = null;    // à quelle hauteur il est,
+    private var lit: string = "";           // et celui que l'on vient de montrer, qui s'éclaire un instant
+    private var litAt: double = -10;
+
+    // Montre ce composant de l'objet choisi, dès la prochaine image.
+    method reveal(kind: string) { wanted = kind; folded[kind] = false; }
 
     method draw(ed: Editor, a: Area) {
         let ui = ed.ui;
         let all = ed.chosen();
         let list = if (all.length == 0) a.aboveBottom(8) else a.aboveBottom(46);
         ui.scroll("inspector", list, tall, (offset, inside) => {
-            let start = inside.y - offset;
+            start = inside.y - offset;
             top = start;
             let b = area(inside.x + 14, 0, inside.width - 24, 0);
             if (all.length == 0) { sky(ed, b); } else { entity(ed, b, all.last(), all); }
             tall = top - start + 20;
         });
+        if (let at = shownAt) { ui.reveal("inspector", at, 160, list.height); shownAt = null; }
         if (all.length == 0) { return; }
         let plus = area(a.x + 8, a.bottom() - 38, a.width - 16, 30);
-        if (ui.button(plus, Sign.Plus, "Ajouter un composant")) { ed.askPart(plus, k => ed.change("Ajouter un composant", "", () => { for (let o in all) { o.add(ed.newPart(k)); } })); }
+        if (ui.button(plus, Sign.Plus, "Ajouter un composant")) { ed.askPart(plus, k => ed.addPart(k)); }
     }
 
     private method(Area) row(a: Area) {
@@ -78,11 +114,18 @@ class Inspector {
 
     private method gap(size: double) { top += size; }
 
-    private method(Area) named(ui: Ui, a: Area, name: string, help: string) {
+    // Une ligne : un nom, et la place de ce qui se règle. `back`, pour un exemplaire réglé à part, revient à la valeur de son modèle.
+    private method(Area) named(ui: Ui, a: Area, name: string, help: string, back: (() => void)?) {
         let r = row(a);
         let left = r.atLeft(WORDS);
-        ui.label(left.beforeRight(8), name, NORMAL, Ink.Pale.color());
-        if (help != "") { ui.explain(left, help); }
+        ui.label(left.beforeRight(if (back == null) 8 else 28), name, NORMAL, (if (back == null) Ink.Pale else Ink.Text).color());
+        if (help != "") { ui.explain(left.beforeRight(28), help); }
+        if (let act = back) {
+            let undo = area(left.right() - 26, r.y + 4, 18, 18);
+            ui.put("back ${name}", undo);
+            ui.explain(undo, "Différent du modèle : un clic y revient");
+            if (ui.mark(undo, Sign.Undo, 12, Ink.Blue.color())) { act(); }
+        }
         return r.afterLeft(WORDS);
     }
 
@@ -101,13 +144,14 @@ class Inspector {
     // --- Le ciel ---
 
     private method sky(ed: Editor, a: Area) {
-        title(ed.ui, a, "Ciel", Sign.Sky, Ink.Sky, Ink.Text.color());
+        title(ed.ui, a, if (isSun) "Soleil" else "Ciel", if (isSun) Sign.Sun else Sign.Sky, if (isSun) Ink.Yellow else Ink.Sky, Ink.Text.color());
         let data = parseJson(toJson(ed.world.sky));
         for (let name, value in data.fields()) {
+            if (SUN.contains(name) != isSun) { continue; }
             let info = ed.guide.kinds["Sky"]!.fields.find(f => f.name == name);
-            field(ed, a, "sky " + name, info ?? FieldInfo { name: name, type: "", help: "" }, value, v => {
+            field(ed, a, "sky " + name, info ?? FieldInfo { name: name, type: "", help: "" }, value, null, v => {
                 data.fields()[name] = v;
-                ed.change("Le ciel", "sky " + name, () => { ed.world.sky = fromJson<Sky>(data); });
+                ed.change(if (isSun) "Le soleil" else "Le ciel", "sky " + name, () => { ed.world.sky = fromJson<Sky>(data); });
             });
         }
         gap(6);
@@ -123,11 +167,15 @@ class Inspector {
         ui.sign(look.sign, first.x - 2, first.y + 3, 20, look.ink.color());
         ui.field("name", first.afterLeft(28), e.name, "Son nom", s => ed.change("Renommer", "", () => { e.name = s; }));
         if (all.length > 1) { ui.label(row(a), "${all.length} objets choisis : ce que tu écris vaut pour tous.", SMALL, Ink.Pale.color()); }
+        model(ed, a, e);
         gap(2);
         title(ui, a, "Place", Sign.Axes, Ink.Red, Ink.Text.color());
+        let o = if (e.lost == null) ed.world.originalOf(e) else null;
         for (let i, name in ["place", "turn", "size"]) {
+            // La place d'un exemplaire est toujours à lui ; sa taille, et tout de ses pièces, vient du modèle.
+            let isOwn = o != null && (i == 2 && e.size != o.size || e.isPiece() && (i == 0 && e.place != o.place || i == 1 && e.turn != o.turn));
             let r = named(ui, a, nameOf(name)!, ["Où est son milieu, en mètres, par rapport à celui qui le porte", "En degrés : penché vers nous, tourné comme une toupie, penché sur le côté",
-                "Combien de fois plus grand"][i]);
+                "Combien de fois plus grand"][i], if (isOwn) (() => back(ed, () => { if (i == 0) { e.place = o!.place; } else if (i == 1) { e.turn = o!.turn; } else { e.size = o!.size; } })) else null);
             let v = if (i == 0) e.place else if (i == 1) e.turn else e.size;
             for (let axis in 0..2) {
                 ui.number("${name} ${axis}", r.share(axis, 3, 4), axisColor(axis), v.at(axis), [0.02, 0.5, 0.01][i], x => {
@@ -140,16 +188,42 @@ class Inspector {
                 });
             }
         }
-        for (let rank, p in e.all().copy()) { part(ed, a, e, rank, p); }
+        let like = if (o == null) [] else ed.world.originalParts(e);
+        for (let rank, p in e.all().copy()) { part(ed, a, e, rank, p, if (rank < like.length) like[rank] else null); }
     }
 
-    private method part(ed: Editor, a: Area, e: Entity, rank: int, p: Component) {
+    private static method back(ed: Editor, action: () => void) { ed.change("Revenir au modèle", "", action); }
+
+    // Le modèle dont vient cet objet.
+    private method model(ed: Editor, a: Area, e: Entity) {
+        let ui = ed.ui;
+        let file = e.head()?.template ?? e.template;
+        if (file == "") { return; }
+        let r = area(a.x, top - 3, a.width, 20);
+        top += 22;
+        if (e.lost != null) {
+            ui.label(r, "Son modèle, ${file}, manque.", SMALL, Ink.Bad.color());
+            ui.label(row(a), "Ce qu'en dit la scène est gardé.", SMALL, Ink.Pale.color());
+            return;
+        }
+        let link = r.atRight(ui.textWidth("Ouvrir le modèle", SMALL) + 2);
+        ui.label(r.beforeRight(link.width + 8), "${if (e.isPiece()) "Une partie de" else "Un exemplaire de"} « ${baseOf(file)} »", SMALL, Ink.Pale.color());
+        ui.put("Ouvrir le modèle", link);
+        ui.label(link, "Ouvrir le modèle", SMALL, (if (ui.isOver(link)) Ink.Text else Ink.Blue).color());
+        if (ui.isOver(link)) { ui.show(Pointer.Hand); }
+        if (ui.wasClicked(link)) { ed.openDoc(file); }
+    }
+
+    // `like` : le même composant, dans le modèle de l'objet.
+    private method part(ed: Editor, a: Area, e: Entity, rank: int, p: Component, like: SavedPart?) {
         let ui = ed.ui;
         let kind = ed.world.kindOf(p);
         let info = ed.guide.kinds[kind];
         gap(6);
         let isFolded = folded[kind] ?? false;
+        if (wanted == kind) { wanted = null; shownAt = top - start; lit = kind; litAt = clock(); }
         let head = title(ui, a, titleOf(kind), signOf(kind), inkOf(kind), if (info == null) Ink.Bad.color() else if (p.isActive) Ink.Text.color() else Ink.Faint.color());
+        if (lit == kind && clock() - litAt < 0.7) { ui.frame(head, Ink.Blue.color(), 7); }
         ui.explain(head.beforeRight(120), if (let i = info) i.help else "Le jeu n'a plus cette classe : ses réglages sont gardés tels quels");
         let dots = area(head.right() - 27, head.y + 4, 21, 21);
         if (let i = info) {
@@ -170,7 +244,9 @@ class Inspector {
         };
         ui.put("more ${titleOf(kind)}", dots);
         if (ui.mark(dots, Sign.Dots, 15, Ink.Pale.color())) {
-            ui.menu(dots.right() - 170, dots.bottom() + 4, 170, [if (p.isActive) "Désactiver" else "Activer", if (isFolded) "Déplier" else "Replier", "", "Retirer"], -1, i => {
+            // Ce qui vient du modèle ne se retire que là-bas ; ici, on peut le désactiver.
+            let items = [Item { name: if (p.isActive) "Désactiver" else "Activer" }, Item { name: if (isFolded) "Déplier" else "Replier" }, Item { name: "" }, Item { name: "Retirer", isActive: like == null }];
+            ui.menu(dots.right() - 170, dots.bottom() + 4, 170, items, i => {
                 match (i) {
                     0 => change("Activer", "isActive", Json.Bool(!p.isActive));
                     1 => { folded[kind] = !isFolded; }
@@ -184,13 +260,16 @@ class Inspector {
         if (kind is "Figure" && ed.stage.view.files.model(e.get<Figure>()!.file) != null) {
             let motions = ed.stage.view.files.model(e.get<Figure>()!.file)!.animations();
             if (motions.length > 0) {
-                let r = named(ui, a, "Ses mouvements", "");
+                let r = named(ui, a, "Ses mouvements", "", null);
                 ui.choice(r, motions, motions.indexOf(e.get<Figure>()!.motion) ?? -1, i => change("Mouvement", "motion", Json.Text(motions[i])));
             }
         }
-        for (let name, value in ed.world.dataOf(p).fields()) {
-            if (name == "isActive") { continue; }
-            field(ed, a, "${rank} ${name}", ed.guide.field(kind, name) ?? FieldInfo { name: name, type: "", help: "" }, value, v => change("Régler", name, v));
+        let data = ed.world.dataOf(p);
+        let own = if (like != null && like!.kind == kind) differences(like!.data, data) else [];
+        for (let name, value in data.fields()) {
+            if (name == "isActive" || isIdle(kind, name, data)) { continue; }
+            field(ed, a, "${rank} ${name}", ed.guide.field(kind, name) ?? FieldInfo { name: name, type: "", help: "" }, value,
+                if (own[name] == null) null else (() => change("Revenir au modèle", name, like!.data[name])), v => change("Régler", name, v));
             // Ce que dit le jeu de ses propres champs se lit dessous ; ce que dit le moteur des siens, en s'y attardant.
             let help = (ed.guide.field(kind, name)?.help ?? "").trim();
             if (help != "" && info != null && !info!.isOurs && ed.guide.kinds[ed.guide.ownerOf(kind, name) ?? kind]?.isOurs == false) {
@@ -200,11 +279,18 @@ class Inspector {
         }
     }
 
+    // Ce réglage d'une forme ne sert-il à rien en ce moment ? Il reviendra avec la matière ou l'image qui s'en sert.
+    private static method(bool) isIdle(kind: string, name: string, data: Json) {
+        if (kind != "Shape") { return false; }
+        let matter = data["matter"].text() ?? "";
+        return name == "rough" && !(matter is "Polished" or "Metal" or "Glass") || name == "power" && matter != "Light" || name == "tiles" && data["picture"].text() == "";
+    }
+
     // --- Un champ, selon son type ---
 
-    private method field(ed: Editor, a: Area, id: string, info: FieldInfo, value: Json, change: (Json) => void) {
+    private method field(ed: Editor, a: Area, id: string, info: FieldInfo, value: Json, back: (() => void)?, change: (Json) => void) {
         let ui = ed.ui;
-        let r = named(ui, a, nameOf(info.name) ?? spaced(info.name), info.help);
+        let r = named(ui, a, nameOf(info.name) ?? spaced(info.name), info.help, back);
         ui.put(id, r);
         if (let cases = ed.guide.enums[info.type]) {
             let now = value.text() ?? "";
@@ -218,8 +304,15 @@ class Inspector {
             Double(x) => number(ui, id, r, info, x, change);
             Text(s) => {
                 let isFile = info.name is "file" or "picture";
+                // Un fichier de la bonne sorte, tiré jusqu'ici, s'y met.
+                if (let f = Files.carried(ui)) {
+                    if (isFile && (if (info.name == "picture") isImage(f) else isModel(f))) {
+                        ui.frame(r, Ink.Blue.color(), 6);
+                        if (r.has(ui.x, ui.y) && ui.wasDropped()) { change(Json.Text(f)); return; }
+                    }
+                }
                 ui.field(id, if (isFile) r.beforeRight(30) else r, s, "", t => change(Json.Text(t)));
-                if (isFile && ui.mark(r.atRight(26), Sign.Folder, 16, Ink.Steel.color())) { ed.askFile(r, info.name == "picture", path => change(Json.Text(path))); }
+                if (isFile && ui.mark(r.atRight(26), Sign.Folder, 16, Ink.Steel.color())) { ed.chooseFile(r, info.name == "picture", path => change(Json.Text(path))); }
             }
             Object(o) => {
                 if (o.length == 3 && o["x"] != null && o["y"] != null && o["z"] != null) {
@@ -234,8 +327,10 @@ class Inspector {
 
     private static method number(ui: Ui, id: string, r: Area, info: FieldInfo, x: double, change: (Json) => void) {
         let isWhole = info.type == "int";
+        let set = (v: double) => change(if (isWhole) Json.Int(round(v)) else Json.Double(v));
+        if (let s = info.span()) { ui.slider(id, r, x, s[0], s[1], isWhole, info.unit(), set); return; }
         let step = if (isWhole) 0.1 else if (abs(x) >= 20) 0.5 else if (abs(x) >= 2) 0.05 else 0.01;
-        ui.number(id, r, null, x, step, v => change(if (isWhole) Json.Int(round(v)) else Json.Double(v)));
+        ui.number(id, r, null, x, step, info.unit(), set);
     }
 
     // Ce que l'éditeur ne sait pas mieux montrer s'écrit en JSON.
