@@ -111,8 +111,8 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 53 | un programme pour les deux systèmes ne peut pas appeler une fonction qui n'existe que sous l'un | tout ce qu'il appelle est cherché au départ. `native` passe donc par des fonctions que les deux ont, comme `memcpy` au lieu de `mempcpy`. Pour la mémoire partagée, qui n'a rien de commun d'un système à l'autre, `extern find { ... }` suffit : une fonction n'y est cherchée qu'au premier appel — **réglé** ainsi dans `platform/shared.gp` |
 | 54 | on ne peut pas demander à un objet quelle est sa classe exacte | le monde garde une liste par sorte de composant ; il a fallu une interface cachée et une classe générique par liste, et essayer chaque composant avec chacune |
 | 55 | `gallop debug --editor` n'attend qu'à une adresse que Gallop ne sait pas ouvrir | c'est une prise de fichier, faite pour VS Code. L'éditeur de code du moteur ne peut donc pas encore s'y joindre |
-| 56 | une variable qui s'appelle `new` ne peut pas être suivie de `is` | `let new = ...; if (new is Object) { }` : « « new » est de trop : le nom de la classe suffit. Solution : écris « is(...) » ». Gallop croit lire la création d'un objet d'une classe `is` ; partout ailleurs, `new` est un nom comme un autre |
-| 57 | `x ?? exit(0)` est refusé | « Cet appel ne renvoie aucune valeur. » `?? return`, `?? continue` et `?? throw` passent, alors que `exit` ne revient pas non plus ; il faut un `if` |
+| 56 | une variable qui s'appelle `new` ne peut pas être suivie de `is` | `let new = ...; if (new is Object) { }` : « « new » est de trop : le nom de la classe suffit. Solution : écris « is(...) » ». Gallop croit lire la création d'un objet d'une classe `is` ; partout ailleurs, `new` est un nom comme un autre — **corrigé** |
+| 57 | `x ?? exit(0)` est refusé | « Cet appel ne renvoie aucune valeur. » `?? return`, `?? continue` et `?? throw` passent, alors que `exit` ne revient pas non plus ; il faut un `if` — **corrigé** |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -123,8 +123,8 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 35 | `max(1, 2, 3)` | « écris « max(a, b) » » ; rien sur `[1, 2, 3].max()` — **corrigé** |
 | 36 | `start(() => 12)`, caché par une méthode de la classe | rien ne dit que celui de Gallop existe aussi — **corrigé** |
 | 50 | `enum Vue { Pres; Loin; }` | « Il n'y a pas de « ; » après les cas d'un enum. Solution : retire-le. » ; or, entre deux cas, il faut le remplacer par une virgule — **corrigé** |
-| 58 | `t.insertAt(0, 5)` | « int[] » n'a pas de méthode « insertAt » ; rien sur `insert`, alors que `removeAt` existe |
-| 59 | `Ink.Hot`, quand deux fichiers importés ont un `Ink` | un cadre entier à chaque emploi du nom : cent emplois, cent fois la même erreur. Une seule, avec le nombre des autres, suffirait |
+| 58 | `t.insertAt(0, 5)` | « int[] » n'a pas de méthode « insertAt » ; rien sur `insert`, alors que `removeAt` existe — **corrigé** |
+| 59 | `Ink.Hot`, quand deux fichiers importés ont un `Ink` | un cadre entier à chaque emploi du nom, jusqu'à vingt, et les autres erreurs ne se voient plus — **corrigé** : une seule fois, avec les autres lignes, et cela vaut pour toutes les erreurs |
 
 Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 
