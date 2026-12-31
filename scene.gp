@@ -644,6 +644,7 @@ class World {
         try {
             let e = w.fromText(text, null, null, false);
             problems.pushAll(w.problems);
+            w.templates = [];           // la liste où l'on range ce modèle : ils se tiendraient l'un l'autre
             return Template(w, e);
         } catch (e: JsonError) { throw EngineError { message: "le modèle « ${path} » ne se lit pas : ${e.message}" }; }
     }

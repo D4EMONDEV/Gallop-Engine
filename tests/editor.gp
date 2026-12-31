@@ -224,3 +224,7 @@ test "les menus : chercher un objet, annuler, tout choisir, et regarder d'un aut
         check(r.ed.stage.camera.front().y < -0.99);
     });
 }
+
+test "un jeu neuf a déjà les paquets du moteur : il se construit sans Internet" {
+    robot(r => { for (let p in ["maths", "native"]) { check(fileExists("${r.folder}/packages/${p}/.gallop") && readFile(r.folder + "/gallop.lock")!.contains("[${p}]")); } });
+}

@@ -116,6 +116,9 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 60 | copier un tableau de struct ne copie pas les tableaux qui sont dans ces struct | `docks.copy()` : deux éditeurs partageaient la liste des panneaux de chaque côté, et fermer un panneau dans l'un le fermait dans l'autre. Rien ne le laisse voir ; il faut `docks.map(d => d with { panels: d.panels.copy() })` |
 | 61 | `gallop run fichier.gp -- x` donne aussi « -- » au programme | tout ce qui suit le fichier est au programme, alors que `gallop run -- x` retire le sien. Le programme a cherché un dossier nommé « -- » — **corrigé** |
 | 62 | un `pow` dont l'exposant est négatif n'arrête le programme que ce jour-là | `pow(10, floor(log10(pas)))` marche tant que le pas dépasse 1 : un essai l'a trouvé, sur un curseur qui va de 0 à 1. Le message est très bon ; `pow(10.0, ...)` suffit |
+| 63 | chaque projet télécharge ses paquets, même ceux qu'un autre a déjà | un jeu neuf attendait le registre avant de se construire, et ne se construisait pas sans Internet. L'éditeur lui recopie ceux du moteur ; Gallop, lui, ne garde rien d'un projet à l'autre |
+| 64 | la complétion proposait aussi ce qu'un paquet garde pour lui | dans un jeu, `ve` donnait `SavedDoc`, `leave`, `Server`, venus de l'éditeur. D'un paquet qui dit ce qu'il montre, par `shows`, elle ne propose plus que cela — **corrigé** |
+| 65 | un nom inconnu était expliqué par un nom « private » d'un paquet | « Je ne connais pas la méthode « between » » ajoutait « ce nom est « private » dans packages/maths/noise.gp », un hasard, alors que le jeu avait la sienne dans un autre fichier — **corrigé** |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -141,6 +144,7 @@ Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce 
 - **Le comptage des références range tout dans l'ordre** : chaque objet de la carte désigne `Device`, qui disparaît donc en dernier. Rien à écrire pour cela, et aucune fuite.
 - **Une interface entière en fonctions** : boutons, champs, listes et menus tiennent en 700 lignes, et les fonctions `s => ...` s'y prêtent très bien.
 - **L'éditeur ne fuit pas** : mémoire stable après 800 images, 100 parties, 400 changements et 200 annulations, alors qu'un monde et ses objets se tiennent l'un l'autre.
+- **`--leak-check` dit où** : « Template.home → World.templates[...] → Template ». Une fuite des modèles, restée invisible, trouvée et corrigée en cinq minutes.
 - **Le JSON** : 12 Mo relus en 70 ms. Annuler un changement, c'est relire toute la scène, et cela ne se voit pas.
 - **Deux paquets, un même nom** : `engine.Lamp` et `scene.Lamp` cohabitent dans un fichier.
 - **Les messages d'import** : « ce nom vient de screen.gp, ajoute « import screen; » ».

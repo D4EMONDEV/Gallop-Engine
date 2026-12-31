@@ -16,7 +16,10 @@ private let MENUS = ["Scène", "Objet", "Projet", "Affichage", "Aide"];
 private let KEYS = ["Se promener dans la scène", "Clic droit tenu|Regarder autour, et voler avec ZQSD ou les flèches", "E, A|Monter, descendre", "Molette|Avancer ; pendant le vol, changer de vitesse",
     "Clic du milieu|Glisser la vue", "F|Se rapprocher de l'objet choisi", "",
     "Les objets", "Ctrl + clic, Maj + clic|En choisir plusieurs", "Ctrl C, X, V|Copier, couper, coller, même dans une autre scène", "D, T, G|Déplacer, tourner, agrandir", "Ctrl tenu|Par pas, ou librement", "Alt, Maj|Sur un nombre que l'on tire : dix fois moins, dix fois plus", "",
-    "Partout", "Ctrl K|Chercher un objet, un fichier, un réglage, une action", "F5|Jouer, ou arrêter", "Échap|Rendre la souris"];
+    "Partout", "Ctrl K|Chercher un objet, un fichier, un réglage, une action", "Ctrl S, Ctrl W|Enregistrer, fermer l'onglet", "F5|Jouer, ou arrêter", "Échap|Rendre la souris"];
+private let CODE_KEYS = ["Écrire du code", "Ctrl + espace|Ce qui peut s'écrire ici ; Entrée ou Tab le prend", "Ctrl + clic|Aller à la déclaration d'un nom", "F2|Renommer partout où ce nom sert", "F8|La faute suivante, et comment la corriger", "",
+    "Ctrl F, Ctrl H|Chercher, remplacer", "F3, Maj F3|Le suivant, celui d'avant", "Ctrl G|Aller à une ligne", "",
+    "Ctrl /|Mettre en commentaire, ou en sortir", "Ctrl D|Recopier la ligne", "Alt + haut, bas|Déplacer la ligne", "Tab, Maj Tab|Changer le retrait", "Ctrl X, C|Sans rien choisir : la ligne entière", "Ctrl + molette|Agrandir les lettres"];
 
 class Bar {
     private var open: int? = null;          // le menu ouvert
@@ -68,13 +71,13 @@ class Bar {
         match (menu) {
             0 => {
                 add(Item { name: "Nouvelle scène...", sign: Sign.Plus, isActive: isStill }, () => ed.newScene());
-                add(Item { name: "Enregistrer", sign: Sign.Scene, keys: "Ctrl S", isActive: isStill && ed.hasChanged() }, () => ed.save());
-                add(Item { name: "Fermer l'onglet", keys: "Ctrl W", isActive: isStill && ed.docs.length > 1 }, () => ed.close(ed.doc));
+                add(Item { name: "Enregistrer", sign: Sign.Scene, keys: "Ctrl S", isActive: ed.hasChanged() }, () => ed.save());
+                add(Item { name: "Fermer l'onglet", keys: "Ctrl W", isActive: ed.codes.front != null || isStill && ed.docs.length > 1 }, () => ed.closeFront());
                 line();
                 let last = ed.undoName();
                 let next = ed.redoName();
-                add(Item { name: if (last == null) "Annuler" else "Annuler : ${last.toLower()}", sign: Sign.Undo, keys: "Ctrl Z", isActive: isStill && last != null }, () => ed.undoLast());
-                add(Item { name: if (next == null) "Refaire" else "Refaire : ${next.toLower()}", sign: Sign.Redo, keys: "Ctrl Y", isActive: isStill && next != null }, () => ed.redoLast());
+                add(Item { name: if (last == null) "Annuler" else "Annuler : ${last.toLower()}", sign: Sign.Undo, keys: "Ctrl Z", isActive: last != null }, () => ed.undoLast());
+                add(Item { name: if (next == null) "Refaire" else "Refaire : ${next.toLower()}", sign: Sign.Redo, keys: "Ctrl Y", isActive: next != null }, () => ed.redoLast());
                 let scenes = ed.files.filter(f => isScene(f));
                 if (scenes.length > 0) { line(); }
                 for (let f in scenes) { add(Item { name: baseOf(f), isOn: f == ed.scenePath() }, () => ed.openFile(f)); }
@@ -113,15 +116,20 @@ class Bar {
     }
 
     private static method help(ui: Ui) {
-        let tall = KEYS.map(k => if (k == "") 10.0 else 25.0).sum() + 78;
-        ui.open(area(ui.width / 2 - 280, max(4, (ui.height - tall) / 2), 560, tall), true, a => {
-            var y = a.y + 14;
-            for (let k in KEYS) {
-                if (k == "") { y += 10; continue; }
-                let p = k.split("|");
-                if (p.length == 1) { ui.label(area(a.x + 20, y, 300, 25), k, NORMAL, Ink.Text.color(), Face.Bold); }
-                else { ui.label(area(a.x + 20, y, 160, 25), p[0], NORMAL, Ink.Blue.color()); ui.label(area(a.x + 190, y, a.width - 206, 25), p[1], NORMAL, Ink.Pale.color()); }
-                y += 25;
+        let tallOf = (keys: string[]) => keys.map(k => if (k == "") 10.0 else 25.0).sum();
+        let tall = max(tallOf(KEYS.copy()), tallOf(CODE_KEYS.copy())) + 78;
+        let wide = min(1080, ui.width - 20);
+        ui.open(area((ui.width - wide) / 2, max(4, (ui.height - tall) / 2), wide, tall), true, a => {
+            for (let i, keys in [KEYS.copy(), CODE_KEYS.copy()]) {
+                let b = a.inner(20).share(i, 2, 24);
+                var y = a.y + 14;
+                for (let k in keys) {
+                    if (k == "") { y += 10; continue; }
+                    let p = k.split("|");
+                    if (p.length == 1) { ui.label(area(b.x, y, 300, 25), k, NORMAL, Ink.Text.color(), Face.Bold); }
+                    else { ui.label(area(b.x, y, 150, 25), p[0], NORMAL, Ink.Blue.color()); ui.label(area(b.x + 156, y, b.width - 156, 25), p[1], NORMAL, Ink.Pale.color()); }
+                    y += 25;
+                }
             }
             if (ui.button(area(a.right() - 120, a.bottom() - 46, 100, 30), "Fermer", true, true) || ui.input.wasPressed(Key.Escape)) { ui.close(); }
         });
@@ -186,7 +194,8 @@ class Bar {
         let count = ed.world.all().length;
         let some = ed.chosen().length;
         let speed = if (let p = ed.play) "une image du jeu : ${tenth(p.played + p.drawn)} ms    " else "";
-        let right = "${speed}${times.length} images/s";
+        let where = if (let p = ed.codes.front) "ligne ${p.text.caret.line + 1}, colonne ${p.text.caret.column + 1}    " else "";
+        let right = "${where}${speed}${times.length} images/s";
         let wide = ui.textWidth(right, SMALL);
         ui.label(area(a.right() - wide - 14, a.y, wide + 2, a.height), right, SMALL, Ink.Faint.color());
         var x = a.x + 14;

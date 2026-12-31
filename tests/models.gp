@@ -216,15 +216,14 @@ test "chercher partout : un objet, un réglage, une action" {
 
 test "une faute se lit dans son panneau, et un clic mène à sa ligne" {
     robot(r => {
-        var went = "";
-        r.ed.edit = (path, line) => { went = "${path.substring(path.lastIndexOf("/")! + 1)}:${line}"; };
         writeFile(r.folder + "/spin.gp", readFile(r.folder + "/spin.gp")!.replace("speed * seconds", "sped * seconds"));
         r.key(F5);
         check(r.until(() => !r.ed.isBuilding() && !r.ed.isWaitingToPlay()));
         check(r.ed.docks.isSeen(Panel.Faults) && r.ed.faults.count() == 1 && r.ed.faults.all[0].text.contains("sped"));
         r.wait(1);
         r.tap("fault 0");
-        check(went.startsWith("spin.gp:"));
+        let p = r.ed.codes.front!;
+        check(p.path == "spin.gp" && p.text.line().contains("sped"));
         writeFile(r.folder + "/spin.gp", readFile(r.folder + "/spin.gp")!.replace("sped * seconds", "speed * seconds"));
         r.ed.build();
         check(r.until(() => !r.ed.isBuilding()) && r.ed.faults.count() == 0);

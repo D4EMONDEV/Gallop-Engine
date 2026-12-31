@@ -1,5 +1,7 @@
 // Quelqu'un devant l'éditeur, pour les essais : un robot clique, tire et tape dans une fenêtre que l'on ne voit pas.
 import core;
+import editor.code.page;
+import editor.code.text;
 import editor.editor;
 import editor.panels;
 import editor.project;
@@ -25,7 +27,8 @@ class Robot {
         ed = e;
         e.elapsed = 1 / 60.0;
         e.isLazy = true;
-        e.edit = (path, line) => { };
+        e.isHelped = false;
+        e.elsewhere = path => { };
         e.reach = path => { };
         e.discard = path => deleteFile(path);
         e.ui.places = [];
@@ -94,6 +97,36 @@ class Robot {
     }
     // Où l'on voit ce point du monde, dans la fenêtre.
     method(Vec3) seen(p: Vec3) { let a = ed.stage.place; let s = ed.stage.camera.onImage(p, a.width, a.height)!; return vec(s.x + a.x, s.y + a.y, s.z); }
+    // --- Dans un code ---
+
+    // Ouvre ce code, le curseur au bout de cette ligne.
+    method(Page) opened(file: string, line: int) {
+        ed.edit(file, line);
+        wait(1);
+        let p = ed.codes.front!;
+        p.text.go(placeAt(line - 1, p.text.lines[line - 1].length), false);
+        wait(1);
+        return p;
+    }
+    // Une touche à la fois, comme quelqu'un.
+    method write(text: string) { for (let c in text) { if (c == '\n') { key(13); } else { type("${c}"); } } }
+    // Gallop suit ce que l'on écrit. Le jeu se construit d'abord : c'est ce qui apporte ses paquets.
+    method(bool) help() {
+        ed.isHelped = true;
+        ed.build();
+        return until(() => !ed.isBuilding());
+    }
+    // Attend que Gallop ait fini de répondre.
+    method(bool) heard() { wait(1); let isDone = until(() => !ed.codes.server.isBusy()); wait(1); return isDone; }
+    // La souris s'attarde sur cette lettre.
+    method rest(at: Place) {
+        let a = ed.codes.front!.seen(at);
+        go(a.x + a.width / 2, a.y + a.height / 2);
+        sleep(0.4);
+        wait(1);
+        heard();
+    }
+
     // Pour regarder ce que voit le robot : r.photo("/tmp/vue.png").
     method photo(path: string) { ed.ui.front.photo(path); wait(1); }
 }
@@ -102,4 +135,10 @@ method robot(action: (Robot) => void) {
     let folder = createTempFolder()!;
     createProject(folder + "/jeu");
     action(Robot(folder + "/jeu"));
+}
+
+// Où commence ce mot, la première fois qu'il est dans ce code.
+method(Place) placeIn(p: Page, word: string) {
+    for (let i, l in p.text.lines) { if (let c = l.indexOf(word)) { return placeAt(i, c); } }
+    throw EngineError { message: "« ${word} » n'est pas dans ${p.path}" };
 }

@@ -4,6 +4,8 @@
 // ce que contient un composant neuf. Le jeu que l'on essaie tourne dans son propre programme (play.gp) ; une faute n'arrête que lui.
 import core;
 import editor.bar;
+import editor.code.codes;
+import editor.code.page;
 import editor.doc;
 import editor.docks;
 import editor.faults;
@@ -36,6 +38,9 @@ struct Session {
     shown: int = 0;                         // et celui que l'on voyait
     docks: Dock[] = [];                     // où sont les panneaux ; vide : à leur place habituelle
     panels: int = 4;                        // et combien l'éditeur en connaissait
+    codes: SavedPage[] = [];                // les onglets de code,
+    code: string = "";                      // celui que l'on voyait, s'il était devant la scène,
+    letters: double = 13;                   // et la taille de leurs lettres
 }
 
 class Editor {
@@ -48,11 +53,13 @@ class Editor {
     var world: World;                       // celui que l'on voit : la scène, l'objet modèle, ou le reflet du jeu en cours
     var docs: Doc[] = [];                   // les onglets du milieu,
     var doc: Doc;                           // et celui de devant
+    let codes: Codes;                       // ceux de code : l'un d'eux peut être devant la scène
     var play: Play? = null;                 // le jeu en cours
     var elapsed: double = 0;
     var isStepped: bool = false;            // les poignées avancent par pas ; Ctrl fait l'inverse
     var isLazy: bool = false;               // ne construit le jeu que pour jouer, et non dès l'ouverture : pour les essais
-    var edit: (string, int) => void = (path, line) => openSource(path, line);       // comment ouvrir une source, à cette ligne,
+    var isHelped: bool = true;              // Gallop suit ce que l'on écrit : « gallop lsp » tourne à côté
+    var elsewhere: (string) => void = path => openSource(path);                     // comment ouvrir une source dans un autre éditeur,
     var reach: (string) => void = path => { start(() => { open(path); }); };         // montrer un fichier ou un dossier hors d'ici,
     var discard: (string) => bool = path => moveToTrash(path);                      // et mettre un fichier à la corbeille
     let docks: Docks = Docks { };
@@ -68,6 +75,7 @@ class Editor {
     private let known: Known = Known { };   // les composants du jeu
     private var copied: string[] = [];      // les objets que l'on a copiés
     private var before: Doc? = null;        // l'onglet d'où l'on a lancé le jeu, si ce n'était pas une scène
+    private var beforeCode: Page? = null;   // ou si c'était du code
     private var filesAt: double = 0;        // quand les relire
     private var dates: string = "";         // celles des sources
     private var building: Task<int>? = null;
@@ -81,6 +89,7 @@ class Editor {
         this.folder = folder;
         this.name = name;
         fileList = Files(folder);
+        codes = Codes(folder);
         let s = Screen("${name} - Gallop Engine", 1440, 860, isHidden);
         screen = s;
         let u = Ui(s);
@@ -170,7 +179,6 @@ class Editor {
     method change(what: string, key: string, action: () => void) {
         if (isRunning()) { attempt(() => nudge(action)); return; }          // pendant le jeu, un réglage n'est qu'un essai
         doc.touch(what, key);
-        title();
         attempt(action);
         if (doc.isTemplate()) { keepWhole(); }
     }
@@ -182,7 +190,7 @@ class Editor {
     }
 
     // Retient la scène telle qu'elle est : un changement commence.
-    method touch(what: string) { if (!isRunning()) { doc.touch(what, ""); title(); } }
+    method touch(what: string) { if (!isRunning()) { doc.touch(what, ""); } }
 
     private method attempt(action: () => void) {
         try { action(); } catch (e: JsonError) { note(e.message, true); } catch (e: EngineError) { note(e.message, true); }
@@ -203,13 +211,30 @@ class Editor {
         }
     }
 
-    method undoLast() { if (!isRunning()) { if (let what = doc.undoLast()) { title(); note("Annulé : ${what.toLower()}", false); } } }
-    method redoLast() { if (!isRunning()) { if (let what = doc.redoLast()) { title(); note("Refait : ${what.toLower()}", false); } } }
-    method(string?) undoName() { return doc.undoName(); }
-    method(string?) redoName() { return doc.redoName(); }
-    method(bool) hasChanged() { return doc.isChanged; }
+    // Dans un code, ce que l'on y a tapé ; ailleurs, ce que l'on a fait à la scène.
+    method undoLast() {
+        if (let p = codeInHand()) { p.text.undoLast(); return; }
+        if (!isRunning()) { if (let what = doc.undoLast()) { note("Annulé : ${what.toLower()}", false); } }
+    }
+    method redoLast() {
+        if (let p = codeInHand()) { p.text.redoLast(); return; }
+        if (!isRunning()) { if (let what = doc.redoLast()) { note("Refait : ${what.toLower()}", false); } }
+    }
+    method(string?) undoName() { return if (let p = codeInHand()) (if (p.text.canUndo()) "la frappe" else null) else if (isRunning()) null else doc.undoName(); }
+    method(string?) redoName() { return if (let p = codeInHand()) (if (p.text.canRedo()) "la frappe" else null) else if (isRunning()) null else doc.redoName(); }
+    method(bool) hasChanged() { return (codes.front?.isChanged ?? false) || doc.isChanged && !isRunning(); }
 
-    private method title() { screen.rename("${if (doc.isChanged) "• " else ""}${if (doc.path == "") "Sans nom" else doc.path} - ${name} - Gallop Engine"); }
+    // Le code de devant, si c'est lui qui reçoit le clavier.
+    method(Page?) codeInHand() { return if (codes.front?.isFocused ?? false) codes.front else null; }
+
+    // Le titre de la fenêtre dit ce que l'on a devant soi, et si cela a changé.
+    private method title() {
+        let isChanged = if (let p = codes.front) p.isChanged else doc.isChanged;
+        let what = if (let p = codes.front) p.path else if (doc.path == "") "Sans nom" else doc.path;
+        let new = "${if (isChanged) "• " else ""}${what} - ${name} - Gallop Engine";
+        if (new != titled) { titled = new; screen.rename(new); }
+    }
+    private var titled: string = "";
 
     // --- Des objets ---
 
@@ -406,7 +431,7 @@ class Editor {
     }
 
     // `verb` : ce que dit le bouton.
-    private method askName(title: string, hint: string, first: string, verb: string, done: (string) => void) {
+    method askName(title: string, hint: string, first: string, verb: string, done: (string) => void) {
         var name = first;
         ui.open(area(ui.width / 2 - 200, ui.height / 2 - 70, 400, 128), true, a => {
             ui.label(a.inner(16).atTop(ROW), title, NORMAL, Ink.Text.color());
@@ -439,7 +464,7 @@ class Editor {
 
                 """);
             note("${file} est prêt. Le jeu se reconstruit dès que tu l'enregistres.", false);
-            edit(folder + file, 1);
+            edit(file, 1);
         });
     }
 
@@ -448,6 +473,8 @@ class Editor {
     // Joue, dès que le jeu est construit tel que le disent les sources.
     method launch() {
         if (isRunning()) { return; }
+        // On joue ce que l'on a écrit : le code s'enregistre, et la scène se montre.
+        for (let p in codes.pages) { if (p.isChanged && !codes.save(this, p)) { isWaiting = false; return; } }
         filesAt = 0;
         watch();                            // une source vient peut-être de changer
         if (!isBuilt) {
@@ -467,6 +494,8 @@ class Editor {
         writeFile(folder + ".engine/play.json", text);
         try { play = Play(gameOf(root()), root(), ".engine/play.json", text, ui.front, w => known.prepare(w, folder)); } catch (e: EngineError) { note(e.message, true); return; }
         world = play!.world;
+        beforeCode = codes.front;
+        codes.front = null;
         isPaused = false;
         meter.restart();
         wrong = "";
@@ -486,6 +515,7 @@ class Editor {
         world = doc.world;
         screen.hold(false);
         if (let d = before) { before = null; if (docs.contains(d)) { show(d); } }
+        if (let p = beforeCode) { beforeCode = null; if (codes.pages.contains(p)) { codes.front = p; } }
     }
 
     // Demande au jeu son image pour ce cadre, et montre la dernière. `eye` : la caméra de l'éditeur, ou null pour l'œil du joueur.
@@ -495,6 +525,14 @@ class Editor {
         p.ask(round(a.width * k), round(a.height * k), k, if (isPaused) 0 else elapsed, eye, doc.chosen);
         p.draw(round(a.x * k), round(a.y * k));
         if (let t = p.silence()) { Stage.hint(ui, a.aboveBottom(34), "Le jeu ne répond pas depuis ${floor(t)} secondes. F5 l'arrête."); }
+    }
+
+    // On regarde un code pendant le jeu : il continue sans que l'on voie ses images.
+    private method playOn(p: Play) {
+        let a = stage.place;
+        let k = screen.scale();
+        p.hearNothing();
+        p.ask(round(a.width * k), round(a.height * k), k, if (isPaused) 0 else elapsed, if (stage.isGame) null else stage.camera, doc.chosen);
     }
 
     private var wrongAt: double = -10;      // quand le jeu s'est plaint pour la dernière fois,
@@ -519,17 +557,25 @@ class Editor {
 
     private method(string) root() { return folder.substring(0, folder.length - 1); }
 
-    // --- Les onglets : des scènes et des modèles ---
+    // --- Les onglets : des scènes, des modèles et des codes ---
+
+    // Ouvre ce code à cette ligne.
+    method edit(path: string, line: int) { codes.open(this, path, line); }
+    method showCode(p: Page) {
+        codes.front = p;
+        p.isFocused = true;
+        screen.hold(false);
+    }
 
     // Passe à cet onglet.
     method show(d: Doc) {
+        codes.front = null;
         if (d == doc) { return; }
         if (isRunning()) { note("Arrête le jeu pour passer à « ${d.title()} »", true); return; }
         doc.camera = stage.camera;
         doc = d;
         world = d.world;
         stage.camera = d.camera;
-        title();
     }
 
     // Ouvre cette scène ou ce modèle, dans un onglet à lui ; ou y retourne s'il est déjà ouvert.
@@ -557,14 +603,25 @@ class Editor {
 
     method close(d: Doc) {
         if (docs.length < 2 || isRunning()) { return; }
-        unlessLost([d], () => {
+        unlessLost([d], [], () => {
             let i = docs.indexOf(d) ?? return;
             if (d == doc) { show(docs[if (i > 0) i - 1 else 1]); }
             docs.removeAt(i);
         });
     }
+    method closeCode(p: Page) {
+        unlessLost([], [p], () => {
+            let i = codes.pages.indexOf(p) ?? return;
+            codes.pages.removeAt(i);
+            if (codes.front == p) { codes.front = null; if (codes.pages.length > 0) { showCode(codes.pages[max(0, i - 1)]); } }
+        });
+    }
+    // Ferme ce que l'on a devant soi.
+    method closeFront() { if (let p = codes.front) { closeCode(p); } else { close(doc); } }
 
+    // Enregistre ce que l'on a devant soi. Un réglage fait à côté d'un code change la scène : elle s'enregistre aussi.
     method save() {
+        if (let p = codes.front) { codes.save(this, p); if (p.isFocused || isRunning() || !doc.isChanged) { return; } }
         if (isRunning()) { note("Arrête le jeu pour enregistrer", true); return; }
         saveDoc(doc);
     }
@@ -576,19 +633,26 @@ class Editor {
         if (d.isTemplate()) { spread(d.path, d); }
         d.isChanged = false;
         filesAt = 0;
-        title();
         note("${d.path} est enregistré${if (d.isTemplate()) "" else "e"}", false);
     }
 
     // Avant de perdre ces onglets, demande s'il faut enregistrer ceux qui ont changé.
-    private method unlessLost(all: Doc[], then: () => void) {
+    private method unlessLost(all: Doc[], pages: Page[], then: () => void) {
         let lost = all.filter(d => d.isChanged);
-        if (lost.length == 0) { then(); return; }
-        let text = if (lost.length == 1) "« ${lost[0].title()} » a changé. L'enregistrer ?" else "${lost.map(d => "« ${d.title()} »").join(", ")} ont changé. Les enregistrer ?";
+        let lostPages = pages.filter(p => p.isChanged);
+        let names = lost.map(d => "« ${d.title()} »") + lostPages.map(p => "« ${p.name()} »");
+        if (names.length == 0) { then(); return; }
+        let text = if (names.length == 1) "${names[0]} a changé. L'enregistrer ?" else "${names.join(", ")} ont changé. Les enregistrer ?";
         ui.open(area(ui.width / 2 - 210, ui.height / 2 - 60, 420, 112), true, a => {
             ui.label(a.inner(16).atTop(ROW), text, NORMAL, Ink.Text.color());
             let row = area(a.x + 16, a.bottom() - 42, a.width - 32, 28);
-            if (ui.button(row.share(0, 3, 8), "Enregistrer", true, true)) { ui.close(); for (let d in lost) { saveDoc(d); } if (!lost.any(d => d.isChanged)) { then(); } return; }
+            if (ui.button(row.share(0, 3, 8), "Enregistrer", true, true)) {
+                ui.close();
+                for (let d in lost) { saveDoc(d); }
+                for (let p in lostPages) { codes.save(this, p); }
+                if (!lost.any(d => d.isChanged) && !lostPages.any(p => p.isChanged)) { then(); }
+                return;
+            }
             if (ui.button(row.share(1, 3, 8), "Ne pas enregistrer")) { ui.close(); then(); return; }
             if (ui.button(row.share(2, 3, 8), "Annuler") || ui.input.wasPressed(Key.Escape)) { ui.close(); }
         });
@@ -601,12 +665,12 @@ class Editor {
         createFolder(folder + ".engine");
         doc.camera = stage.camera;
         writeFile(folder + ".engine/session.json", toJson(Session { docs: docs.filter(d => d.path != "" || d.isChanged).map(d => d.saved(hasContent)), shown: docs.indexOf(doc) ?? 0,
-            docks: docks.state(), panels: PANELS.length }));
+            docks: docks.state(), panels: PANELS.length, codes: codes.state(hasContent), code: codes.front?.path ?? "", letters: codes.size }));
         rescued = edits();
         rescueAt = clock() + RESCUE;
     }
 
-    private method(int) edits() { return docs.map(d => d.edits).sum(); }
+    private method(int) edits() { return docs.map(d => d.edits).sum() + codes.edits(); }
 
     // De temps en temps, quand rien ne bouge : si l'éditeur s'arrête sans prévenir, une panne de courant par exemple, il ne manquera que quelques secondes.
     private method rescue() {
@@ -636,7 +700,9 @@ class Editor {
             doc.chosen = k.chosen;
         }
         if (s.shown < docs.length) { show(docs[s.shown]); }
-        title();
+        codes.size = s.letters;
+        codes.resume(this, s.codes);
+        codes.front = codes.pages.find(p => p.path == s.code);
     }
 
     // --- Construire le jeu ---
@@ -655,6 +721,7 @@ class Editor {
             building = null;
             let isDone = b.wait() == 0;
             learn();
+            codes.server.moved(["gallop.toml"]);        // la première construction vient peut-être de télécharger les paquets
             if (!isDone) {
                 isWaiting = false;
                 let said = readFile(folder + ".engine/build.txt") ?? "Le jeu ne se construit pas";
@@ -674,12 +741,15 @@ class Editor {
         files = filesOf(folder);
         let now = datesNow();
         if (now == dates) { return; }
+        codes.server.moved(sources());
         if (dates == "" && isLazy) { dates = now; return; }
         hasNews = dates != "";           // à l'ouverture, le jeu se construit sans que l'on en parle
         if (hasNews) { note("Une source a changé : le jeu se reconstruit", false); }
         build();
     }
     private var hasNews: bool = false;       // une source vient de changer
+    // Regarde aussitôt ce qui a changé sur le disque.
+    method look() { filesAt = 0; codes.look(); }
 
     // --- Une image ---
 
@@ -692,10 +762,15 @@ class Editor {
             last = now;
             frame();
             if (!screen.isOpen && !isQuitting) {
-                if (!docs.any(d => d.isChanged)) { break; }
+                if (!docs.any(d => d.isChanged) && !codes.pages.any(p => p.isChanged)) { break; }
                 screen.isOpen = true;
                 stop();
-                unlessLost(docs, () => { isQuitting = false; for (let d in docs) { d.isChanged = false; } screen.isOpen = false; });
+                unlessLost(docs, codes.pages, () => {
+                    isQuitting = false;
+                    for (let d in docs) { d.isChanged = false; }
+                    for (let p in codes.pages) { p.isChanged = false; }
+                    screen.isOpen = false;
+                });
             }
         }
         stop();
@@ -704,6 +779,7 @@ class Editor {
 
     method frame() {
         let until = clock() + WAIT;
+        codes.compare(this);
         watch();
         if (!isLazy && !isRunning()) { fileList.pictures.watch(files); }
         listen();
@@ -711,6 +787,9 @@ class Editor {
         for (let p in stage.view.files.problems) { note(p, true); }
         stage.view.files.problems.clear();
         for (let d in docs) { for (let p in d.world.problems) { note(p, true); } d.world.problems.clear(); }
+        if (isHelped) { codes.server.watch(codes.pages); }
+        for (let p in codes.problems) { note(p, true); }
+        codes.problems.clear();
         drops();
         ui.begin();
         keys();
@@ -735,27 +814,37 @@ class Editor {
         fileList.drag(this);
         docks.drag(ui);
         if (let p = play) { p.read(until); }
+        title();
         ui.end();
     }
 
-    // La scène, sous les onglets de tout ce qui est ouvert.
+    // La scène, ou le code de devant, sous les onglets de tout ce qui est ouvert : les scènes et les modèles, puis les codes.
     private method middle(a: Area) {
         ui.box(a, Ink.Panel.color(), 9);
+        // Un clic dans un autre panneau lui donne le clavier.
+        if (let p = codes.front) { if (ui.input.wasClicked(MouseButton.Left) && !ui.isWriting() && !a.has(ui.x, ui.y)) { p.isFocused = false; } }
         var x = a.x + 6;
-        for (let d in docs.copy()) {
-            // Trop nombreux, ils se serrent.
-            let room = max(60, (a.width - 12) / docs.length - 4);
-            let t = docks.tab(ui, x, a.y + 5, "${d.title()}${if (d.isChanged) " •" else ""}", d.sign(), d == doc, room, docs.length > 1);
+        // Trop nombreux, ils se serrent.
+        let room = max(60, (a.width - 12) / (docs.length + codes.pages.length) - 4);
+        let tab = (name: string, sign: Sign, isFront: bool, hasCross: bool, show: () => void, close: () => void) => {
+            let t = docks.tab(ui, x, a.y + 5, name, sign, isFront, room, hasCross);
             x = t.right() + 4;
-            if (docs.length > 1 && !isRunning()) {
-                let cross = area(t.right() - 20, t.y + 5, 16, 16);
-                ui.put("close ${d.title()}", cross);
-                if (d == doc || ui.isOver(t)) { if (ui.mark(cross, Sign.Close, 9, Ink.Pale.color())) { close(d); return; } }
-                if (ui.isOver(t) && ui.input.wasClicked(MouseButton.Middle)) { close(d); return; }
+            let cross = area(t.right() - 20, t.y + 5, 16, 16);
+            if (hasCross) {
+                ui.put("close ${name.replace(" •", "")}", cross);
+                if ((isFront || ui.isOver(t)) && ui.mark(cross, Sign.Close, 9, Ink.Pale.color())) { close(); return; }
+                if (ui.isOver(t) && ui.input.wasClicked(MouseButton.Middle)) { close(); return; }
             }
-            if (ui.wasClicked(t)) { show(d); }
-        }
-        stage.draw(this, area(a.x + 4, a.y + HEAD, a.width - 8, a.height - HEAD - 4));
+            if (ui.wasClicked(t)) { show(); }
+        };
+        let star = (isChanged: bool) => if (isChanged) " •" else "";
+        for (let d in docs.copy()) { tab(d.title() + star(d.isChanged), d.sign(), d == doc && codes.front == null, docs.length > 1 && !isRunning(), () => show(d), () => close(d)); }
+        for (let p in codes.pages.copy()) { tab(p.name() + star(p.isChanged), Sign.Code, p == codes.front, true, () => showCode(p), () => closeCode(p)); }
+        let inside = area(a.x + 4, a.y + HEAD, a.width - 8, a.height - HEAD - 4);
+        if (let p = codes.front) {
+            if (let game = play) { playOn(game); }
+            p.draw(this, inside);
+        } else { stage.draw(this, inside); }
     }
 
     // Une image de toute la fenêtre.
@@ -771,15 +860,17 @@ class Editor {
         if (input.wasPressed(Key.F12)) { photo(); }
         if (input.wasPressed(Key.F5)) { if (isRunning()) { stop(); } else { launch(); } return; }
         if (!screen.isHolding() && !ui.isWriting() && input.isDown(Key.Control) && input.wasPressed(Key.K)) { bar.find(this); return; }
-        if (isRunning() && stage.isGame) { if (input.wasPressed(Key.Escape)) { if (screen.isHolding()) { screen.hold(false); } else { stop(); } } return; }
+        let isControl = input.isDown(Key.Control) && !input.isDown(Key.Alt);
+        if (isControl && input.wasPressed(Key.S) && !ui.hasPopup()) { save(); return; }
+        if (isRunning() && stage.isGame && codes.front == null) { if (input.wasPressed(Key.Escape)) { if (screen.isHolding()) { screen.hold(false); } else { stop(); } } return; }
         if (ui.isWriting() || input.isMouseDown(MouseButton.Right)) { return; }
-        if (input.isDown(Key.Control)) {
-            if (input.wasPressed(Key.S)) { save(); }
+        if (isControl && input.wasPressed(Key.W)) { closeFront(); return; }
+        if (codeInHand() != null) { return; }
+        if (isControl) {
             if (input.wasPressed(Key.D)) { duplicate(); }
             if (input.wasPressed(Key.C)) { copy(); }
             if (input.wasPressed(Key.X)) { cut(); }
             if (input.wasPressed(Key.V)) { paste(); }
-            if (input.wasPressed(Key.W)) { close(doc); }
             if (input.wasTyped(Key.Y) || input.wasTyped(Key.Z) && input.isDown(Key.Shift)) { redoLast(); }
             else if (input.wasTyped(Key.Z)) { undoLast(); }
             if (input.wasPressed(Key.A)) { chooseAll(); }
@@ -813,7 +904,7 @@ class Editor {
     method openFile(f: string) {
         if (isScene(f) || isTemplate(f)) { openDoc(f); }
         else if (isModel(f)) { addModel(f, null, null); }
-        else if (isCode(f)) { edit(folder + f, 1); }
+        else if (isCode(f) || isPlainText(f)) { codes.open(this, f, 0); }
         else { reach(folder + f); }
     }
 
@@ -845,6 +936,7 @@ class Editor {
         if (!isModel(f)) { add(Item { name: "Ouvrir" }, () => openFile(f)); }
         if (isTemplate(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addCopy(f, null, null)); }
         if (isModel(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addModel(f, null, null)); }
+        if (isCode(f)) { add(Item { name: "Ouvrir dans un autre éditeur" }, () => elsewhere(folder + f)); }
         if (isImage(f)) { add(Item { name: "Coller sur l'objet choisi", sign: Sign.Picture, isActive: chosen().length > 0 }, () => change("Coller une image", "", () => { for (let e in chosen()) { cover(e, f); } })); }
         line();
         let isMine = f != "main.gp" && f != "gallop.toml";                  // sans eux, il n'y a plus de jeu
@@ -880,14 +972,16 @@ class Editor {
         if (isCode(f) && !isModuleName(baseOf(to))) { note("« ${baseOf(to)} » ne peut pas nommer un code : des lettres sans accents, des chiffres et des _", true); return; }
         if (fileExists(folder + to)) { note("« ${to} » existe déjà", true); return; }
         let users = usersOf(f);
+        // Ce nom change aussi dans ces fichiers : ce que l'on y a tapé doit d'abord y être.
+        if (codes.hasUnsaved(users + [f])) { note("Enregistre d'abord le code qui a changé : « ${f} » y a son nom", true); return; }
         if (!moveFile(folder + f, folder + to)) { note("Impossible de renommer « ${f} » en « ${to} »", true); return; }
         let word = if (isCode(f)) "import ${moduleOf(f)};" else "\"${f}\"";
         let new = if (isCode(to)) "import ${moduleOf(to)};" else "\"${to}\"";
         for (let u in users) { writeFile(folder + u, readFile(folder + u)!.replace(word, new)); }
         for (let d in docs) { d.follow(f, to); }
+        codes.follow(f, to);
         filesAt = 0;
         fileList.reveal(to);
-        title();
         note("${f} s'appelle maintenant ${nameIn(to)}${if (users.length == 0) "" else ", et ${users.join(", ")} le ${if (users.length == 1) "sait" else "savent"}"}", false);
     }
 
@@ -906,9 +1000,9 @@ class Editor {
         if (!discard(folder + f)) { note("Impossible de mettre « ${f} » à la corbeille", true); return; }
         // Son onglet n'a plus de quoi s'enregistrer.
         if (let d = docs.find(d => d.path == f)) { d.isChanged = false; if (docs.length > 1) { close(d); } else { d.path = ""; } }
+        if (let p = codes.pages.find(p => p.path == f)) { p.isChanged = false; closeCode(p); }
         if (fileList.picked == f) { fileList.picked = ""; }
         filesAt = 0;
-        title();
         note("${f} est à la corbeille", false);
     }
 
@@ -941,4 +1035,4 @@ private method(bool) isModuleName(s: string) { return s != "" && !(s[0] >= '0' &
 private method(bool) isLetter(c: char) { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'; }
 
 // À part, pour ne pas figer l'éditeur.
-private method openSource(path: string, line: int) { start(() => { openAt(path, line); }); }
+private method openSource(path: string) { start(() => { openAt(path, 1); }); }

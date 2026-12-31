@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 12 700 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 15 700 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 ## Les dossiers
@@ -20,7 +20,7 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | des murs et un joueur |
 | `audio/`, `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
 | `runtime` | la boucle d'un jeu, sa construction | `runtime` | fait |
-| `editor/` | l'éditeur : liste, vue, réglages, fichiers, journal | `tools` | fait |
+| `editor/` | l'éditeur : liste, vue, réglages, fichiers, journal, code | `tools` | fait |
 | `shaders/`, `samples/`, `tests/`, `docs/` | | de même | |
 
 Une partie qui tient en un fichier est à la racine : `scene.gp`, et non `scene/scene.gp`. Un jeu n'a pas à le savoir : `import engine;` lui donne tout ce que la ligne `shows` de `gallop.toml` énumère. Quand elle grandit, ce qu'un jeu n'a pas à connaître va dans un dossier du même nom, comme
@@ -37,7 +37,7 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
    plus simplement. Les matières réalistes, la lumière du ciel, le brouillard, le halo et les bords lissés y étaient déjà. Il reste, pour égaler Devex : l'ombre douce dans les recoins, et des couleurs réglées comme au cinéma.
 3. **La physique.** Boîtes, boules, capsules et décors qui tombent, roulent et s'empilent ; articulations, rayons, zones. En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. C'est l'étape qui
    éprouvera le plus la vitesse de Gallop.
-4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. Les objets modèles et les fichiers en images sont faits ; il reste des courbes, et des essais dans l'éditeur.
+4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. L'interface et l'éditeur de code sont faits ; il reste le pas à pas, des courbes, et des essais dans l'éditeur.
 5. **Animation, sons, particules.** Mélanger des animations, un son placé dans l'espace, du feu et de la fumée.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
@@ -66,7 +66,7 @@ Dans l'ordre, chaque pas laissant un éditeur qui marche :
 3. **Les objets, les réglages et la scène** dans ces panneaux. Fait le 31 décembre 2026, avec les objets modèles et leurs exemplaires, plusieurs onglets, des curseurs, et les signes sur lesquels on clique.
 4. **Les fichiers en images**, le journal, les erreurs, les mesures, et le champ qui cherche partout. Fait le 31 décembre 2026. Les images des fichiers se dessinent à part, par une tâche qui a son propre lien vers la carte graphique :
    l'éditeur n'attend jamais, et un fichier qui change refait aussi l'image de tous ceux qui s'en servent.
-5. **L'éditeur de code**, branché sur `gallop lsp`.
+5. **L'éditeur de code**, branché sur `gallop lsp`. Fait le 31 décembre 2026.
 6. **Le pas à pas**, une fois que `gallop debug` peut être joint par un programme en Gallop, puis sous Windows.
 
 ### Le jeu dans son programme
@@ -91,9 +91,14 @@ On écrit le jeu en Gallop sans quitter le moteur.
 
 ![Le code au milieu, le pas à pas en bas, et les réglages de l'objet toujours à droite](images/interface-code.png)
 
-- **Il parle à `gallop lsp`**, le même serveur que dans VS Code : fautes et corrections, complétion, aller à la définition, renommer. Rien à réécrire, et toute amélioration de Gallop profite aux deux. Essayé le 31 décembre 2026 : un
-  programme en Gallop le lance par SDL et reçoit les fautes en 1 ms, ou 34 ms dans `scene.gp`, qui en lit dix autres.
+Fait le 31 décembre 2026, sauf le pas à pas :
+
+- **Il parle à `gallop lsp`**, le même serveur que dans VS Code : fautes et corrections, complétion, aller à la définition, renommer. Rien à réécrire, et toute amélioration de Gallop profite aux deux. Il répond en 60 ms environ, dans un
+  jeu qui importe tout le moteur ; l'éditeur ne l'attend jamais, et la faute suit son mot quand le texte bouge entre-temps.
 - **Les fautes sont dites comme dans le terminal**, avec leur solution et un bouton qui l'applique.
+- **La longueur d'un code ne compte pas** : seules les lignes que l'on voit se dessinent, et une lettre tapée ne recolore que ce qui la suit. En 1440 × 860, une image prend 4 ms
+  avec 50 lignes comme avec 10 000, et 5 ms quand on tape. `gallop run benchmarks/code.gp` refait ces mesures.
+- **Aucun gros paquet, aucune bibliothèque** : le texte, ses couleurs, la page et le dialogue tiennent en 2 300 lignes, essais compris, dans `editor/code/`, et ne servent qu'à lui.
 - **Le débogueur** s'arrête à une ligne et montre les valeurs à côté du code. Deux choses manquent à Gallop pour cela : `gallop debug` n'attend l'éditeur qu'à une adresse qu'un programme en Gallop ne sait pas ouvrir, et il n'existe pas
   sous Windows.
 - **Un arrêt du débogueur ne touche que le jeu**, qui tourne dans son propre programme : c'est fait.

@@ -1,5 +1,4 @@
 // Les objets modèles et leurs exemplaires.
-import core;
 import maths.space;
 import physics;
 import platform.input;
@@ -182,4 +181,31 @@ test "l'éditeur reçoit entiers les exemplaires qu'un jeu crée" {
     w.copyOf("objets/pièce.json", vec(5, 0, 0)).name = "Riche";
     theirs.apply(mine.look(true));
     check(mirror.find("Riche")!.get<Coin>() != null && mirror.find("Riche")!.children().length == 1 && mirror.problems.length == 0);
+}
+
+// Compte ceux qui existent encore.
+class Mark {
+    static var left: int = 0;
+    constructor() { Mark.left++; }
+    destructor() { Mark.left--; }
+}
+class Counted extends Component { private var mark: Mark = Mark(); }
+
+test "un monde qui s'en va emporte ses modèles, même l'un dans l'autre" {
+    let folder = createTempFolder()! + "/";
+    let make = () => {
+        let w = worldIn(folder);
+        w.know<Counted>("Counted");
+        let e = w.add("Petit", vec(0, 0, 0));
+        e.add(Counted { });
+        let big = w.add("Grand", vec(0, 0, 0));
+        w.put(w.toTemplate(e, "objets/petit.json"), big, null);
+        w.toTemplate(big, "objets/grand.json");
+        let other = worldIn(folder);
+        other.know<Counted>("Counted");
+        other.fromText(w.copyText());
+        check(other.every<Counted>().length == 1 && other.copyOf("objets/grand.json", vec(1, 0, 0)).children().length == 1);
+    };
+    make();
+    check(Mark.left == 0);
 }

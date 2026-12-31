@@ -113,7 +113,7 @@ class Screen {
                 if (isHeld) { input.moveMouse(m.xrel, m.yrel); continue; }
                 input.mouseX = m.x * fine;
                 input.mouseY = m.y * fine;
-            } else if (let w = event.wheel) { input.wheel += w.y; }
+            } else if (let w = event.wheel) { input.wheel += w.y; input.across += w.x; }
             else if (let t = event.text) { input.typed += t.text ?? ""; }
             else if (event.type == SDL_EVENT_DROP_FILE) { if (let d = event.drop) { dropped.push(slashed(d.data ?? "")); } }
         }

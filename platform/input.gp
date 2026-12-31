@@ -36,6 +36,7 @@ class Input {
     var mouseX: double = 0;                 // où est la souris, en vrais pixels
     var mouseY: double = 0;
     var wheel: double = 0;                  // crans de la molette depuis l'image d'avant, négatifs vers le bas
+    var across: double = 0;                 // de même vers la droite, pour une souris ou un pavé tactile qui le permet
     var typed: string = "";                 // texte tapé depuis l'image d'avant
     var clicks: int = 0;                    // 2 au second clic d'un double clic
     private var lookX: double = 0;
@@ -49,6 +50,9 @@ class Input {
 
     // Comme wasPressed, et encore vrai de temps en temps si la touche reste enfoncée.
     method(bool) wasTyped(key: Key) { return typedKeys[codeOf(key)] ?? false; }
+
+    // Une touche que Gallop ne nomme pas : « / », par exemple.
+    method(bool) wasTyped(letter: char) { return typedKeys[int(letter)] ?? false; }
 
     method(bool) wasReleased(button: MouseButton) { return doneButtons[numberOf(button)] ?? false; }
     method(bool) isMouseDown(button: MouseButton) { return buttons[numberOf(button)] ?? false; }
@@ -85,6 +89,7 @@ class Input {
         doneButtons.clear();
         typedKeys.clear();
         wheel = 0;
+        across = 0;
         typed = "";
     }
     method release() { keys.clear(); spots.clear(); buttons.clear(); }

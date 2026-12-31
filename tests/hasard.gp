@@ -1,6 +1,7 @@
 // Un singe devant l'éditeur : des gestes au hasard, partout. Rien ne doit planter, et la scène doit rester ce que disent ses annulations et son fichier.
 // GRAINES=5..20 GESTES=400 gallop test tests/hasard.gp en fait bien plus ; un échec dit la graine et les derniers gestes.
 import core;
+import editor.code.text;
 import platform.input;
 import runtime.kinds;
 import tests.robot;
@@ -82,4 +83,75 @@ private method wander(seed: int, count: int) {
 test "des gestes au hasard ne cassent rien" {
     let seeds = (getEnv("GRAINES") ?? "1..3").split("..").map(s => s.toInt()!);
     for (let seed in seeds[0]..seeds[1]) { wander(seed, (getEnv("GESTES") ?? "150").toInt()!); }
+}
+
+// --- Dans un code ---
+
+private let BITS = ["a", "(", ")", "{", "}", "[", "\"", "'", "\\", "\${", "/", "*", "//", "/*", " ", ".", ",", ";", "é", "😀", "entity().", "let x = ", "spee", "class A { }", "un\ndeux\n\ttrois", "3.5", "vec("];
+private let MOVES = [13, 13, 9, 8, 8, 127, 27, 0x4000003B, 0x4000003C, 0x40000041, 0x4000004F, 0x40000050, 0x40000051, 0x40000052, 0x4000004A, 0x4000004D, 0x4000004B, 0x4000004E];
+private let HELD = [0x400000E0, 0x400000E1, 0x400000E2];
+private let CODED = "zzzyyacxvvd//fhgw ";
+
+private class Coder {
+    let r: Robot;
+    let said: string[] = [];
+
+    constructor(r: Robot) { this.r = r; }
+
+    method act() {
+        if (r.ed.codes.front == null) { said.push("ouvre"); r.ed.edit("spin.gp", random(1..12)); r.wait(1); return; }
+        let what = random(1..100);
+        let a = r.at("code");
+        let x = a.x + random() * a.width;
+        let y = a.y + random() * a.height;
+        if (what <= 40) { let w = BITS.pick(); said.push("tape ${w}"); r.type(w); }
+        else if (what <= 60) { let k = MOVES.pick(); said.push("touche ${k}"); r.key(k); }
+        else if (what <= 72) { let h = HELD.pick(); let k = MOVES.pick(); said.push("touche ${h - 0x400000E0}+${k}"); r.with(h, k); }
+        else if (what <= 84) { let l = CODED[random(0..<CODED.length)]; said.push("ctrl ${l}"); r.control(l); }
+        else if (what <= 90) { said.push("clic ${round(x)},${round(y)}"); r.click(x, y); }
+        else if (what <= 94) { let u = a.x + random() * a.width; let v = a.y + random() * a.height * 1.2; said.push("choisit de ${round(x)},${round(y)} à ${round(u)},${round(v)}"); r.drag(x, y, u, v); }
+        else if (what <= 96) { said.push("molette"); r.go(x, y); r.step(i => { i.wheel = random(-4..4); i.across = random(-2..2); }); }
+        else if (what <= 98) { let n = r.ed.ui.places!.keys().filter(k => !k.contains("(F5)")).pick(); said.push("clic ${n}"); r.tap(n); }
+        else { said.push("clic droit"); r.rightClick(x, y); }
+    }
+
+    // Le curseur reste dans le texte, ses couleurs sont celles d'un texte neuf, et tout annuler puis tout refaire y ramène.
+    method verify() {
+        for (let p in r.ed.codes.pages) {
+            let t = p.text;
+            let before = t.whole();
+            if (t.fit(t.caret) != t.caret || t.fit(t.anchor) != t.anchor) { throw EngineError { message: "le curseur est hors du texte : ${t.caret}" }; }
+            for (let m in p.marks) { if (t.fit(m.from) != m.from || t.fit(m.to) != m.to) { throw EngineError { message: "une faute est hors du texte : ${m}" }; } }
+            let fresh = Text(before, t.isCode);
+            for (let i in 0..<t.lines.length) { if (t.painting(i) != fresh.painting(i)) { throw EngineError { message: "la ligne ${i + 1} a gardé d'anciennes couleurs" }; } }
+            if (p.isLocked) { continue; }
+            var count = 0;
+            while (t.canUndo()) { t.undoLast(); count++; }
+            for (let i in 0..<count) { t.redoLast(); }
+            if (t.whole() != before) { throw EngineError { message: "tout annuler, puis tout refaire, change ${p.path}" }; }
+        }
+    }
+}
+
+private method scribble(seed: int, count: int, isHelped: bool) {
+    seedRandom(seed);
+    robot(r => {
+        if (isHelped) { hear(r, r.help()); }
+        let m = Coder(r);
+        if (getEnv("GESTES") != null) { eprintln("graine ${seed}, dans un code"); }
+        try {
+            for (let i in 1..count) {
+                m.act();
+                if (getEnv("SUIVRE") != null) { eprintln(m.said.last()); }
+                if (i % 40 == 0) { m.verify(); }
+            }
+            if (isHelped) { hear(r, r.heard()); m.verify(); }
+        } catch (e: EngineError) { println("Graine ${seed} : ${m.said.slice(max(0, m.said.length - 25), m.said.length).join(" ; ")}"); throw e; }
+    });
+}
+private method hear(r: Robot, isTrue: bool) { if (!isTrue) { throw EngineError { message: "Gallop ne répond pas. Journal :\n${r.journal()}" }; } }
+
+test "ni dans un code" {
+    let seeds = (getEnv("GRAINES") ?? "1..2").split("..").map(s => s.toInt()!);
+    for (let seed in seeds[0]..seeds[1]) { scribble(seed, (getEnv("GESTES") ?? "200").toInt()!, seed % 2 == 0); }
 }

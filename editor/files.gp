@@ -13,6 +13,8 @@ method(bool) isImage(f: string) { let l = f.toLower(); return l.endsWith(".png")
 method(bool) isModel(f: string) { let l = f.toLower(); return l.endsWith(".glb") || l.endsWith(".gltf") || l.endsWith(".obj"); }
 method(bool) isSound(f: string) { let l = f.toLower(); return l.endsWith(".wav") || l.endsWith(".ogg"); }
 method(bool) isCode(f: string) { return f.endsWith(".gp"); }
+// Un texte que l'éditeur sait aussi montrer.
+method(bool) isPlainText(f: string) { return !isScene(f) && !isTemplate(f) && [".toml", ".md", ".txt", ".json", ".csv", ".glsl", ".vert", ".frag"].any(e => f.toLower().endsWith(e)); }
 
 // « modeles/robot.glb » devient « robot » ; et avec son dossier seul, « modeles ».
 method(string) baseOf(f: string) {
@@ -200,7 +202,7 @@ class Files {
         let b = area(ui.x + 12, ui.y + 10, 52, 52);
         ui.shadow(b);
         face(ui, f, b);
-        if (ui.wasDropped() && ed.stage.place.has(ui.x, ui.y)) { ed.dropFile(f, null); }
+        if (ui.wasDropped() && ed.codes.front == null && ed.stage.place.has(ui.x, ui.y)) { ed.dropFile(f, null); }
     }
 }
 

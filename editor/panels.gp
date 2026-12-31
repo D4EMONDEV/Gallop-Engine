@@ -102,7 +102,8 @@ class Ui {
     private var writing: Writing? = null;
     private var fields: string[] = [];      // ceux de l'image d'avant, dans l'ordre : Tab passe au suivant
     private var fieldsNow: string[] = [];
-    private var wanted: string? = null;     // celui où Tab nous envoie
+    private var wanted: string? = null;     // celui où Tab nous envoie,
+    private var wantedFor: int = 0;         // et depuis combien d'images on l'attend
     private let popups: Popup[] = [];
     private var layer: int = 0;             // 0 : sous tous les popups
     private var isClosed: bool = false;     // ce clic a fermé un popup : il ne fait rien d'autre
@@ -112,6 +113,7 @@ class Ui {
     private var tipArea: Area = area(0, 0, 0, 0);
     private var tipSince: double = 0;
     private var isTipNow: bool = false;
+    private var isListening: bool = false;  // le clavier écrit ailleurs que dans un champ
     private var hue: double = 0;            // pour choisir une couleur : la teinte se perd dans un gris
     private let whiteFade: Canvas = Canvas(64, 1);
     private let blackFade: Canvas = Canvas(1, 64);
@@ -145,6 +147,7 @@ class Ui {
         pointer = Pointer.Arrow;
         isTipNow = false;
         isClosed = false;
+        isListening = false;
         layer = 0;
         fields = fieldsNow;
         fieldsNow = [];
@@ -182,13 +185,18 @@ class Ui {
             for (let i, l in lines) { label(area(a.x + 8, a.y + 3 + i * 17, w, 18), l, SMALL, (if (i == 0) Ink.Text else Ink.Pale).color()); }
         }
         if (!isTipNow) { tip = ""; }
+        // Un champ que l'on ne dessine plus ne viendra jamais.
+        if (wanted != null) { wantedFor++; if (wantedFor > 3) { wanted = null; } }
         screen.point(pointer);
-        screen.ask(writing != null);
+        screen.ask(writing != null || isListening);
         front.show();
     }
 
+    // Ce que l'on tape doit arriver sous forme de texte : à redire à chaque image.
+    method listen() { isListening = true; }
+
     // Quelque chose reçoit-il déjà le clavier, ou la souris ?
-    method(bool) isWriting() { return writing != null || popups.length > 0 || isClosed; }
+    method(bool) isWriting() { return writing != null || wanted != null || popups.length > 0 || isClosed; }
     method(bool) isBusy() { return held != null || popups.length > layer || isClosed; }
 
     // --- Dessiner, en pixels ordinaires ---
@@ -214,8 +222,9 @@ class Ui {
         front.font(null);
         return w;
     }
-    method(double) textHeight(size: double) {
-        front.font(Face.Plain.file());
+    method(double) textHeight(size: double) { return textHeight(size, Face.Plain); }
+    method(double) textHeight(size: double, face: Face) {
+        front.font(face.file());
         let h = front.textHeight(size * scale) / scale;
         front.font(null);
         return h;
@@ -251,6 +260,19 @@ class Ui {
     method centered(a: Area, text: string, size: double, color: Color, face: Face) {
         let t = fitted(text, size, a.width, face);
         this.text(a.x + (a.width - textWidth(t, size, face)) / 2, a.y + (a.height - textHeight(size)) / 2, t, size, color, face);
+    }
+    // Ce texte, coupé entre ses mots en lignes de cette largeur au plus.
+    method(string[]) wrap(text: string, size: double, face: Face, width: double) {
+        let all: string[] = [];
+        for (let part in text.split("\n")) {
+            var line = "";
+            for (let word in part.split(" ")) {
+                let longer = if (line == "") word else line + " " + word;
+                if (line != "" && textWidth(longer, size, face) > width) { all.push(line); line = word; } else { line = longer; }
+            }
+            all.push(line);
+        }
+        return all;
     }
     private method(string) fitted(text: string, size: double, width: double, face: Face) {
         if (textWidth(text, size, face) <= width + 0.5) { return text; }
@@ -436,7 +458,7 @@ class Ui {
     }
 
     // Le prochain dessin de ce champ y mettra le curseur.
-    method focus(id: string) { wanted = id; }
+    method focus(id: string) { wanted = id; wantedFor = 0; }
 
     private method finish(isKept: bool) {
         let w = writing ?? return;
@@ -445,7 +467,7 @@ class Ui {
     }
 
     private method typeIn(w: Writing, inside: Area) {
-        let isControl = input.isDown(Key.Control);
+        let isControl = input.isDown(Key.Control) && !input.isDown(Key.Alt);       // Windows dit les deux pour AltGr
         let isShift = input.isDown(Key.Shift);
         let go = (to: int) => {
             w.caret = max(0, min(to, w.text.length));
@@ -473,7 +495,7 @@ class Ui {
         else if (input.wasPressed(Key.Tab) && fields.length > 0) {
             let i = fields.indexOf(w.id) ?? 0;
             finish(true);
-            wanted = fields[(i + (if (isShift) fields.length - 1 else 1)) % fields.length];
+            focus(fields[(i + (if (isShift) fields.length - 1 else 1)) % fields.length]);
         }
     }
 

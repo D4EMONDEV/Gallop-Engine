@@ -13,7 +13,7 @@ method(string) slashed(path: string) { return if (onWindows()) path.replace("\\"
 // Un chemin complet, et non à partir du dossier du jeu.
 method(bool) isWholePath(path: string) { return path.startsWith("/") || onWindows() && path.length > 1 && path[1] == ':'; }
 
-// Ouvre une source à cette ligne dans VS Code s'il est là, sinon avec le programme habituel.
+// Ouvre une source à cette ligne hors du moteur, dans VS Code s'il est là, sinon avec le programme habituel.
 method openAt(path: string, line: int) {
     if ((runProgram(if (onWindows()) "code.cmd" else "code", ["-g", "${path}:${line}"]) ?? 1) != 0) { open(path); }
 }

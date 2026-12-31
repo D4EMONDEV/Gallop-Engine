@@ -12,7 +12,7 @@ ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyr
 
 ## L'éditeur
 
-Ce que l'on a ouvert est au milieu, scènes et modèles, chacun dans son onglet. Des panneaux l'entourent : les objets, les réglages, les fichiers, le journal, les erreurs et les mesures. **On les range comme on veut** : on tire un onglet
+Ce que l'on a ouvert est au milieu, scènes, modèles et codes, chacun dans son onglet. Des panneaux l'entourent : les objets, les réglages, les fichiers, le journal, les erreurs et les mesures. **On les range comme on veut** : on tire un onglet
 vers un autre côté, on tire un bord pour agrandir, un clic droit sur l'onglet le ferme, et le menu Affichage le rouvre ou remet tout en place. Chaque jeu retrouve les siens comme on les a laissés.
 
 - **Les objets.** De petits signes disent de quoi chacun est fait ; un clic sur l'un d'eux mène à ce composant. Le soleil et le ciel ont leur ligne, en haut.
@@ -34,7 +34,7 @@ Dans le coin de la scène, la boussole la montre d'un côté ou d'un autre : un 
 | Ctrl + clic, Maj + clic, Ctrl + A | choisir plusieurs objets, ou tous |
 | F2, Ctrl + D, Suppr | renommer, dupliquer, effacer |
 | Ctrl + C, Ctrl + X, Ctrl + V | copier, couper, coller, même dans un autre onglet |
-| Ctrl + K, Ctrl + W | chercher partout, fermer l'onglet |
+| Ctrl + K, Ctrl + W | chercher partout, fermer l'onglet, quel qu'il soit |
 | Ctrl + Z, Ctrl + Y, Ctrl + S | annuler, refaire, enregistrer |
 | F5 | jouer, ou arrêter : la scène revient telle quelle. Échap rend la souris |
 | F12 | photographier la fenêtre, dans `captures/` |
@@ -58,6 +58,30 @@ des objets et les réglages montrent le jeu lui-même : on y change une couleur 
 Un fichier `.gp` qui change reconstruit le jeu en une seconde, sans que l'on ait à attendre, et un champ ajouté à un composant apparaît parmi ses réglages. Ce que le jeu affiche par `println` va aussi dans le journal.
 
 L'éditeur retient les onglets ouverts, leurs caméras et la place des panneaux. S'il s'arrête sans prévenir, il retrouve à la prochaine ouverture la scène que l'on n'avait pas enregistrée, à vingt secondes près.
+
+### Écrire du code
+
+![Un code ouvert au milieu de l'éditeur : une faute soulignée, son explication, et le bouton qui la corrige](docs/images/code.png)
+
+Un double clic sur un fichier `.gp`, un clic sur une erreur ou sur le nom d'un composant dans les réglages, et le code s'ouvre à côté de la scène. **Gallop suit ce que l'on écrit** : c'est `gallop lsp`, le même que dans VS Code.
+
+- **Une faute** est soulignée aussitôt. La souris dessus, elle dit ce qui ne va pas, pourquoi, et la solution ; quand Gallop sait la corriger, un bouton le fait. Ce qui ne sert à rien se lit en plus pâle.
+- **Ce qui peut suivre** se propose après un point ou dès les premières lettres, avec son explication. Prendre un nom d'un autre fichier ajoute aussi son `import`. Dans une parenthèse, une bulle dit ce qu'attend la méthode.
+- **Un nom** mène à sa déclaration, même dans le moteur : ses fichiers s'ouvrent alors pour être lus, sans se laisser changer. Renommer un nom le change partout où il sert, dans tous les fichiers du jeu.
+- **F5 enregistre, joue et revient** au code quand on arrête.
+- **Un fichier changé ailleurs**, dans VS Code par exemple, se relit tout seul. Si l'on y avait aussi écrit ici, l'éditeur demande lequel garder.
+
+| | |
+|---|---|
+| Ctrl + espace, puis Entrée ou Tab | ce qui peut s'écrire ici, et le prendre |
+| Ctrl + clic | aller à la déclaration d'un nom |
+| F2, F8 | renommer partout, la faute suivante |
+| Ctrl + F, Ctrl + H, F3 | chercher, remplacer, le suivant |
+| Ctrl + G | aller à une ligne |
+| Ctrl + /, Ctrl + D, Alt + haut ou bas | mettre en commentaire, recopier la ligne, la déplacer |
+| Ctrl + molette | agrandir les lettres |
+
+Ce que l'on n'a pas enregistré se retrouve aussi à la prochaine ouverture. Qui préfère VS Code l'y ouvre par un clic droit sur le fichier, « Ouvrir dans un autre éditeur ».
 
 ## Écrire un jeu
 
@@ -138,7 +162,7 @@ Et une ville de 2 000 formes, avec le soleil et ses ombres :
 `gallop run benchmarks/images.gp` et `gallop run benchmarks/world.gp` refont ces mesures, sauf celles de la ville.
 
 Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
-benchmarks/editor.gp` refait ces mesures.
+benchmarks/editor.gp` refait ces mesures. Un code prend 4 ms par image, et 5 ms quand on y tape, qu'il ait 50 lignes ou 10 000 : c'est `benchmarks/code.gp`.
 
 Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lui faut 1,1 s, et 1,7 s pour l'éditeur.
 
@@ -158,7 +182,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
 | `physics.gp` | ce qui arrête, et ce qui marche |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -167,7 +191,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 109 essais, en 40 secondes : des images dessinées puis relues, et un robot qui clique, tire et tape dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 140 essais, en une minute : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

@@ -83,6 +83,8 @@ method createProject(folder: string) {
     // Ce que dira de Spin le jeu construit : l'éditeur le sait ainsi dès la première image.
     createFolder(folder + "/.engine");
     write(".engine/parts.json", "{\"Spin\": {\"isActive\": true, \"speed\": 90}}\n");
+    // Les paquets du moteur, qui les a déjà : la première construction n'attend pas le registre, et se passe d'Internet.
+    if (copyFolder(s.engine + "/packages", folder + "/packages")) { copyFile(s.engine + "/gallop.lock", folder + "/gallop.lock"); }
     if (onWindows()) { copyFile(s.engine + "/SDL3.dll", folder + "/SDL3.dll"); }        // pour lancer ce jeu sans l'éditeur
 }
 
