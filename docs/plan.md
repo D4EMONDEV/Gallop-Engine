@@ -45,22 +45,24 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
 
 ## L'éditeur que l'on veut
 
-Celui d'aujourd'hui sert à travailler, mais son interface est provisoire. Le but est un vrai éditeur, que l'on garde ouvert toute la journée, sous Linux comme sous Windows, et **qui ne ressemble à aucun autre**. Il part de l'emblème de
-Gallop : l'acier poli du fer à cheval, et un seul bleu, pour ce qui est choisi ou en marche.
+Celui d'aujourd'hui sert à travailler, mais son interface est provisoire. Le but est un vrai éditeur, que l'on garde ouvert toute la journée, sous Linux comme sous Windows. **Il se range comme Godot ou Unity**, parce que c'est pratique :
+des panneaux fixes autour de la scène, que l'on agrandit, déplace et ferme. Le reste est à lui : l'acier du fer à cheval, un seul bleu pour ce qui est choisi ou en marche, et le code partout où l'on en a besoin.
 
-![La scène partout, une carte par chose](images/interface-scene.png)
+![Les objets à gauche, la scène au milieu, les réglages à droite, les fichiers en bas](images/interface-scene.png)
 
-- **La scène remplit la fenêtre.** Rien n'est rangé en colonnes tout autour : des cartes se posent dessus quand on en a besoin, et s'en vont.
-- **Le fer** entoure l'objet choisi : déplacer, tourner, agrandir, copier, supprimer. Les outils sont là où l'on regarde.
-- **Un seul champ pour tout**, « Chercher ou faire… » : un objet, un fichier, un réglage, une action. Il n'y a pas de barre de menus.
-- **La carte d'un objet montre ses réglages et son code**, l'un, l'autre ou les deux. Un champ de la classe et son réglage sont la même chose : changer l'un change l'autre.
-- **La piste**, en bas, est le temps du jeu : l'arrêter, avancer d'un pas, et revenir en arrière. Une scène se copie déjà en 5 ms pour 1 000 objets ; il reste à voir combien de temps on peut remonter sans prendre trop de mémoire.
+- **À gauche, les objets** de la scène. À droite de chacun, de petits signes disent de quoi il est fait : une forme, un corps solide, du code. Un clic sur le signe y va.
+- **Au milieu, ce que l'on a ouvert** : des scènes et du code, dans les mêmes onglets. Les outils sont posés sur le bord de la scène.
+- **À droite, les réglages** de l'objet choisi, un bloc par composant. Ceux du jeu montrent leur fichier : un clic, et le code est là. Le commentaire d'un champ, dans le code, est son explication.
+- **En bas, les fichiers en images**, le journal, les erreurs, le pas à pas, les mesures et les animations.
+- **Un champ cherche partout** : un objet, un fichier, un réglage, une action. Les menus restent, pour qui préfère.
+
+Une première idée, la scène dans toute la fenêtre et des cartes posées dessus, a été abandonnée le 31 décembre 2026 : jolie, mais pas pratique.
 
 ## L'éditeur de code
 
 On écrit le jeu en Gallop sans quitter le moteur.
 
-![Le code d'un côté, la scène de l'autre](images/interface-code.png)
+![Le code au milieu, le pas à pas en bas, et les réglages de l'objet toujours à droite](images/interface-code.png)
 
 - **Il parle à `gallop lsp`**, le même serveur que dans VS Code : fautes et corrections, complétion, aller à la définition, renommer. Rien à réécrire, et toute amélioration de Gallop profite aux deux. Essayé le 31 décembre 2026 : un
   programme en Gallop le lance par SDL et reçoit les fautes en 1 ms, ou 34 ms dans `scene.gp`, qui en lit dix autres.
