@@ -1,4 +1,3 @@
-import asset.files;
 import platform.system;
 
 test "un chemin s'écrit pareil sous tous les systèmes" {

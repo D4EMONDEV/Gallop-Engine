@@ -235,3 +235,54 @@ test "un rayon touche ce qui est devant lui" {
     e.size = vec(1, 1, 1);
     check(hit(e, vec(0.49, 0.49, 0), vec(0, 0, -1), v) == null);
 }
+
+// --- Ce que le monde retient ---
+
+private interface Loud { method(string) noise(); }
+private class Bell extends Component implements Loud { var rings: int = 0; method(string) noise() { return "ding"; } override method update(seconds: double) { rings++; } }
+private class Maker extends Component {
+    override method update(seconds: double) {
+        entity().add(Bell { });
+        world().add("Né", vec(0, 0, 0)).add(Bell { });
+        if (let e = world().find("Vieux")) { e.remove(); }
+    }
+}
+
+test "le monde sait toujours où il en est, quoi que l'on ajoute, retire ou renomme" {
+    let w = newWorld(Input { });
+    let a = w.add("A", vec(0, 0, 0));
+    let bell = a.add(Bell { });
+    check(w.every<Bell>().length == 1 && w.every<Loud>()[0].noise() == "ding" && w.find("A") == a);
+    a.name = "B";
+    check(w.find("A") == null && w.find("B") == a);
+    let old = w.add("Vieux", vec(0, 0, 0));
+    old.carry("Enfant", vec(0, 1, 0)).add(Bell { });
+    check(w.every<Bell>().length == 2 && w.find("Enfant") != null);
+    let made = w.add("M", vec(0, 0, 0)).add(Maker { });
+    w.update(0.01);
+    // Ce qui naît pendant un pas attend le suivant, et ce qui s'en va emporte ce qu'il porte.
+    check(bell.rings == 1 && w.every<Bell>().length == 3 && w.every<Bell>().map(b => b.rings).sum() == 1);
+    check(w.find("Vieux") == null && w.find("Enfant") == null && w.find("Né") != null);
+    made.isActive = false;
+    w.update(0.01);
+    check(bell.rings == 2 && w.every<Bell>().length == 3);
+    bell.isActive = false;
+    check(w.every<Bell>().length == 2 && w.group<Bell>().length == 3);
+    a.replace(0, null);
+    check(w.group<Bell>().length == 2);
+    w.delete(a);
+    check(w.find("B") == null && !w.all().contains(a));
+}
+
+test "une pose retenue suit ce qui change" {
+    let w = newWorld(Input { });
+    let a = w.add("A", vec(1, 2, 3));
+    let b = a.carry("B", vec(0, 0, 1));
+    check(b.pose().place == vec(1, 2, 4));
+    a.turn.y = 90;
+    check(b.pose().place.minus(vec(2, 2, 3)).length() < 1e-9);
+    a.turn.y = 0;
+    a.size.z = 2;
+    a.place.x = 5;
+    check(b.pose().place == vec(5, 2, 5));
+}

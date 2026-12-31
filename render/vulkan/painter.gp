@@ -14,15 +14,16 @@ import render.vulkan.things;
 
 private let NEAREST = 0.02;                 // rien n'est dessiné plus près de la caméra
 private let AROUND_SIDE = 512;              // la taille de ce qui entoure la scène, deux fois moins haute
-private let SIMPLE = 16;                    // un objet dont le rayon fait moins de pixels se contente de sa version simple
+private let SIMPLE = 16;                    // un objet dont le rayon fait moins de pixels se contente de sa version simple,
+private let SIMPLEST = 5;                   // ou de la plus simple
 private let IDLE = 600;                     // un modèle ou une image qui ne sert plus quitte la carte après autant de dessins
 
 private let PLACING = VK_SHADER_STAGE_VERTEX_BIT;           // les étapes d'un shader : placer les coins, colorier, calculer
 private let COLORING = VK_SHADER_STAGE_FRAGMENT_BIT;
 private let COUNTING = VK_SHADER_STAGE_COMPUTE_BIT;
 
-// Un objet se voit de près, ou tout petit ; ou ne se voit pas, mais son ombre peut-être.
-private enum Seen { Near, Small, Hidden }
+// Un objet se voit de près, ou petit, ou tout petit ; ou ne se voit pas, mais son ombre peut-être.
+private enum Seen { Near, Small, Tiny, Hidden }
 
 // Là où la carte dessine. Il en faut une autre quand la taille change.
 private class Easel {
@@ -90,8 +91,11 @@ class Painter {
     private let circle: Handle;
 
     private let blank: Skin;
-    private let dresses: Dress[string] = [];
+    private let dresses: Dress[int] = [];
+    private let bare: Dress;                // sans aucune image, comme presque tous
     private let meshes: Mesh[Model] = [];
+    private var lastModel: Model? = null;   // le dernier demandé, et ce que la carte en sait : souvent le même que le suivant
+    private var lastMesh: Mesh? = null;
     private let skins: Skin[Image] = [];
     private let paints: Paint[int] = [];
     private let shaders: int[Shader] = [];  // le numéro de chacun
@@ -143,7 +147,9 @@ class Painter {
         rough = c.look(false, Edge.Repeats);
         edge = c.look(true, Edge.Stops);
         circle = c.look(true, Edge.GoesRound);
-        blank = Skin(c, sm, 1, 1, [0xFFFFFFFF], 0);
+        let b = Skin(c, sm, 1, 1, [0xFFFFFFFF], 0);
+        blank = b;
+        bare = Dress { table: Table(c, sf, [0; 4].map(i => Given.Picture(b.sheet, b.look))), skins: [b, b, b, b], id: 0 };
     }
 
     private method(int) nextId() { ids++; return ids; }
@@ -152,14 +158,14 @@ class Painter {
 
     private method(Paint) paintOf(s: Shader?, isPosed: bool) {
         var number = 0;                     // celui du moteur
-        if (s != null) { number = shaders[s] ?? nextId(); shaders[s] = number; }
+        if (s != null) { number = shaders[s] ?? shaders.length + 1; shaders[s] = number; }
         let key = number * 2 + (if (isPosed) 1 else 0);
         if (let p = paints[key]) { return p; }
         let place = if (isPosed) bonesPlace else solidPlace;
         let color = if (s == null) solidColor else card.shader(s.code);
         let from = if (isPosed) Corners.Bones else Corners.Model;
         let p = Paint { pipeline: card.drawing(place, color, forms, from, false), shadow: card.drawing(place, null, forms, from, true),
-            holes: card.drawing(place, holesColor, forms, from, true), id: nextId() };
+            holes: card.drawing(place, holesColor, forms, from, true), id: paints.length };
         paints[key] = p;
         return p;
     }
@@ -176,19 +182,31 @@ class Painter {
         return s;
     }
 
-    private method(Dress) dressOf(images: Image?[]) {
-        let all = images.map(i => skinOf(i));
-        let key = all.map(x => string(x.id)).join(" ");
-        if (let d = dresses[key]) { return d; }
-        let d = Dress { table: Table(card, skinForm, all.map(x => Given.Picture(x.sheet, x.look))), skins: all, id: nextId() };
-        dresses[key] = d;
-        return d;
+    private method(Dress) dressOf(color: Image?, relief: Image?, matter: Image?, lights: Image?) {
+        if (color == null && relief == null && matter == null && lights == null) { return bare; }
+        let a = skinOf(color); let b = skinOf(relief); let c = skinOf(matter); let d = skinOf(lights);
+        var key = wrap(((a.id * 1000003 + b.id) * 1000003 + c.id) * 1000003 + d.id);
+        while (true) {
+            let k = dresses[key] ?? break;
+            if (k.skins[0] == a && k.skins[1] == b && k.skins[2] == c && k.skins[3] == d) { return k; }
+            key = wrap(key + 1);
+        }
+        let all = [a, b, c, d];
+        let k = Dress { table: Table(card, skinForm, all.map(x => Given.Picture(x.sheet, x.look))), skins: all, id: nextId() };
+        dresses[key] = k;
+        return k;
     }
 
     private method(Mesh) meshOf(m: Model) {
-        let x = meshes[m] ?? Mesh(card, m, nextId());
-        meshes[m] = x;
+        if (lastModel == m) { if (let x = lastMesh) { return x; } }
+        let x = meshes[m] ?? {
+            let made = Mesh(card, m, nextId());
+            meshes[m] = made;
+            give made;
+        };
         x.last = frames;
+        lastModel = m;
+        lastMesh = x;
         return x;
     }
 
@@ -202,6 +220,8 @@ class Painter {
 
     // Rend ce qui ne sert plus.
     private method clean() {
+        lastModel = null;
+        lastMesh = null;
         for (let m, x in meshes.copy()) { if (frames - x.last > IDLE) { meshes.remove(m); } }
         for (let i, x in skins.copy()) { if (frames - x.last > IDLE) { dropDresses(x); skins.remove(i); } }
     }
@@ -235,7 +255,7 @@ class Painter {
         let fond = [c.red() / 255.0 * share, c.green() / 255.0 * share, c.blue() / 255.0 * share, share];
         // Rien ne dépasse le blanc dans une scène toute simple : le halo n'a alors rien à faire.
         let hasHalo = hasBack || f.lights.length > 0 || f.items.any(i => i.light > 1 || i.rough >= 0 || i.paint != null || i.model.isRich);
-        let paper = dressOf([f.panorama, null, null, null]);
+        let paper = dressOf(f.panorama, null, null, null);
         card.later(o => {
             surround(o, f, paper);
             lighting.draw(o, forms, table, solid);
@@ -335,29 +355,34 @@ class Painter {
         let groups: Batch[int] = [];
         let through: Piece[] = [];
         let small: Item[] = [];
+        let tiny: Item[] = [];
         let hidden: Item[] = [];
         let front = f.camera.front();
-        let least = SIMPLE * halfOf(f.camera) * 2 / height;         // la taille de ces pixels, à un mètre
+        let pixel = halfOf(f.camera) * 2 / height;                  // sa taille, à un mètre
         for (let item in f.items) {
-            let reach = ballOf(item);
-            if (!sight.sees(item.pose.place, reach)) { hidden.push(item); }
-            else if (reach < least * item.pose.place.minus(f.camera.place).dot(front)) { small.push(item); }
-            else { sort(item, Seen.Near, groups, solid, through); }
+            item.reach = ballOf(item);
+            if (!sight.sees(item.pose.place, item.reach)) { hidden.push(item); }
+            else {
+                let size = item.reach / pixel;
+                let far = item.pose.place.minus(f.camera.place).dot(front);
+                if (size >= SIMPLE * far) { sort(item, Seen.Near, groups, solid, through); } else if (size >= SIMPLEST * far) { small.push(item); } else { tiny.push(item); }
+            }
         }
         for (let item in small) { sort(item, Seen.Small, groups, solid, through); }
+        for (let item in tiny) { sort(item, Seen.Tiny, groups, solid, through); }
         if (f.hasShadows) { for (let item in hidden) { if (item.isLit && item.glassy < 0) { sort(item, Seen.Hidden, groups, solid, through); } } }
         through.sortDownBy(p => p.item.pose.place.minus(f.camera.place).dot(front));
-        for (let p in through) { add(p, Seen.Near, [], clear); }
+        for (let p in through) { add(p.item, p.part, p.number, p.dress, p.bone, true, Seen.Near, [], clear); }
     }
     private method sort(item: Item, seen: Seen, groups: Batch[int], solid: Batch[], through: Piece[]) {
         // Un personnage prend la pose qu'on lui a demandée.
         var bone = -1;
         if (let k = item.model.skeleton) { bone = poses.length / 12; k.pose(item.plays, poses); }
         for (let i, part in item.model.parts) {
-            let dress = dressOf([item.picture ?? part.picture, part.relief, part.matter, part.lights]);
+            let dress = dressOf(item.picture ?? part.picture, part.relief, part.matter, part.lights);
             let isClear = item.glassy >= 0 || part.glassy >= 0 || item.color.alpha() < 255 || part.color.alpha() < 255 || dress.isClear();
-            let p = Piece { item: item, part: part, number: i, dress: dress, bone: bone, isClear: isClear };
-            if (!isClear) { add(p, seen, groups, solid); } else if (seen != Seen.Hidden) { through.push(p); }
+            if (!isClear) { add(item, part, i, dress, bone, false, seen, groups, solid); }
+            else if (seen != Seen.Hidden) { through.push(Piece { item: item, part: part, number: i, dress: dress, bone: bone }); }
         }
     }
 
@@ -370,47 +395,56 @@ class Painter {
         return i.model.reach * sqrt(max(m.right.dot(m.right) + a + c, max(m.up.dot(m.up) + a + b, m.back.dot(m.back) + b + c)));
     }
 
-    private method add(p: Piece, seen: Seen, groups: Batch[int], order: Batch[]) {
-        let item = p.item;
-        let part = p.part;
+    // `number` : le rang de cette partie dans son modèle.
+    private method add(item: Item, part: Part, number: int, dress: Dress, bone: int, isClear: bool, seen: Seen, groups: Batch[int], order: Batch[]) {
         let isLit = item.isLit && part.isLit;
-        let paint = paintOf(item.paint, p.bone >= 0);
+        let paint = paintOf(item.paint, bone >= 0);
         let mesh = meshOf(item.model);
-        let key = mesh.id << 40 | p.dress.id << 20 | paint.id << 8 | min(p.number, 127) << 1 | (if (isLit) 1 else 0);
+        let key = mesh.id << 40 | dress.id << 20 | paint.id << 8 | min(number, 127) << 1 | (if (isLit) 1 else 0);
         var b = groups[key];
-        if (b == null || b.first != part.first) {
+        if (b == null || b.firsts[0] != part.first) {
             // On ne voit pas à travers un verre comme à travers une vitre teintée : il cache, et montre lui-même ce qui est derrière.
             let hides = item.color.alpha() == 255 && part.color.alpha() == 255;
-            let one = Batch { mesh: mesh, dress: p.dress, paint: paint, first: part.first, corners: part.count,
-                fewFirst: mesh.fewStart + mesh.few.firsts[p.number], fewCorners: mesh.few.counts[p.number], values: sixteen(item.paint?.values ?? []),
-                hides: hides, shades: !p.isClear && isLit };
+            // Sans version plus simple, la précédente sert encore.
+            let firsts = [part.first];
+            let corners = [part.count];
+            for (let k, s in mesh.less) {
+                let n = s.counts[number];
+                firsts.push(if (n > 0) mesh.starts[k] + s.firsts[number] else firsts.last());
+                corners.push(if (n > 0) n else corners.last());
+            }
+            let one = Batch { mesh: mesh, dress: dress, paint: paint, firsts: firsts, corners: corners, values: sixteen(item.paint?.values ?? []),
+                hides: hides, shades: !isClear && isLit };
             groups[key] = one;
             order.push(one);
             b = one;
         }
-        write(b!.data, p, isLit);
+        write(b.data, item, part, dress, bone, isLit);
         let at = item.pose.place;
-        b!.balls.pushAll([at.x, at.y, at.z, ballOf(item)]);
-        b!.count++;
-        if (seen == Seen.Near) { b!.near++; }
-        if (seen != Seen.Hidden) { b!.seen++; }
+        b.balls.push(at.x);
+        b.balls.push(at.y);
+        b.balls.push(at.z);
+        b.balls.push(item.reach);
+        b.count++;
+        match (seen) { Near => b.seen[0]++; Small => b.seen[1]++; Tiny => b.seen[2]++; Hidden => { } }
     }
 
     // Tout ce que corner.glsl attend de cet objet.
-    private method write(to: float[], p: Piece, isLit: bool) {
-        let i = p.item;
-        let part = p.part;
+    private method write(to: float[], i: Item, part: Part, dress: Dress, bone: int, isLit: bool) {
         let m = i.pose;
         let isOwn = i.rough >= 0;           // sa matière à lui, ou celle du modèle
         let glassy = if (i.glassy >= 0) i.glassy else part.glassy;
         let thickness = if (glassy >= 0) max(i.model.thickness(sizeOf(m)), 0.001) else 0.0;
         // Ce que disent ses images : son relief, sa matière, sa lumière, et si elle a des trous.
-        let says = (if (part.relief != null) 1 else 0) | (if (part.matter != null && !isOwn) 2 else 0) | (if (part.lights != null) 4 else 0) | (if (p.dress.isCut()) 8 else 0);
-        for (let x in [m.right.x, m.up.x, m.back.x, m.place.x, m.right.y, m.up.y, m.back.y, m.place.y, m.right.z, m.up.z, m.back.z, m.place.z,
-            i.color.red() * part.color.red() / 65025.0, i.color.green() * part.color.green() / 65025.0, i.color.blue() * part.color.blue() / 65025.0,
-            i.color.alpha() * part.color.alpha() / 65025.0, i.tiles, i.tiles, if (isLit) 1 else 0, max(p.bone, 0),
-            if (isOwn) i.metallic else part.metallic, if (i.glassy >= 0) i.glassy else if (isOwn) i.rough else part.rough, thickness, i.light,
-            part.shine.x, part.shine.y, part.shine.z, says]) { to.push(float(x)); }
+        let says = (if (part.relief != null) 1 else 0) | (if (part.matter != null && !isOwn) 2 else 0) | (if (part.lights != null) 4 else 0) | (if (dress.isCut()) 8 else 0);
+        four(to, m.right.x, m.up.x, m.back.x, m.place.x);
+        four(to, m.right.y, m.up.y, m.back.y, m.place.y);
+        four(to, m.right.z, m.up.z, m.back.z, m.place.z);
+        four(to, i.color.red() * part.color.red() / 65025.0, i.color.green() * part.color.green() / 65025.0, i.color.blue() * part.color.blue() / 65025.0,
+            i.color.alpha() * part.color.alpha() / 65025.0);
+        four(to, i.tiles, i.tiles, if (isLit) 1 else 0, max(bone, 0));
+        four(to, if (isOwn) i.metallic else part.metallic, if (i.glassy >= 0) i.glassy else if (isOwn) i.rough else part.rough, thickness, i.light);
+        four(to, part.shine.x, part.shine.y, part.shine.z, says);
     }
 
     // Les réglages de cette image : voir frame.glsl.
@@ -438,6 +472,13 @@ class Painter {
             mist.x, mist.y, mist.z, lighting.lampCount(), width, height, around.levels, ambient / 0.35, sunColor.x, sunColor.y, sunColor.z, 0]);
         return t.map(x => float(x));
     }
+}
+
+private method four(to: float[], a: double, b: double, c: double, d: double) {
+    to.push(float(a));
+    to.push(float(b));
+    to.push(float(c));
+    to.push(float(d));
 }
 
 private method(Vec3) sizeOf(p: Pose) { return vec(p.right.length(), p.up.length(), p.back.length()); }

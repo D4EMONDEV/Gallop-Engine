@@ -32,8 +32,8 @@ method(double) freeWay(world: World, low: Vec3, high: Vec3, axis: int, wanted: d
     var left = wanted;
     let b = (axis + 1) % 3;
     let c = (axis + 2) % 3;
-    for (let s in world.every<Solid>()) {
-        if (s.entity() == me) { continue; }
+    for (let s in world.group<Solid>()) {
+        if (!s.isPlaying() || s.entity() == me) { continue; }
         let box = s.box();
         let l = box[0];
         let h = box[1];

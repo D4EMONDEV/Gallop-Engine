@@ -134,6 +134,6 @@ method play(world: World, view: View, front: Front, scale: double, x: double, y:
         write: (a, b, text, size, color) => front.text(x + a * scale, y + b * scale, text, size * scale, color),
         measure: (text, size) => front.textWidth(text, size * scale) / scale,
         fill: (a, b, w, h, radius, color) => front.roundRect(x + a * scale, y + b * scale, w * scale, h * scale, radius * scale, color) };
-    for (let e in world.all()) { for (let p in e.all()) { if (p.isActive && !e.isGone) { p.paint(hud); } } }
+    for (let p in world.components()) { if (p.isPlaying()) { p.paint(hud); } }
     front.unclip();
 }

@@ -25,19 +25,21 @@ class Mesh {
     let corners: Store;
     let faces: Store;
     let bones: Store?;
-    let few: Simpler;                       // le même en plus simple : ses triangles suivent les vrais
-    let fewStart: int;
+    let less: Simpler[];                    // le même en plus simple, puis en bien plus simple : leurs triangles suivent les vrais
+    let starts: int[];
     let id: int;
     var last: int = 0;                      // la dernière image où il a servi
 
     constructor(card: Card, m: Model, id: int) {
         this.id = id;
         corners = stored(card, m.corners, FOR_CORNERS);
-        let s = simpler(m);
-        few = s;
-        fewStart = m.faces.length;
-        let f = Store(card, max(m.faces.length + s.faces.length, 1) * 4, FOR_FACES, Home.Written);
-        f.putInts(m.faces + s.faces, 0);
+        let s = simpler(m, 8);
+        let t = simpler(m, 4);
+        less = [s, t];
+        starts = [m.faces.length, m.faces.length + s.faces.length];
+        let all = m.faces + s.faces + t.faces;
+        let f = Store(card, max(all.length, 1) * 4, FOR_FACES, Home.Written);
+        f.putInts(all, 0);
         faces = f;
         bones = if (m.bones.length == 0) null else stored(card, m.bones, FOR_CORNERS);
     }
@@ -97,30 +99,29 @@ class Piece {
     let number: int;                        // le sien, dans le modèle
     let dress: Dress;
     let bone: int;                          // le premier de ses os dans cette image, ou -1
-    let isClear: bool;
 }
+
+// De près, un modèle garde tous ses triangles ; il en a une version simple, et une autre pour quelques pixels.
+let LEVELS = 3;
 
 // Des parties pareilles, dessinées d'un seul ordre.
 class Batch {
     let mesh: Mesh;
     let dress: Dress;
     let paint: Paint;
-    let first: int;                         // ses coins
-    let corners: int;
-    let fewFirst: int;                      // ceux de sa version plus simple ; 0 s'il n'y en a pas
-    let fewCorners: int;
+    let firsts: int[];                      // ses coins, dans chacune de ses versions,
+    let corners: int[];                     // et combien
     let values: float[];                    // les nombres de son shader
     let hides: bool;                        // sinon, on voit à travers
     let shades: bool;                       // il fait de l'ombre
     let data: float[] = [];                 // ce que corner.glsl attend de chacune
     let balls: double[] = [];               // et une boule qui la contient : son milieu, puis son rayon
     var count: int = 0;
-    var near: int = 0;                      // les premières se voient de près,
-    var seen: int = 0;                      // celles d'après sont toutes petites, et les dernières ne font que de l'ombre
+    let seen: int[] = [0; LEVELS];          // combien se voient dans chaque version, les plus proches d'abord ; les dernières ne font que de l'ombre
     var firstItem: int = 0;
 
-    // Celles que voit cette lumière, parmi `among`, par suites : le premier numéro de chacune, combien, et 1 si leur version simple suffit. Celles de moins de
-    // `least` mètres de rayon ne comptent pas, et la version simple suffit sous `small` mètres.
+    // Celles que voit cette lumière, parmi `among`, par suites : le premier numéro de chacune, combien, et leur version. Celles de moins de
+    // `least` mètres de rayon ne comptent pas ; une version simple suffit sous `small` mètres, et la plus simple sous le tiers.
     method(int[]) runs(sight: Sight, among: int[], least: double, small: double) {
         let found: int[] = [];
         var last = -2;
@@ -128,8 +129,8 @@ class Batch {
             let k = i * 4;
             let r = balls[k + 3];
             if (r < least || !sight.sees(vec(balls[k], balls[k + 1], balls[k + 2]), r)) { continue; }
-            let isSmall = if (fewCorners > 0 && r < small) 1 else 0;
-            if (i == last + 1 && found.last() == isSmall) { found[found.length - 2] += 1; } else { found.pushAll([i, 1, isSmall]); }
+            let level = if (r >= small) 0 else if (r * 3 >= small) 1 else 2;
+            if (i == last + 1 && found.last() == level) { found[found.length - 2] += 1; } else { found.pushAll([i, 1, level]); }
             last = i;
         }
         return found;
@@ -143,24 +144,22 @@ class Batch {
             o.give(PAINT, forms, 1, dress.table);
         } else { o.use(PAINT, paint.shadow); }
         place(o);
-        for (let k in 0..<runs.length by 3) { draw(o, runs[k], runs[k + 1], runs[k + 2] == 1); }
+        for (let k in 0..<runs.length by 3) { draw(o, runs[k], runs[k + 1], runs[k + 2]); }
     }
 
     // Dessine celles que voit la caméra.
     method color(o: Orders, forms: Handle) {
-        if (seen == 0) { return; }
+        if (seen.sum() == 0) { return; }
         o.use(PAINT, paint.pipeline);
         o.hides(hides);
         o.give(PAINT, forms, 1, dress.table);
         o.tell(forms, VK_SHADER_STAGE_FRAGMENT_BIT, 0, values);
         place(o);
-        if (near > 0) { draw(o, 0, near, false); }
-        if (seen > near) { draw(o, near, seen - near, fewCorners > 0); }
+        var from = 0;
+        for (let level, n in seen) { if (n > 0) { draw(o, from, n, level); from += n; } }
     }
 
-    private method draw(o: Orders, from: int, count: int, isSimple: bool) {
-        o.draw(if (isSimple) fewFirst else first, if (isSimple) fewCorners else corners, firstItem + from, count);
-    }
+    private method draw(o: Orders, from: int, count: int, level: int) { o.draw(firsts[level], corners[level], firstItem + from, count); }
     private method place(o: Orders) {
         o.corners(mesh.corners, items!, mesh.faces);
         if (let x = mesh.bones) { o.list(2, x); }

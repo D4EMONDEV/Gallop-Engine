@@ -1,7 +1,7 @@
 // L'ordre des dossiers, tel que docs/plan.md le donne : chacun ne se sert que de ceux d'avant.
 
 private let ORDER = ["core", "platform", "animation", "asset", "render", "ui", "scene", "physics", "runtime", "editor", "main"];
-private let ASIDE = ["packages", "samples", "tests"];
+private let ASIDE = ["packages", "samples", "tests", "benchmarks"];
 
 private method(string) start(path: string, mark: string) { return path.substring(0, path.indexOf(mark) ?? path.length); }
 

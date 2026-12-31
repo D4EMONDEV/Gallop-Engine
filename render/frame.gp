@@ -22,9 +22,11 @@ class Frame {
     var exposure: double = 1;               // 5 éclaire ce qui est sombre, et le blanc reste blanc ; 0.5 assombrit tout
     let lights: Light[] = [];
     let items: Item[] = [];
+    var spare: Item[] = [];                 // ceux d'une image d'avant, qui peuvent resservir
 
     method(Item) add(model: Model, pose: Pose, color: Color) {
-        let i = Item { model: model, pose: pose, color: color };
+        let i = if (spare.length > 0) spare.pop() else Item { model: model, pose: pose, color: color };
+        i.become(model, pose, color);
         items.push(i);
         return i;
     }
@@ -46,8 +48,8 @@ struct Light {
 
 // Un modèle quelque part, et ce qui l'habille.
 class Item {
-    let model: Model;
-    let pose: Pose;
+    var model: Model;
+    var pose: Pose;
     var color: Color;                       // elle teinte celles du modèle
     var picture: Image? = null;             // collée dessus,
     var tiles: double = 1;                  // et répétée autant de fois de chaque côté
@@ -58,6 +60,23 @@ class Item {
     var glassy: double = -1;                // en verre : à quel point il est dépoli ; -1 s'il ne l'est pas
     var paint: Shader? = null;              // ce qui calcule sa couleur
     let plays: Play[] = [];                 // les mouvements d'un personnage, et leur part à chacun
+    var reach: double = 0;                  // le rayon d'une boule qui le contient : le dessin le calcule
+
+    // Repart de rien, pour montrer autre chose.
+    method become(model: Model, pose: Pose, color: Color) {
+        this.model = model;
+        this.pose = pose;
+        this.color = color;
+        picture = null;
+        tiles = 1;
+        isLit = true;
+        light = 1;
+        metallic = 0;
+        rough = -1;
+        glassy = -1;
+        paint = null;
+        if (plays.length > 0) { plays.clear(); }
+    }
 
     method metal(rough: double) { metallic = 1; this.rough = part(rough); }
     method polish(rough: double) { metallic = 0; this.rough = part(rough); }

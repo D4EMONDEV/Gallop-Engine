@@ -3,7 +3,6 @@ import asset.model;
 import asset.shapes;
 import core;
 
-private let CELLS = 8;                      // le modèle est coupé en autant de tranches, dans chaque sens
 private let ENOUGH = 60;                    // une partie de moins de triangles reste comme elle est
 
 // Les triangles qui restent, avec les mêmes coins : les parties se suivent.
@@ -13,23 +12,24 @@ class Simpler {
     let counts: int[] = [];                 // et combien elle en a ; 0 : elle n'a rien à y gagner
 }
 
-// Tous les coins d'un même petit cube qui regardent du même côté n'en font plus qu'un : celui qui est le plus près de leur milieu.
-method(Simpler) simpler(m: Model) {
+// Le modèle est coupé en `cells` tranches, dans chaque sens. Tous les coins d'un même petit cube qui regardent du même côté n'en font plus qu'un : celui qui est
+// le plus près de leur milieu.
+method(Simpler) simpler(m: Model, cells: int) {
     let found = Simpler { };
-    let size = max(m.reach, 1e-9) * 2 / CELLS;
+    let size = max(m.reach, 1e-9) * 2 / cells;
     for (let p in m.parts) {
         found.firsts.push(found.faces.length);
         if (p.count / 3 < ENOUGH) { found.counts.push(0); continue; }
-        let cells: int[int] = [];           // le numéro de chaque cube où il y a un coin
+        let cubes: int[int] = [];           // le numéro de chaque cube où il y a un coin
         let homes: int[int] = [];           // et celui du cube de chaque coin
         let sums: Vec3[] = [];
         let counts: int[] = [];
         for (let i in p.first..<p.first + p.count) {
             let c = m.faces[i];
             if (homes[c] != null) { continue; }
-            let key = keyOf(m, c, size);
-            let home = cells[key] ?? sums.length;
-            if (home == sums.length) { cells[key] = home; sums.push(Vec3 { }); counts.push(0); }
+            let key = keyOf(m, c, size, cells);
+            let home = cubes[key] ?? sums.length;
+            if (home == sums.length) { cubes[key] = home; sums.push(Vec3 { }); counts.push(0); }
             homes[c] = home;
             sums[home] = sums[home].plus(placeOf(m, c));
             counts[home]++;
@@ -61,10 +61,10 @@ method(Simpler) simpler(m: Model) {
 private method(Vec3) placeOf(m: Model, corner: int) { let k = corner * 8; return vec(double(m.corners[k]), double(m.corners[k + 1]), double(m.corners[k + 2])); }
 
 // Le petit cube où est ce coin, et de quel côté il regarde : sans cela, l'arête d'une boîte deviendrait ronde.
-private method(int) keyOf(m: Model, corner: int, size: double) {
+private method(int) keyOf(m: Model, corner: int, size: double, cells: int) {
     let k = corner * 8;
     var key = 0;
-    for (let i in 0..2) { key = key * (CELLS + 1) + max(0, min(CELLS, floor((double(m.corners[k + i]) + m.reach) / size))); }
+    for (let i in 0..2) { key = key * (cells + 1) + max(0, min(cells, floor((double(m.corners[k + i]) + m.reach) / size))); }
     let side = vec(double(m.corners[k + 3]), double(m.corners[k + 4]), double(m.corners[k + 5]));
     let a = vec(abs(side.x), abs(side.y), abs(side.z));
     let way = if (a.x >= a.y && a.x >= a.z) (if (side.x > 0) 0 else 1) else if (a.y >= a.z) (if (side.y > 0) 2 else 3) else if (side.z > 0) 4 else 5;
@@ -73,8 +73,10 @@ private method(int) keyOf(m: Model, corner: int, size: double) {
 
 test "une boule garde sa forme avec bien moins de triangles" {
     let m = ballModel();
-    let s = simpler(m);
+    let s = simpler(m, 8);
     check(s.counts.length == 1 && s.counts[0] > 300 && s.counts[0] * 3 < m.faces.length);
+    let less = simpler(m, 4);
+    check(less.counts[0] > 100 && less.counts[0] * 3 < s.counts[0]);
     check(s.faces.length == s.counts[0]);
     // Ses coins sont toujours sur la boule, de tous les côtés.
     var low = vec(9, 9, 9);
@@ -89,6 +91,6 @@ test "une boule garde sa forme avec bien moins de triangles" {
 }
 
 test "un modèle déjà simple reste comme il est" {
-    let s = simpler(cubeModel());
+    let s = simpler(cubeModel(), 8);
     check(s.counts == [0] && s.faces.length == 0);
 }

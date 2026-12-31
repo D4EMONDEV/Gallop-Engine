@@ -46,7 +46,10 @@ abstract class Component {
         owner = e;
     }
     method leave() { owner = null; }
-    method begin() { if (!hasStarted) { hasStarted = true; start(); } }
+
+    // Prend-il part au jeu en ce moment ?
+    method(bool) isPlaying() { return isActive && (if (let e = owner) !e.isGone else false); }
+    method begin() { if (!hasStarted && isPlaying()) { hasStarted = true; start(); } }
 }
 
 // Un composant dont le jeu n'a plus la classe. L'éditeur garde ce qu'il contenait.
@@ -67,6 +70,10 @@ class Entity {
     private weak var holder: Entity? = null;
     private let held: Entity[] = [];
     private let parts: Component[] = [];
+    private var known: Pose = Pose { };     // sa dernière pose, et ce qui l'a donnée : la plupart des objets ne bougent pas
+    private var knownPlace: Vec3 = Vec3 { };
+    private var knownTurn: Vec3 = Vec3 { };
+    private var knownSize: Vec3 = Vec3 { x: 1, y: 1, z: 1 };
 
     constructor(home: World, id: int, name: string, place: Vec3) {
         this.home = home;
@@ -83,6 +90,7 @@ class Entity {
     method(T) add<T>(part: T) {
         part.join(this);
         parts.push(part);
+        home?.change();
         return part;
     }
 
@@ -97,6 +105,7 @@ class Entity {
     // Met ce composant à la place de celui de ce rang ; null le retire.
     method replace(rank: int, part: Component?) {
         parts[rank].leave();
+        home?.change();
         if (part == null) { parts.removeAt(rank); return; }
         part.join(this);
         parts[rank] = part;
@@ -119,7 +128,15 @@ class Entity {
 
     // --- Où il est ---
 
-    method(Pose) ownPose() { return posed(place, turn, size); }
+    method(Pose) ownPose() {
+        if (place != knownPlace || turn != knownTurn || size != knownSize) {
+            known = posed(place, turn, size);
+            knownPlace = place;
+            knownTurn = turn;
+            knownSize = size;
+        }
+        return known;
+    }
 
     // Dans le monde, une fois placé et tourné par tous ceux qui le portent.
     method(Pose) pose() { return if (let h = holder) h.pose().of(ownPose()) else ownPose(); }
@@ -145,10 +162,6 @@ class Entity {
         isGone = true;
         if (let w = home) { w.hasGone = true; }
     }
-
-    // Un composant peut en ajouter ou en retirer pendant ce temps : on suit une copie.
-    method begin() { for (let p in parts.copy()) { if (p.isActive && !isGone) { p.begin(); } } }
-    method step(seconds: double) { for (let p in parts.copy()) { if (p.isActive && !isGone) { p.update(seconds); } } }
 
     // --- Pour World ---
 
@@ -189,6 +202,13 @@ class Kind {
     method(Component) make() { return read(parseJson("{}")); }
 }
 
+// Tous les composants d'une classe.
+private interface Kept { }
+private class Group<T> implements Kept {
+    let parts: T[] = [];
+    let same: Component[] = [];             // les mêmes ; T peut être une interface, qui ne dit pas si le composant joue
+}
+
 // Ce qui est écrit d'une scène.
 private struct SavedPart { kind: string; data: Json; }
 private struct SavedEntity { id: int; name: string; place: Vec3 = Vec3 { }; turn: Vec3 = Vec3 { }; size: Vec3 = Vec3 { x: 1, y: 1, z: 1 }; parts: SavedPart[] = []; children: SavedEntity[] = []; }
@@ -201,8 +221,11 @@ class World {
     var hasGone: bool = false;
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
     var hear: ((string) => void)? = null;   // qui écoute ce que disent les composants
-    private let roots: Entity[] = [];
+    private var roots: Entity[] = [];
     private var flat: Entity[]? = null;     // tous les objets, chacun avant ceux qu'il porte
+    private var running: Component[]? = null;       // et tous leurs composants, dans le même ordre
+    private let groups: Kept[] = [];        // ceux de chaque classe que l'on a demandée
+    private let named: Entity[string] = []; // les objets que l'on a cherchés par leur nom
     private let kinds: Kind[] = [];
     private var lastId: int = 0;
     private var next: string? = null;       // la scène demandée par un composant
@@ -224,12 +247,17 @@ class World {
     method(Entity) add(name: string, place: Vec3) { return add(name, place, null); }
     method(Entity) add(name: string, place: Vec3, parent: Entity?) {
         let e = Entity(this, freshId(), name, place);
-        put(e, parent, null);
+        settle(e, parent, null);
         return e;
     }
 
-    // Le premier objet qui porte ce nom.
-    method(Entity?) find(name: string) { return all().find(e => e.name == name && !e.isGone); }
+    // Le premier objet qui porte ce nom. Le chercher à chaque pas ne coûte rien : le monde le retient.
+    method(Entity?) find(name: string) {
+        if (let e = named[name]) { if (!e.isGone && e.name == name) { return e; } }
+        let e = all().find(x => !x.isGone && x.name == name);
+        if (e != null) { named[name] = e; }
+        return e;
+    }
     method(Entity?) find(id: int) { return all().find(e => e.id == id); }
 
     // Ceux que personne ne porte.
@@ -248,26 +276,56 @@ class World {
         for (let c in e.children()) { gather(c, list); }
     }
 
-    // Tous les composants de cette classe : world.every<Solid>().
+    // Tous leurs composants, dans le même ordre. À ne pas changer.
+    method(Component[]) components() {
+        if (let known = running) { return known; }
+        let list: Component[] = [];
+        for (let e in all()) { list.pushAll(e.all()); }
+        running = list;
+        return list;
+    }
+
+    // Tous les composants de cette classe, ou qui suivent cette interface : world.every<Solid>().
     method(T[]) every<T>() {
+        let g = groupOf<T>();
         let found: T[] = [];
-        for (let e in all()) {
-            if (e.isGone) { continue; }
-            for (let p in e.all()) { if (p.isActive && p is T(t)) { found.push(t); } }
-        }
+        for (let i, p in g.same) { if (p.isPlaying()) { found.push(g.parts[i]); } }
         return found;
+    }
+
+    // De même, avec ceux qui ne servent pas en ce moment. Rien n'est recopié : à ne pas changer.
+    method(T[]) group<T>() { return groupOf<T>().parts; }
+
+    private method(Group<T>) groupOf<T>() {
+        for (let g in groups) { if (g is Group<T>(known)) { return known; } }
+        let g = Group<T> { };
+        for (let p in components()) { if (p is T(t)) { g.parts.push(t); g.same.push(p); } }
+        groups.push(g);
+        return g;
+    }
+
+    // Un objet ou un composant arrive ou s'en va : ce que l'on savait ne vaut plus. Qui suivait une de ces listes finit son tour avec l'ancienne.
+    method change() {
+        flat = null;
+        running = null;
+        if (groups.length > 0) { groups.clear(); }
+        if (named.length > 0) { named.clear(); }
     }
 
     // Le donne à porter à cet objet, ou à personne, à ce rang parmi les autres. Il garde sa place par rapport à celui qui le porte.
     method put(e: Entity, parent: Entity?, rank: int?) {
         take(e);
-        if (parent != null) { parent.hold(e, rank); } else { roots.insert(rank ?? roots.length, e); }
-        flat = null;
+        settle(e, parent, rank);
+    }
+
+    private method settle(e: Entity, parent: Entity?, rank: int?) {
+        if (parent != null) { parent.hold(e, rank); } else if (rank != null) { roots.insert(rank, e); } else { roots.push(e); }
+        change();
     }
 
     private method take(e: Entity) {
         if (let p = e.parent()) { p.drop(e); } else if (let i = roots.indexOf(e)) { roots.removeAt(i); }
-        flat = null;
+        change();
     }
 
     // Le retire tout de suite, avec ceux qu'il porte. Pendant le jeu, un composant écrit plutôt entity().remove().
@@ -284,16 +342,24 @@ class World {
     // --- Le jeu ---
 
     // Fait commencer les composants qui n'ont pas commencé : tous connaissent alors le monde entier, avant le premier pas et la première image.
-    method begin() { for (let e in all()) { if (!e.isGone) { e.begin(); } } }
+    method begin() { for (let p in components()) { p.begin(); } }
 
     method update(seconds: double) {
         begin();
-        for (let e in all()) { if (!e.isGone) { e.step(seconds); } }        // un objet ajouté pendant ce pas attend le suivant
-        if (hasGone) {
-            hasGone = false;
-            for (let e in all().filter(x => x.isGone)) { delete(e); }
-        }
+        for (let p in components()) { if (p.isPlaying()) { p.update(seconds); } }       // un composant ajouté pendant ce pas attend le suivant
+        if (hasGone) { sweep(); }
         if (let s = next) { next = null; load(folder + s); }
+    }
+
+    // Retire tous ceux qui sont partis pendant ce pas.
+    private method sweep() {
+        hasGone = false;
+        for (let e in all().filter(x => x.isGone)) {
+            if (let p = e.parent()) { p.drop(e); }
+            e.forget();
+        }
+        roots = roots.filter(e => !e.isGone);
+        change();
     }
 
     // Passe à cette scène à la fin de ce pas de jeu : world().open("scenes/niveau 2.json").
@@ -346,7 +412,7 @@ class World {
     method(string) textOf(e: Entity) { return toJson(saved(e)); }
     method(Entity) fromText(text: string, parent: Entity?, rank: int?, isCopy: bool) {
         let e = made(fromJson<SavedEntity>(text), isCopy);
-        put(e, parent, rank);
+        settle(e, parent, rank);
         return e;
     }
 
@@ -362,9 +428,8 @@ class World {
             for (let e in s.entities) { lastId = max(lastId, highest(e)); }
             let read = s.entities.map(e => made(e, false));
             for (let e in roots) { e.forget(); }
-            roots.clear();
-            roots.pushAll(read);
-            flat = null;
+            roots = read;
+            change();
             sky = s.sky;
         } catch (e: JsonError) {
             throw EngineError { message: "cette scène ne se lit pas : ${e.message}" };

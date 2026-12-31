@@ -21,6 +21,7 @@ class View {
     private let tube: Model = tubeModel();
     private let horn: Model = hornModel();
     private let sheet: Model = sheetModel();
+    private var before: Item[] = [];        // ce que montrait l'image d'avant
 
     constructor(front: Front) {
         this.front = front;
@@ -32,18 +33,13 @@ class View {
         if (width < 1 || height < 1) { return; }
         let sky = world.sky;
         let f = Frame { camera: camera, time: clock() - start, hasSky: sky.isReal, background: sky.color, sun: sky.sun(), hasShadows: sky.hasShadows,
-            ambient: sky.ambient, fog: sky.fog, halo: sky.halo, exposure: sky.exposure };
-        for (let e in world.all()) {
-            if (e.isGone) { continue; }
-            for (let p in e.all()) {
-                if (!p.isActive) { continue; }
-                match (p) {
-                    Shape(shape) => add(f, e, shape);
-                    Figure(figure) => add(f, e, figure);
-                    Lamp(l) => f.lights.push(Light { place: e.worldPlace(), power: l.power, color: l.color, reach: l.reach, way: l.way(), beam: l.beam, hasShadows: l.hasShadows });
-                    else => { }
-                }
-            }
+            ambient: sky.ambient, fog: sky.fog, halo: sky.halo, exposure: sky.exposure, spare: before };
+        before = f.items;
+        for (let s in world.group<Shape>()) { if (s.isPlaying()) { add(f, s.entity(), s); } }
+        for (let m in world.group<Figure>()) { if (m.isPlaying()) { add(f, m.entity(), m); } }
+        for (let l in world.group<Lamp>()) {
+            if (!l.isPlaying()) { continue; }
+            f.lights.push(Light { place: l.entity().worldPlace(), power: l.power, color: l.color, reach: l.reach, way: l.way(), beam: l.beam, hasShadows: l.hasShadows });
         }
         if (isEditing) {
             let size = 300;
