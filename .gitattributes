@@ -1,0 +1,6 @@
+# GitHub prend les fichiers .gp pour du Gnuplot, et ne connaît pas encore Gallop : la barre des langages est laissée vide.
+* -linguist-detectable
+*.gp linguist-language=Gallop
+
+# Les mêmes octets partout : sans cela, git changerait les fins de ligne en arrivant sous Windows.
+* -text

@@ -4,7 +4,11 @@ Un moteur de jeu en 3D et son éditeur, entièrement en [Gallop](https://github.
 
 ![L'éditeur : les objets à gauche, la scène au milieu, les réglages d'une pièce à droite, les fichiers en bas](docs/images/editeur.png)
 
+Il faut [Gallop](https://github.com/D4EMONDEV/Gallop-Language), plus récent que la 0.3.0, et un pilote de carte graphique qui connaît Vulkan 1.3.
+
 ```bash
+git clone https://github.com/D4EMONDEV/Gallop-Engine
+cd Gallop-Engine
 gallop run
 ```
 
@@ -121,7 +125,7 @@ Un composant connaît son objet par `entity()`, le monde par `world()` : `world(
 
 ## Sous Windows
 
-Tout se fait pareil. Il faut Gallop pour Windows, un pilote de carte graphique qui connaît Vulkan 1.3, et rien d'autre : `SDL3.dll`, dont le moteur se sert, est ici, et chaque nouveau jeu en reçoit une copie.
+Tout se fait pareil, sans rien installer de plus : `SDL3.dll`, dont le moteur se sert, est ici, et chaque nouveau jeu en reçoit une copie.
 
 Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images et ses modèles, dans le même dossier. Le jeu d'exemple y dessine exactement la même
 image. Tout cela a été essayé sous Wine, pas encore sur un vrai Windows.
