@@ -37,7 +37,7 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
    plus simplement. Les matières réalistes, la lumière du ciel, le brouillard, le halo et les bords lissés y étaient déjà. Il reste, pour égaler Devex : l'ombre douce dans les recoins, et des couleurs réglées comme au cinéma.
 3. **La physique.** Boîtes, boules, capsules et décors qui tombent, roulent et s'empilent ; articulations, rayons, zones. En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. C'est l'étape qui
    éprouvera le plus la vitesse de Gallop.
-4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. L'interface et l'éditeur de code sont faits ; il reste le pas à pas, des courbes, et des essais dans l'éditeur.
+4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. L'interface, l'éditeur de code et le pas à pas sont faits ; il reste des courbes, et des essais dans l'éditeur.
 5. **Animation, sons, particules.** Mélanger des animations, un son placé dans l'espace, du feu et de la fumée.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
@@ -67,7 +67,7 @@ Dans l'ordre, chaque pas laissant un éditeur qui marche :
 4. **Les fichiers en images**, le journal, les erreurs, les mesures, et le champ qui cherche partout. Fait le 31 décembre 2026. Les images des fichiers se dessinent à part, par une tâche qui a son propre lien vers la carte graphique :
    l'éditeur n'attend jamais, et un fichier qui change refait aussi l'image de tous ceux qui s'en servent.
 5. **L'éditeur de code**, branché sur `gallop lsp`. Fait le 31 décembre 2026.
-6. **Le pas à pas**, une fois que `gallop debug` peut être joint par un programme en Gallop, puis sous Windows.
+6. **Le pas à pas.** Fait le 31 décembre 2026, sous Linux et sous Windows.
 
 ### Le jeu dans son programme
 
@@ -91,7 +91,7 @@ On écrit le jeu en Gallop sans quitter le moteur.
 
 ![Le code au milieu, le pas à pas en bas, et les réglages de l'objet toujours à droite](images/interface-code.png)
 
-Fait le 31 décembre 2026, sauf le pas à pas :
+Fait le 31 décembre 2026 :
 
 - **Il parle à `gallop lsp`**, le même serveur que dans VS Code : fautes et corrections, complétion, aller à la définition, renommer. Rien à réécrire, et toute amélioration de Gallop profite aux deux. Il répond en 60 ms environ, dans un
   jeu qui importe tout le moteur ; l'éditeur ne l'attend jamais, et la faute suit son mot quand le texte bouge entre-temps.
@@ -99,8 +99,9 @@ Fait le 31 décembre 2026, sauf le pas à pas :
 - **La longueur d'un code ne compte pas** : seules les lignes que l'on voit se dessinent, et une lettre tapée ne recolore que ce qui la suit. En 1440 × 860, une image prend 4 ms
   avec 50 lignes comme avec 10 000, et 5 ms quand on tape. `gallop run benchmarks/code.gp` refait ces mesures.
 - **Aucun gros paquet, aucune bibliothèque** : le texte, ses couleurs, la page et le dialogue tiennent en 2 300 lignes, essais compris, dans `editor/code/`, et ne servent qu'à lui.
-- **Le débogueur** s'arrête à une ligne et montre les valeurs à côté du code. Deux choses manquent à Gallop pour cela : `gallop debug` n'attend l'éditeur qu'à une adresse qu'un programme en Gallop ne sait pas ouvrir, et il n'existe pas
-  sous Windows.
+- **Le pas à pas** s'arrête à une ligne et montre les valeurs à côté du code. C'est `gallop debug`, le même que dans VS Code : il lance le jeu, et rejoint l'éditeur par un port de l'ordinateur ; le jeu, lui, continue de parler à l'éditeur
+  comme d'habitude. Il a fallu pour cela que Gallop change : il ne se laissait joindre que par une adresse qu'un programme en Gallop ne sait pas ouvrir, et n'existait pas sous Windows.
+- **Rien n'attend le débogueur** : un arrêt demande cinq questions à la suite (où, par quels appels, quels noms, ce qu'ils contiennent, ce que l'on surveille), et l'éditeur continue de se dessiner entre deux réponses.
 - **Un arrêt du débogueur ne touche que le jeu**, qui tourne dans son propre programme : c'est fait.
 
 ## L'API de jeu

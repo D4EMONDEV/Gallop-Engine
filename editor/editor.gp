@@ -6,6 +6,7 @@ import core;
 import editor.bar;
 import editor.code.codes;
 import editor.code.page;
+import editor.code.tracker;
 import editor.doc;
 import editor.docks;
 import editor.faults;
@@ -20,16 +21,19 @@ import editor.panels;
 import editor.play;
 import editor.project;
 import editor.stage;
+import editor.steps;
 import editor.things;
 import maths.space;
 import platform.screen;
 import platform.system;
+import platform.wire;
 import runtime.aim;
 import runtime.kinds;
 import scene;
 
 private let CHECK = 0.5;                    // tous les combien regarder si une source a changé, en secondes
 private let RESCUE = 20;                    // et mettre à l'abri ce qui n'est pas enregistré
+private let GRACE = 2.0;                    // combien de temps gallop a pour ranger après un jeu suivi pas à pas
 private let WAIT = 0.009;                   // combien de temps une image attend celle du jeu, avant de montrer celle d'avant
 
 // Ce que l'éditeur garde d'une fois à l'autre.
@@ -41,7 +45,12 @@ struct Session {
     codes: SavedPage[] = [];                // les onglets de code,
     code: string = "";                      // celui que l'on voyait, s'il était devant la scène,
     letters: double = 13;                   // et la taille de leurs lettres
+    stops: SavedStop[] = [];                // les points d'arrêt,
+    watched: string[] = [];                 // et ce que l'on surveille quand le jeu y est
 }
+
+// Un jeu suivi pas à pas que l'on vient d'arrêter : gallop efface encore ce qu'il avait construit.
+private struct Leaving { play: Play; wire: Wire; until: double; }
 
 class Editor {
     let screen: Screen;
@@ -67,6 +76,7 @@ class Editor {
     var isPaused: bool = false;
     let faults: Faults = Faults { };        // les erreurs de la dernière construction, ou de la dernière partie
     private let meter: Meter = Meter { };
+    private let steps: Steps = Steps { };
     let bar: Bar = Bar { };
     private let things: Things = Things { };
     private let inspector: Inspector = Inspector { };
@@ -80,7 +90,10 @@ class Editor {
     private var dates: string = "";         // celles des sources
     private var building: Task<int>? = null;
     private var isBuilt: bool = false;      // le jeu construit est celui des sources d'aujourd'hui
-    private var isWaiting: bool = false;    // on veut jouer dès qu'il le sera
+    private var isWaiting: bool = false;    // on veut jouer dès qu'il le sera,
+    private var wantsSteps: bool = false;   // et pas à pas, même sans point d'arrêt
+    private var haltedPage: Page? = null;   // le code où le jeu s'est arrêté, quand on regardait le jeu : on y revient ensuite
+    private var leaving: Leaving[] = [];
     private var rescued: int = 0;           // combien de changements étaient déjà à l'abri
     private var rescueAt: double = 0;
     private var isQuitting: bool = false;
@@ -491,8 +504,12 @@ class Editor {
             before = from;
         }
         let text = world.copyText();
-        writeFile(folder + ".engine/play.json", text);
-        try { play = Play(gameOf(root()), root(), ".engine/play.json", text, ui.front, w => known.prepare(w, folder)); } catch (e: EngineError) { note(e.message, true); return; }
+        let scene = ".engine/play.json";
+        writeFile(folder + scene, text);
+        let isStepped = wantsSteps || codes.tracker.stops.any(s => s.isOn);
+        wantsSteps = false;
+        let args = if (isStepped) codes.tracker.begin(scene) else ["--editor", scene];
+        try { play = Play(if (isStepped) "gallop" else gameOf(root()), args, root(), text, ui.front, w => known.prepare(w, folder)); } catch (e: EngineError) { codes.tracker.end(); note(e.message, true); return; }
         world = play!.world;
         beforeCode = codes.front;
         codes.front = null;
@@ -505,17 +522,72 @@ class Editor {
         screen.hold(stage.isGame);
     }
 
+    // Joue en le suivant pas à pas, qu'il y ait des points d'arrêt ou non.
+    method(bool) isLeaving() { return leaving.length > 0; }
+    method launchSteps() { stop(); wantsSteps = true; launch(); }
+
     method(bool) isWaitingToPlay() { return isWaiting; }
     method(bool) isBuilding() { return building != null; }
 
     method stop() {
         isWaiting = false;
+        wantsSteps = false;
         if (!isRunning()) { return; }
+        if (let w = codes.tracker.end()) { leaving.push(Leaving { play: play!, wire: w, until: clock() + GRACE }); }
+        haltedPage = null;
         play = null;
         world = doc.world;
         screen.hold(false);
         if (let d = before) { before = null; if (docs.contains(d)) { show(d); } }
         if (let p = beforeCode) { beforeCode = null; if (codes.pages.contains(p)) { codes.front = p; } }
+    }
+
+    // --- Le pas à pas ---
+
+    // Le jeu vient de s'arrêter dans son code.
+    method halted() {
+        let c = codes.tracker.current() ?? return;
+        docks.show(Panel.Steps);
+        let wasInGame = codes.front == null;
+        see(c);
+        if (wasInGame) { haltedPage = codes.front; }
+    }
+    // Montre où en est cet appel.
+    method see(c: Call) {
+        if (codes.front == null || codes.front!.path != c.path) { codes.open(this, c.path, 0); }
+        screen.hold(false);
+        if (let p = codes.front) { if (p.path == c.path) { p.see(c.line); } }
+    }
+    method resumeGame() { codes.tracker.go(); }
+
+    // Suit le jeu ; et quand il reprend pour de bon, le montre de nouveau si c'est lui que l'on regardait.
+    private method follow() {
+        let t = codes.tracker;
+        t.watch(this);
+        if (leaving.length > 0) { leaving = leaving.filter(l => l.play.isRunning() && clock() < l.until); }
+        let p = play ?? return;
+        p.hold(t.state is Halted or Starting);
+        if (haltedPage != null && t.isAway()) {
+            if (codes.front == haltedPage) { codes.front = null; screen.hold(stage.isGame); }
+            haltedPage = null;
+        }
+    }
+
+    // Ce que l'on peut faire de ce point d'arrêt.
+    method askStop(s: Stop, x: double, y: double) {
+        let t = codes.tracker;
+        let change = () => { s.isOn = true; t.place(s.path); };
+        let items = [Item { name: if (s.isOn) "Ne plus s'y arrêter" else "S'y arrêter de nouveau" }, Item { name: "Seulement si..." }, Item { name: "Écrire dans le journal..." }];
+        if (s.condition != "" || s.words != "") { items.push(Item { name: "S'y arrêter à chaque fois" }); }
+        items.push(Item { name: "" });
+        items.push(Item { name: "Enlever" });
+        ui.menu(x, y, 210, items, i => {
+            if (i == 0) { s.isOn = !s.isOn; t.place(s.path); }
+            else if (i == 1) { askName("Le jeu ne s'y arrête que si c'est vrai", "speed > 100", s.condition, "D'accord", c => { s.condition = c; s.words = ""; change(); }); }
+            else if (i == 2) { askName("Ce qu'il écrit en passant, sans s'arrêter", "vitesse : {speed}", s.words, "D'accord", w => { s.words = w; s.condition = ""; change(); }); }
+            else if (i == items.length - 1) { t.remove(s); }
+            else { s.condition = ""; s.words = ""; change(); }
+        });
     }
 
     // Demande au jeu son image pour ce cadre, et montre la dernière. `eye` : la caméra de l'éditeur, ou null pour l'œil du joueur.
@@ -524,7 +596,8 @@ class Editor {
         if (eye == null && !ui.isWriting()) { p.hear(ui.input, (ui.x - a.x) * k, (ui.y - a.y) * k); } else { p.hearNothing(); }
         p.ask(round(a.width * k), round(a.height * k), k, if (isPaused) 0 else elapsed, eye, doc.chosen);
         p.draw(round(a.x * k), round(a.y * k));
-        if (let t = p.silence()) { Stage.hint(ui, a.aboveBottom(34), "Le jeu ne répond pas depuis ${floor(t)} secondes. F5 l'arrête."); }
+        if (codes.tracker.isHalted()) { Stage.hint(ui, a.aboveBottom(34), "Le jeu est arrêté dans son code. F5 le reprend."); }
+        else if (let t = p.silence()) { Stage.hint(ui, a.aboveBottom(34), "Le jeu ne répond pas depuis ${floor(t)} secondes. F5 l'arrête."); }
     }
 
     // On regarde un code pendant le jeu : il continue sans que l'on voie ses images.
@@ -541,17 +614,22 @@ class Editor {
     // Ce que le jeu écrit va dans le journal ; et s'il s'arrête, on revient à la scène.
     private method listen() {
         let p = play ?? return;
-        let isOver = !p.isRunning();
+        let isOver = !p.isRunning() || codes.tracker.isOver;
         p.read(0);
         for (let s in p.said) { note(s, false); }
         p.said.clear();
         let said = p.complaints().join("\n");
-        if (said != "") { note(said, true); wrong += said + "\n"; wrongAt = clock(); }
+        if (said != "") {
+            // Le panneau « Pas à pas » montre déjà la faute : le journal ne passe pas devant.
+            if (codes.tracker.isOn() && !isOver) { notes.add(said, true); } else { note(said, true); }
+            wrong += said + "\n";
+        }
+        if (said != "" || p.isHeld && wrong != "") { wrongAt = clock(); }
         if (!isOver) { return; }
         // La faute s'écrit un peu avant que le programme ne finisse : elle a pu arriver à l'image d'avant.
         let isWrong = clock() - wrongAt < 1;
-        if (isWrong) { faults.all.pushAll(faultsIn(wrong)); docks.show(Panel.Faults); }
         note(if (isWrong) "Le jeu s'est arrêté sur cette faute. La scène n'a pas changé." else "Le jeu s'est arrêté.", isWrong);
+        if (isWrong) { faults.all.pushAll(faultsIn(wrong)); docks.show(Panel.Faults); }
         stop();
     }
 
@@ -665,7 +743,7 @@ class Editor {
         createFolder(folder + ".engine");
         doc.camera = stage.camera;
         writeFile(folder + ".engine/session.json", toJson(Session { docs: docs.filter(d => d.path != "" || d.isChanged).map(d => d.saved(hasContent)), shown: docs.indexOf(doc) ?? 0,
-            docks: docks.state(), panels: PANELS.length, codes: codes.state(hasContent), code: codes.front?.path ?? "", letters: codes.size }));
+            docks: docks.state(), panels: PANELS.length, codes: codes.state(hasContent), code: codes.front?.path ?? "", letters: codes.size, stops: codes.tracker.saved(), watched: codes.tracker.watched }));
         rescued = edits();
         rescueAt = clock() + RESCUE;
     }
@@ -701,6 +779,7 @@ class Editor {
         }
         if (s.shown < docs.length) { show(docs[s.shown]); }
         codes.size = s.letters;
+        codes.tracker.resume(s.stops, s.watched);
         codes.resume(this, s.codes);
         codes.front = codes.pages.find(p => p.path == s.code);
     }
@@ -775,12 +854,14 @@ class Editor {
         }
         stop();
         keep(false);
+        while (leaving.length > 0) { sleep(0.01); leaving = leaving.filter(l => l.play.isRunning() && clock() < l.until); }
     }
 
     method frame() {
         let until = clock() + WAIT;
         codes.compare(this);
         watch();
+        follow();
         if (!isLazy && !isRunning()) { fileList.pictures.watch(files); }
         listen();
         rescue();
@@ -806,6 +887,7 @@ class Editor {
                 Journal => notes.draw(this, a, head);
                 Faults => faults.draw(this, a);
                 Meter => meter.draw(this, a);
+                Steps => steps.draw(this, a);
             }
         });
         bar.draw(this, all.atTop(44));
@@ -858,7 +940,14 @@ class Editor {
     private method keys() {
         let input = ui.input;
         if (input.wasPressed(Key.F12)) { photo(); }
-        if (input.wasPressed(Key.F5)) { if (isRunning()) { stop(); } else { launch(); } return; }
+        if (input.wasPressed(Key.F5)) {
+            if (codes.tracker.isHalted() && !input.isDown(Key.Shift)) { resumeGame(); } else if (isRunning()) { stop(); } else { launch(); }
+            return;
+        }
+        if (codes.tracker.isHalted() && !ui.hasPopup()) {
+            if (input.wasTyped(Key.F10)) { codes.tracker.over(); return; }
+            if (input.wasTyped(Key.F11)) { if (input.isDown(Key.Shift)) { codes.tracker.out(); } else { codes.tracker.into(); } return; }
+        }
         if (!screen.isHolding() && !ui.isWriting() && input.isDown(Key.Control) && input.wasPressed(Key.K)) { bar.find(this); return; }
         let isControl = input.isDown(Key.Control) && !input.isDown(Key.Alt);
         if (isControl && input.wasPressed(Key.S) && !ui.hasPopup()) { save(); return; }
@@ -1001,6 +1090,7 @@ class Editor {
         // Son onglet n'a plus de quoi s'enregistrer.
         if (let d = docs.find(d => d.path == f)) { d.isChanged = false; if (docs.length > 1) { close(d); } else { d.path = ""; } }
         if (let p = codes.pages.find(p => p.path == f)) { p.isChanged = false; closeCode(p); }
+        codes.tracker.forget(f);
         if (fileList.picked == f) { fileList.picked = ""; }
         filesAt = 0;
         note("${f} est à la corbeille", false);

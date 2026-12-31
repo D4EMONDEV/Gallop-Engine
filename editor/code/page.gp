@@ -4,6 +4,7 @@ import editor.code.colors;
 import editor.code.finder;
 import editor.code.server;
 import editor.code.text;
+import editor.code.tracker;
 import editor.code.typing;
 import editor.editor;
 import editor.look;
@@ -13,6 +14,8 @@ import platform.input;
 private let PAD = 8.0;                      // au-dessus de la première ligne
 private let MAP = 88.0;                     // la largeur du plan, à droite,
 private let MAP_LINE = 2.5;                 // et la hauteur de ses lignes
+private let MOST_CHAINS = 8;                // combien de champs d'autres objets se montrent d'eux-mêmes quand le jeu est arrêté
+private let POINTS = 24.0;                  // à gauche des numéros, les points d'arrêt
 private let NEAR = 2;                       // combien de lignes restent visibles autour du curseur
 
 // Ce que la souris choisit en glissant : des caractères, des mots ou des lignes.
@@ -28,6 +31,9 @@ class Page {
     var isStale: bool = false;              // un autre programme l'a changé, et ce que l'on a tapé ici n'est pas enregistré
     private var saved: string[];            // ce que contient le fichier
     private let hasReturns: bool;           // ses lignes finissent comme celles de Windows
+    private let tracker: Tracker;
+    private let pills: string[][int] = [];              // ce que valent les noms d'une ligne, quand le jeu est arrêté là,
+    private var pillsOf: int[2] = [-1, -1];             // et de quel arrêt, dans quel texte
     let finder: Finder = Finder { };
     let cards: Cards = Cards { };
 
@@ -54,8 +60,9 @@ class Page {
     private var widestOf: int = -1;                     // de quel text.edits
     private var lineCopied: string = "";                // une ligne entière, copiée sans rien choisir
 
-    constructor(path: string, content: string, isLocked: bool) {
+    constructor(path: string, content: string, isLocked: bool, tracker: Tracker) {
         this.path = path;
+        this.tracker = tracker;
         this.isLocked = isLocked;
         let r = content.contains("\r\n");
         hasReturns = r;
@@ -75,7 +82,16 @@ class Page {
         let new = content.replace("\r\n", "\n");
         if (new == text.whole()) { return; }
         let caret = text.caret;
-        text.act("", () => { text.change(placeAt(0, 0), text.end(), new); });
+        // Seulement les lignes qui diffèrent : les points d'arrêt restent où ils sont.
+        let now = new.split("\n");
+        let old = text.lines;
+        let most = min(old.length, now.length) - 1;
+        var first = 0;
+        while (first < most && old[first] == now[first]) { first++; }
+        var last = 0;
+        while (last < most - first && old[old.length - 1 - last] == now[now.length - 1 - last]) { last++; }
+        let end = old.length - 1 - last;
+        text.act("", () => { text.change(placeAt(first, 0), placeAt(end, old[end].length), now.slice(first, now.length - last).join("\n")); });
         text.go(caret, false);
         settle();
     }
@@ -86,6 +102,7 @@ class Page {
         for (let c in text.news) {
             for (let i, m in marks) { marks[i].from = m.from.after(c); marks[i].to = m.to.after(c); }
             since.push(c);
+            tracker.follow(path, c);
         }
         text.news = [];
         isChanged = text.lines != saved;
@@ -121,6 +138,14 @@ class Page {
     method(double) letterWidth() { return cell; }
     method(double) letterSize() { return size; }
 
+    // Va au début de cette ligne ; le texte ne défile que si on ne la voyait pas.
+    method see(line: int) {
+        let at = text.fit(placeAt(line, 0));
+        let to = placeAt(at.line, indentOf(text.lines[at.line]));
+        let y = yOf(at.line);
+        if (y < view.y + tall || y > view.bottom() - tall * 3) { goTo(to, to); } else { text.go(to, false); isFocused = true; }
+    }
+
     // Montre cet endroit au milieu, et le choisit.
     method goTo(from: Place, to: Place) { text.choose(from, to); isCentred = true; isFocused = true; }
     method(double) offset() { return top; }
@@ -139,7 +164,7 @@ class Page {
         view = finder.draw(ed, this, view);
         let digits = max(3, "${text.lines.length}".length);
         let hasMap = view.width > 640 && text.lines.length > 20;
-        code = view.afterLeft(digits * cell + 34).beforeRight(if (hasMap) MAP + 14 else 14);
+        code = view.afterLeft(digits * cell + 26 + (if (text.isCode) POINTS else 8)).beforeRight(if (hasMap) MAP + 14 else 14);
         ui.put("code", code);
         if (hasKeys) { ui.listen(); keys(ed); }
         cards.watch(ed, this);
@@ -147,6 +172,7 @@ class Page {
         settle();
         slide();
         ui.within(view, () => paintLines(ui, hasKeys));
+        if (text.isCode && path != "components.gp") { points(ed); }
         bars(ui, hasMap);
         cards.draw(ed, this, view);
     }
@@ -182,7 +208,8 @@ class Page {
         }
         if (isOnCode(ui)) { ui.show(if (isControl && isOnLetter(ui)) Pointer.Hand else Pointer.Text); }
         let isPressed = !cards.has(ui.x, ui.y);
-        let numbers = area(view.x, view.y, code.x - view.x, view.height);
+        let before = if (text.isCode) POINTS else 0;
+        let numbers = area(view.x + before, view.y, code.x - view.x - before, view.height);
         if (isPressed && ui.wasClicked(view)) { isFocused = true; }
         // Une ligne entière, par son numéro.
         if (isPressed && ui.hold("lines", numbers) || ui.isHeld("lines")) {
@@ -277,6 +304,7 @@ class Page {
         if (input.wasPressed(Key.F3)) { finder.next(this, isShift); }
         if (input.wasPressed(Key.F8)) { nextMark(ed, isShift); }
         if (input.wasPressed(Key.F2)) { ed.codes.askRename(ed, this); }
+        if (input.wasPressed(Key.F9)) { togglePoint(ed, t.caret.line); }
         if (input.wasPressed(Key.Escape)) { if (finder.isOpen) { finder.isOpen = false; } else if (t.hasChosen()) { t.go(t.caret, false); } }
         if (isLocked) { return; }
         if (input.typed != "") {
@@ -339,6 +367,112 @@ class Page {
         clamp();
     }
 
+    // --- Le pas à pas ---
+
+    method togglePoint(ed: Editor, line: int) {
+        if (!text.isCode || path == "components.gp") { return; }
+        tracker.toggle(path, line, text.lines[line]);
+        if (ed.isRunning() && !tracker.isOn() && tracker.stopAt(path, line) != null) { ed.note("Relance le jeu pour qu'il s'arrête à ce point", false); }
+    }
+
+    // Un point d'arrêt : creux s'il ne sert pas en ce moment, avec un trait s'il a une condition, carré s'il ne fait qu'écrire.
+    static method dot(ui: Ui, x: double, y: double, s: Stop) {
+        let color = (if (s.problem != "") Ink.Faint else Ink.Bad).color();
+        if (s.words != "") { ui.box(area(x - 4.5, y - 4.5, 9, 9), color, 2); } else { ui.circle(x, y, 5.5, color); }
+        if (!s.isOn || s.problem != "") { if (s.words != "") { ui.box(area(x - 3, y - 3, 6, 6), Ink.Field.color(), 1); } else { ui.circle(x, y, 4, Ink.Field.color()); } }
+        else if (s.condition != "") { ui.rect(area(x - 2.5, y - 1, 5, 2), Ink.Text.color()); }
+    }
+
+    // Les points d'arrêt, à gauche des numéros. Un clic en met un, ou l'enlève.
+    private method points(ed: Editor) {
+        let ui = ed.ui;
+        let zone = view.atLeft(POINTS);
+        ui.put("points", zone);
+        ui.within(zone, () => { for (let s in tracker.stops) { if (s.path == path) {
+            dot(ui, zone.x + 13, yOf(s.line) + tall / 2, s);
+            if (s.problem != "") { ui.explain(area(zone.x, yOf(s.line), POINTS, tall), s.problem); }
+        } } });
+        if (!ui.isOver(zone) || ui.isBusy() || cards.has(ui.x, ui.y)) { return; }
+        ui.show(Pointer.Hand);
+        if (ui.y < yOf(0) || ui.y >= yOf(text.lines.length)) { return; }
+        let line = under(ui, true).line;
+        let s = tracker.stopAt(path, line);
+        if (s == null) { ui.circle(zone.x + 13, yOf(line) + tall / 2, 5.5, rgb(244, 112, 108, 90)); }
+        if (ui.wasClicked(zone)) { togglePoint(ed, line); }
+        if (ui.wasRightClicked(zone)) {
+            if (s == null) { togglePoint(ed, line); }
+            if (let now = tracker.stopAt(path, line)) { ed.askStop(now, ui.x, ui.y); }
+        }
+    }
+
+    // Le jeu est arrêté là : la ligne ressort, et ce que valent ses noms s'écrit derrière.
+    private method paintHalt(ui: Ui, down: double) {
+        let c = tracker.current() ?? return;
+        if (c.path != path || c.line >= text.lines.length) { return; }
+        let isLast = tracker.call == 0 || !tracker.calls.slice(0, tracker.call).any(o => o.isOurs);
+        let isWrong = tracker.fault != "" && isLast;
+        let band = area(view.x + 4, yOf(c.line), code.right() - view.x - 4, tall);
+        ui.box(band, if (isWrong) rgb(98, 40, 46) else (if (isLast) Ink.Chosen else Ink.Raised).color(), 4);
+        if (pillsOf[0] != tracker.version || pillsOf[1] != text.edits) { pillsOf = [tracker.version, text.edits]; findPills(c.line); }
+        for (let line, all in pills) {
+            var x = xOf(placeAt(line, text.lines[line].length)) + 16;
+            for (let s in all) {
+                let b = area(x, yOf(line) + 2, ui.textWidth(s, size - 1.5, Face.Code) + 14, tall - 4);
+                ui.within(area(code.x, view.y, code.width, view.height), () => {
+                    ui.box(b, (if (line == c.line) Ink.Field else Ink.Chosen).color(), 8);
+                    ui.text(b.x + 7, yOf(line) + down + 1, s, size - 1.5, Ink.Blue.color(), Face.Code);
+                });
+                x = b.right() + 6;
+            }
+        }
+        if (isWrong) {
+            let x = xOf(placeAt(c.line, text.lines[c.line].length)) + 16 + (if (let all = pills[c.line]) all.map(s => ui.textWidth(s, size - 1.5, Face.Code) + 20).sum() else 0);
+            ui.label(area(x, yOf(c.line), max(0, code.right() - x - 6), tall), tracker.fault, NORMAL, Ink.Text.color());
+        }
+    }
+
+    // Chaque nom se montre une fois : à la dernière ligne qui s'en sert, entre le début de la méthode et celle où l'on est.
+    private method findPills(line: int) {
+        pills.clear();
+        let known: string[string] = [];
+        let learn = (v: Value) => { if (v.text != "" && v.text.length <= 28 && known[v.name] == null) { known[v.name] = v.brief(); } };
+        for (let v in tracker.values) { if (v.path != "static") { learn(v); } }
+        let own = tracker.values.find(v => v.path == "this");
+        if (own != null) { for (let v in own.parts) { learn(v); } }
+        var i = line;
+        let chains: string[] = [];
+        while (i >= 0) {
+            let l = text.lines[i];
+            var from = 0;
+            while (from < l.length) {
+                if (!isNamed(l[from])) { from++; continue; }
+                var to = from;
+                while (to < l.length && isNamed(l[to])) { to++; }
+                let name = l.substring(from, to);
+                // Le champ d'un autre objet : « entity().turn.y ».
+                let chain = if (to < l.length && l[to] == '.' || chains.length >= MOST_CHAINS) "" else expressionAt(l, from);
+                if (chain.contains(".") && !chain.startsWith("this.") && !chains.contains(chain) && !text.isQuoted(placeAt(i, from + 1))) { chains.push(chain); glance(chain, i); }
+                let isField = from > 0 && l[from - 1] == '.' && !l.substring(0, from).endsWith("this.");
+                if (let v = known[name]) {
+                    if (!isField && !text.isQuoted(placeAt(i, from + 1))) {
+                        known.remove(name);
+                        pill(i, "${name} = ${v}");
+                    }
+                }
+                from = to;
+            }
+            if (l.contains("method") || l.contains("constructor") || l.contains("destructor") || l.startsWith("test ")) { return; }
+            i--;
+        }
+    }
+
+    private method pill(line: int, s: string) { if (let all = pills[line]) { all.push(s); } else { pills[line] = [s]; } }
+    // Demande ce que vaut ce champ ; il se montrera à son tour, si l'on en est encore là.
+    private method glance(chain: string, line: int) {
+        let now = pillsOf;
+        tracker.read(chain, v => { if (let found = v) { if (pillsOf == now && found.text.length <= 28) { pill(line, "${chain.replace("entity().", "")} = ${found.brief()}"); } } });
+    }
+
     // --- Dessiner ---
 
     private static method(Ink) inkOf(p: Paint) { return match (p) { Plain => Ink.Text; Word => Ink.Blue; Type => Ink.Steel; Text => Ink.Good; Number => Ink.Yellow; Comment => Ink.Faint; }; }
@@ -356,6 +490,7 @@ class Page {
         let down = (tall - ui.textHeight(size, Face.Code)) / 2;
         let low = t.low();
         let high = t.high();
+        paintHalt(ui, down);
         for (let i in first..last) {
             let isNow = i == t.caret.line;
             let n = "${i + 1}";

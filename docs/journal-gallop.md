@@ -119,6 +119,8 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 63 | chaque projet télécharge ses paquets, même ceux qu'un autre a déjà | un jeu neuf attendait le registre avant de se construire, et ne se construisait pas sans Internet. L'éditeur lui recopie ceux du moteur ; Gallop, lui, ne garde rien d'un projet à l'autre |
 | 64 | la complétion proposait aussi ce qu'un paquet garde pour lui | dans un jeu, `ve` donnait `SavedDoc`, `leave`, `Server`, venus de l'éditeur. D'un paquet qui dit ce qu'il montre, par `shows`, elle ne propose plus que cela — **corrigé** |
 | 65 | un nom inconnu était expliqué par un nom « private » d'un paquet | « Je ne connais pas la méthode « between » » ajoutait « ce nom est « private » dans packages/maths/noise.gp », un hasard, alors que le jeu avait la sienne dans un autre fichier — **corrigé** |
+| 66 | `gallop debug` ne se laissait joindre que par une « socket unix » | un programme en Gallop, qui sait écouter sur un port, ne pouvait pas s'en servir ; et rien sous Windows — **corrigé** : `gallop debug --editor PORT`, sous les deux systèmes |
+| 67 | le débogueur n'appelle aucune méthode | `entity().turn.y` ne se lit pas ; l'éditeur le traduit donc en `owner.turn.y`, un champ qu'il connaît. Une méthode qui ne fait que rendre un champ pourrait se lire d'elle-même |
 
 ### Messages d'erreur qui pourraient aider davantage
 

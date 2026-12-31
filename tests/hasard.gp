@@ -2,11 +2,12 @@
 // GRAINES=5..20 GESTES=400 gallop test tests/hasard.gp en fait bien plus ; un échec dit la graine et les derniers gestes.
 import core;
 import editor.code.text;
+import editor.code.tracker;
 import platform.input;
 import runtime.kinds;
 import tests.robot;
 
-private let KEYS = [13, 27, 9, 8, 127, 0x4000003B, 0x4000004F, 0x40000050, 0x40000051, 0x40000052, 0x4000004A, 0x4000004D, 0x64, 0x74, 0x67, 0x66, 0x61, 0x7A];
+private let KEYS = [13, 27, 9, 8, 127, 0x40000042, 0x4000003B, 0x4000004F, 0x40000050, 0x40000051, 0x40000052, 0x4000004A, 0x4000004D, 0x64, 0x74, 0x67, 0x66, 0x61, 0x7A];
 private let WORDS = ["a", "piece", "Été", "3", "0", "-4,5", "1e9", "x/y", "\"", "niveau 2", "  ", "spin", "Spin", "..", "é\\n", "cube"];
 private let LETTERS = "zzzyydacxvvswk";
 
@@ -17,7 +18,7 @@ private class Monkey {
     constructor(r: Robot) { this.r = r; }
 
     private method(string?) place() {
-        let all = r.ed.ui.places!.keys().filter(k => !k.contains("(F5)"));      // jouer demande de construire le jeu : playing.gp s'en charge
+        let all = r.ed.ui.places!.keys().filter(k => !k.contains("(F5)") && !k.contains("er pas à pas"));      // jouer demande de construire le jeu : playing.gp s'en charge
         return if (all.length == 0) null else all.pick();
     }
     private method(double[2]) inside(name: string) { let a = r.at(name); return [a.x + random() * a.width, a.y + random() * a.height]; }
@@ -88,7 +89,7 @@ test "des gestes au hasard ne cassent rien" {
 // --- Dans un code ---
 
 private let BITS = ["a", "(", ")", "{", "}", "[", "\"", "'", "\\", "\${", "/", "*", "//", "/*", " ", ".", ",", ";", "é", "😀", "entity().", "let x = ", "spee", "class A { }", "un\ndeux\n\ttrois", "3.5", "vec("];
-private let MOVES = [13, 13, 9, 8, 8, 127, 27, 0x4000003B, 0x4000003C, 0x40000041, 0x4000004F, 0x40000050, 0x40000051, 0x40000052, 0x4000004A, 0x4000004D, 0x4000004B, 0x4000004E];
+private let MOVES = [13, 13, 9, 8, 8, 127, 27, 0x40000042, 0x4000003B, 0x4000003C, 0x40000041, 0x4000004F, 0x40000050, 0x40000051, 0x40000052, 0x4000004A, 0x4000004D, 0x4000004B, 0x4000004E];
 private let HELD = [0x400000E0, 0x400000E1, 0x400000E2];
 private let CODED = "zzzyyacxvvd//fhgw ";
 
@@ -119,6 +120,8 @@ private class Coder {
     method verify() {
         for (let p in r.ed.codes.pages) {
             let t = p.text;
+            let stops = r.ed.codes.tracker.stops.filter(s => s.path == p.path);
+            for (let s in stops) { if (s.line >= t.lines.length || stops.filter(o => o.line == s.line).length > 1) { throw EngineError { message: "un point d'arrêt est perdu, ligne ${s.line + 1} de ${p.path}" }; } }
             let before = t.whole();
             if (t.fit(t.caret) != t.caret || t.fit(t.anchor) != t.anchor) { throw EngineError { message: "le curseur est hors du texte : ${t.caret}" }; }
             for (let m in p.marks) { if (t.fit(m.from) != m.from || t.fit(m.to) != m.to) { throw EngineError { message: "une faute est hors du texte : ${m}" }; } }
@@ -154,4 +157,57 @@ private method hear(r: Robot, isTrue: bool) { if (!isTrue) { throw EngineError {
 test "ni dans un code" {
     let seeds = (getEnv("GRAINES") ?? "1..2").split("..").map(s => s.toInt()!);
     for (let seed in seeds[0]..seeds[1]) { scribble(seed, (getEnv("GESTES") ?? "200").toInt()!, seed % 2 == 0); }
+}
+
+// Un singe qui suit le jeu pas à pas : il avance, pose et enlève des points, déplie des valeurs, change le code, relance. À la fin, le jeu tourne encore.
+private let STEPS = [0x40000043, 0x40000043, 0x40000043, 0x40000044, 0x40000044, 0x4000003E, 0x40000042];
+private method track(seed: int, count: int) {
+    seedRandom(seed);
+    robot(r => {
+        let t = r.ed.codes.tracker;
+        let said: string[] = [];
+        let right = readFile(r.folder + "/spin.gp")!;
+        // Joue, avec un code juste.
+        let start = () => {
+            r.key(27);
+            r.key(27);
+            if (let p = r.ed.codes.pages.find(p => p.path == "spin.gp")) { p.take(right); }
+            r.ed.launchSteps();
+            hear(r, r.until(() => r.ed.isRunning()));
+        };
+        try {
+            r.opened("spin.gp", 9);
+            r.key(0x40000042);
+            for (let i in 1..count) {
+                if (!r.ed.isRunning()) { said.push("joue"); start(); }
+                let what = random(1..100);
+                if (what <= 60) {
+                    let k = STEPS.pick();
+                    let isShift = random(1..5) == 1;
+                    said.push("${if (isShift) "maj " else ""}touche ${k}");
+                    if (isShift) { r.with(0x400000E1, k); } else { r.key(k); }
+                } else if (what <= 85) {
+                    let all = r.ed.ui.places!.keys().filter(k => ["value ", "call ", "stop ", "points", "tab ", "Continuer", "Ligne ", "Entrer", "Sortir", "Surveiller", "Voir ", "menu "].copy().any(w => k.startsWith(w)));
+                    if (all.length > 0) { let n = all.pick(); said.push("clic ${n}"); if (random(1..4) == 1) { let a = r.at(n); r.rightClick(a.x + a.width / 2, a.y + a.height * random()); } else { r.tap(n); } }
+                } else if (what <= 95) { let w = ["a", "\n", "turns", "speed", "\"", ")"].pick(); said.push("tape ${w}"); if (w == "\n") { r.key(13); } else { r.type(w); } }
+                else { said.push("échap"); r.key(27); }
+                r.wait(random(1..6));
+                if (getEnv("SUIVRE") != null) { eprintln("${said.last()} → ${t.state} ${t.current()?.line ?? -1}"); }
+            }
+            r.key(27);
+            r.key(27);
+            for (let s in t.stops.copy()) { t.remove(s); }
+            if (!r.ed.isRunning()) { start(); }
+            hear(r, r.until(() => { if (t.isHalted()) { t.go(); } return t.state == Trip.Running && r.ed.play!.images > 0; }));
+            let from = r.ed.play!.images;
+            hear(r, r.until(() => { if (t.isHalted()) { t.go(); } return r.ed.play!.images > from + 3; }));
+            r.ed.stop();
+            hear(r, r.until(() => !r.ed.isLeaving()));
+        } catch (e: EngineError) { println("Graine ${seed} : ${said.slice(max(0, said.length - 25), said.length).join(" ; ")}"); throw e; }
+    });
+}
+
+test "ni en suivant le jeu pas à pas" {
+    let seeds = (getEnv("GRAINES") ?? "1..2").split("..").map(s => s.toInt()!);
+    for (let seed in seeds[0]..seeds[1]) { track(seed, (getEnv("GESTES") ?? "120").toInt()!); }
 }

@@ -2,6 +2,7 @@
 import editor.code.page;
 import editor.code.server;
 import editor.code.text;
+import editor.code.tracker;
 import editor.code.typing;
 import editor.editor;
 import editor.files;
@@ -26,6 +27,7 @@ class Codes {
     var front: Page? = null;                // celui de devant ; null : une scène, ou un modèle
     var size: double = 13;                  // celle des lettres
     let server: Server;
+    let tracker: Tracker;
     let problems: string[] = [];
     private let folder: string;
     private var compareAt: double = 0;      // quand regarder de nouveau si des fichiers ont changé
@@ -34,6 +36,7 @@ class Codes {
         this.folder = folder;
         let p = problems;
         server = Server(folder, s => p.push(s));
+        tracker = Tracker(folder);
     }
 
     // --- Ouvrir ---
@@ -53,9 +56,10 @@ class Codes {
         let old = pages.find(p => p.path == path);
         let p = old ?? {
             let text = readFile(wholeOf(path)) ?? { ed.note("Impossible de lire « ${path} »", true); return null; };
-            let new = Page(path, text, isWholePath(path) || path.startsWith("packages/") || path == "components.gp");
+            let new = Page(path, text, isWholePath(path) || path.startsWith("packages/") || path == "components.gp", tracker);
             new.date = dateOf(new);
             pages.push(new);
+            tracker.fit(path, new.text.lines.length);
             give new;
         };
         ed.showCode(p);
@@ -99,7 +103,10 @@ class Codes {
 
     // --- Un fichier change de nom, ou s'en va ---
 
-    method follow(from: string, to: string) { for (let p in pages) { if (p.path == from) { p.path = to; p.date = dateOf(p); } } }
+    method follow(from: string, to: string) {
+        tracker.rename(from, to);
+        for (let p in pages) { if (p.path == from) { p.path = to; p.date = dateOf(p); } }
+    }
     method(bool) hasUnsaved(files: string[]) { return pages.any(p => p.isChanged && files.contains(p.path)); }
 
     // --- Plusieurs fichiers à la fois ---
@@ -206,7 +213,7 @@ class Codes {
         for (let s in all) {
             let isHere = fileExists(wholeOf(s.path));
             if (!isHere && !s.isChanged) { continue; }
-            if (!isHere) { pages.push(Page(s.path, "", false)); }
+            if (!isHere) { pages.push(Page(s.path, "", false, tracker)); }
             let p = (if (isHere) open(ed, s.path, 0) else pages.last()) ?? continue;
             if (s.isChanged) {
                 p.take(s.content);

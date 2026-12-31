@@ -85,6 +85,28 @@ Un double clic sur un fichier `.gp`, un clic sur une erreur ou sur le nom d'un c
 | Ctrl + /, Ctrl + D, Alt + haut ou bas | mettre en commentaire, recopier la ligne, la déplacer |
 | Ctrl + molette | agrandir les lettres |
 
+### Avancer pas à pas
+
+![Le jeu est arrêté à la ligne 14 : ce que valent les noms, derrière la ligne et dans le panneau du bas](docs/images/steps.png)
+
+**Un clic à gauche du numéro d'une ligne** y pose un point rouge. Quand le jeu y arrive, il s'arrête, et l'on voit tout : par quels appels il est passé, ce que vaut chaque nom, ce qui vient de changer. On avance alors ligne par ligne.
+
+- **Seulement le code du jeu** : « Entrer » ne mène jamais dans le moteur, et à la fin d'une méthode que le moteur appelle, le jeu continue jusqu'au prochain point.
+- **Un clic droit sur un point** lui donne une condition, `turns == 3`, ou un message à écrire dans le journal, `vitesse : {speed}`, sans arrêter le jeu.
+- **La souris sur un nom** dit ce qu'il vaut. « Surveiller autre chose » garde sous les yeux ce que l'on veut, comme `entity().turn.y`.
+- **Une faute** arrête le jeu sur sa ligne, avant qu'il ne finisse : on voit donc d'où elle vient.
+- **Une boucle sans fin** se retrouve avec « Voir où il en est ».
+- On peut continuer d'écrire pendant ce temps : les points et l'arrêt suivent leurs lignes.
+
+| | |
+|---|---|
+| F9 | mettre un point ici, ou l'enlever |
+| F5, Maj + F5 | reprendre le jeu, l'arrêter |
+| F10 | la ligne suivante |
+| F11, Maj + F11 | entrer dans ce qu'appelle cette ligne, en sortir |
+
+Dès qu'il y a un point, F5 lance le jeu ainsi ; sans point, « Projet, Jouer pas à pas ». Le jeu va aussi vite que d'habitude : 7,6 ms par image au lieu de 7,5 dans `samples/premiere-salle`.
+
 Ce que l'on n'a pas enregistré se retrouve aussi à la prochaine ouverture. Qui préfère VS Code l'y ouvre par un clic droit sur le fichier, « Ouvrir dans un autre éditeur ».
 
 ## Écrire un jeu

@@ -5,11 +5,12 @@ import editor.panels;
 import platform.input;
 
 enum Panel {
-    Things, Settings, Files, Journal, Faults, Meter
+    Things, Settings, Files, Journal, Faults, Meter, Steps
 
-    method(string) title() { return match (this) { Things => "Scène"; Settings => "Réglages"; Files => "Fichiers"; Journal => "Journal"; Faults => "Erreurs"; Meter => "Mesures"; }; }
+    method(string) title() { return match (this) { Things => "Scène"; Settings => "Réglages"; Files => "Fichiers"; Journal => "Journal"; Faults => "Erreurs"; Meter => "Mesures"; Steps => "Pas à pas"; }; }
 }
-let PANELS = [Panel.Things, Panel.Settings, Panel.Files, Panel.Journal, Panel.Faults, Panel.Meter];
+// Dans l'ordre où l'éditeur les a appris : un nouveau s'ajoute au bout.
+let PANELS = [Panel.Things, Panel.Settings, Panel.Files, Panel.Journal, Panel.Faults, Panel.Meter, Panel.Steps];
 
 enum Side { Left, Right, Bottom }
 
@@ -18,7 +19,7 @@ struct Dock { side: Side; panels: Panel[]; shown: int; size: double; }
 
 private method(Dock[]) usual() {
     return [Dock { side: Side.Left, panels: [Panel.Things], shown: 0, size: 268 }, Dock { side: Side.Right, panels: [Panel.Settings], shown: 0, size: 330 },
-        Dock { side: Side.Bottom, panels: [Panel.Files, Panel.Journal, Panel.Faults, Panel.Meter], shown: 0, size: 222 }];
+        Dock { side: Side.Bottom, panels: [Panel.Files, Panel.Journal, Panel.Faults, Panel.Steps, Panel.Meter], shown: 0, size: 222 }];
 }
 
 private let GAP = 6.0;                      // entre deux panneaux
@@ -199,7 +200,7 @@ test "les panneaux se partagent la fenêtre, changent de côté, se ferment et r
     check(d.state()[1].panels == [Panel.Settings, Panel.Journal]);
     // Un côté vide laisse sa place à la scène.
     d.close(Panel.Things);
-    for (let p in [Panel.Files, Panel.Faults, Panel.Meter]) { d.close(p); }
+    for (let p in [Panel.Files, Panel.Faults, Panel.Steps, Panel.Meter]) { d.close(p); }
     d.arrange(area(6, 44, 1428, 790));
     check(d.centre == area(6, 44, 1092, 790) && !d.isOpen(Panel.Things));
     d.show(Panel.Things);

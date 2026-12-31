@@ -3,6 +3,7 @@ import editor.code.colors;
 import editor.code.page;
 import editor.code.server;
 import editor.code.text;
+import editor.code.tracker;
 import editor.editor;
 import editor.look;
 import editor.panels;
@@ -17,12 +18,13 @@ private class About {
     let from: Place;
     let to: Place;
     let marks: Mark[];                      // les fautes qu'il y a là
+    var value: string = "";                 // ce que vaut ce nom, quand le jeu est arrêté là
     var fixes: Fix[] = [];
     var code: string[] = [];                // sa déclaration,
     var words: string = "";                 // et ce qui l'explique
     var isPinned: bool = false;             // montré par une touche : la souris n'y est pour rien
 
-    method(bool) isEmpty() { return marks.length == 0 && code.length == 0 && words == ""; }
+    method(bool) isEmpty() { return value == "" && marks.length == 0 && code.length == 0 && words == ""; }
 }
 
 // Une faute, coupée en lignes.
@@ -48,7 +50,7 @@ class Cards {
     method close() { from = null; about = null; usage = null; askedFor = null; }
     method(bool) isOffering() { return from != null; }
     method(string[]) names() { return if (from == null) [] else fitting.map(o => o.name); }
-    method(string) says() { return if (let a = about) (if (a.marks.length > 0) a.marks[0].text else if (a.code.length > 0) a.code[0] else a.words) else ""; }
+    method(string) says() { return if (let a = about) (if (a.value != "") a.value else if (a.marks.length > 0) a.marks[0].text else if (a.code.length > 0) a.code[0] else a.words) else ""; }
     method(string) shows() { return usage?.text ?? ""; }
 
     // --- Compléter ---
@@ -188,6 +190,11 @@ class Cards {
     private method show(ed: Editor, p: Page, a: About, word: Place[2]) {
         let server = ed.codes.server;
         let isStill = () => askedFor == a.from || a.isPinned;
+        let tracker = ed.codes.tracker;
+        let expression = if (tracker.isHalted()) expressionAt(p.text.lines[word[0].line], word[0].column) else "";
+        if (expression != "" && !p.text.isQuoted(placeAt(word[0].line, word[0].column + 1))) {
+            tracker.read(expression, v => { if (let found = v) { a.value = "${expression} = ${if (found.text.length > 62) found.text.substring(0, 61) + "…" else found.brief()}"; if (isStill()) { about = a; } } });
+        }
         if (a.marks.length > 0) { about = a; server.fixes(p, a.marks[0], all => { a.fixes = all; }); }
         if (word[0] == word[1] || p.text.isQuoted(placeAt(word[0].line, word[0].column + 1))) { return; }
         server.explain(p, word[0], text => {
@@ -285,7 +292,7 @@ class Cards {
             help: (if (m.why == "") [] else ui.wrap("Pourquoi : ${m.why}", NORMAL, Face.Plain, room)) + (if (m.help == "") [] else ui.wrap("Solution : ${m.help}", NORMAL, Face.Plain, room)) });
         let title = blocks.map(b => b.title).flatten();
         let help = blocks.map(b => b.help).flatten();
-        let code = n.code.slice(0, min(14, n.code.length));
+        let code = (if (n.value == "") [] else [n.value]) + n.code.slice(0, min(14, n.code.length));
         let words = if (n.words == "") [] else ui.wrap(n.words, NORMAL, Face.Plain, room);
         let widths = title.map(l => ui.textWidth(l, NORMAL, Face.Bold)) + help.map(l => ui.textWidth(l, NORMAL)) + words.map(l => ui.textWidth(l, NORMAL))
             + code.map(l => ui.textWidth(l, NORMAL, Face.Code)) + [n.fixes.map(f => ui.textWidth(f.title, NORMAL) + 32).sum()];

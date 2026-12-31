@@ -34,8 +34,8 @@ class Play {
     private var aim: Aim? = null;
     private var changedAt: int = 0;         // le tour qui porte le dernier réglage : l'état d'avant ne vaut plus
 
-    // `text` : la scène, déjà écrite dans `file`. `prepare` apprend au reflet à lire les composants du jeu.
-    constructor(program: string, folder: string, file: string, text: string, front: Front, prepare: (World) => void) {
+    // Lance ce programme avec ces mots. `text` : la scène dont part le jeu. `prepare` apprend au reflet à lire les composants du jeu.
+    constructor(program: string, args: string[], folder: string, text: string, front: Front, prepare: (World) => void) {
         this.front = front;
         let w = newWorld(Input { });
         prepare(w);
@@ -43,7 +43,7 @@ class Play {
         w.fromText(text);
         world = w;
         follower = Follower(w);
-        partner = Partner(program, ["--editor", file], folder);
+        partner = Partner(program, args, folder);
     }
 
     destructor() { if (isMemoryNew) { memory!.forget(); } }
@@ -54,8 +54,16 @@ class Play {
     let said: string[] = [];
     method(string[]) complaints() { return partner.complaints(); }
 
-    // Depuis combien de temps il ne répond plus ; null s'il répond.
+    // Il est arrêté dans son code : on n'en attend rien.
+    var isHeld: bool = false;
+    method hold(isHeld: bool) {
+        if (this.isHeld && !isHeld && askedAt != null) { askedAt = clock(); }
+        this.isHeld = isHeld;
+    }
+
+    // Depuis combien de temps il ne répond plus ; null s'il répond, ou s'il est arrêté.
     method(double?) silence() {
+        if (isHeld) { return null; }
         let t = clock() - (askedAt ?? return null);
         return if (t > PATIENT) t else null;
     }
@@ -68,7 +76,7 @@ class Play {
 
     // Quand le jeu a répondu, lui demande l'image suivante, de cette taille. `camera` : null pour l'œil du joueur.
     method ask(width: int, height: int, scale: double, seconds: double, camera: Camera?, chosen: int[]) {
-        passed = min(passed + seconds, 0.1);
+        if (!isHeld) { passed = min(passed + seconds, 0.1); }
         if (askedAt != null || width < 1 || height < 1) { return; }
         let size = width * height * 4;
         if (memory == null || memory!.size < size) {
@@ -93,7 +101,7 @@ class Play {
                 if (at > 0) { said.push(line.substring(0, at)); }
                 take(fromJson<Answer>(line.substring(at + 1)));
             }
-            if (askedAt == null || clock() >= until || !partner.isRunning()) { return; }
+            if (askedAt == null || isHeld || clock() >= until || !partner.isRunning()) { return; }
             sleep(0.0002);
         }
     }

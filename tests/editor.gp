@@ -187,7 +187,7 @@ test "les panneaux se déplacent, s'agrandissent et se ferment, et l'éditeur s'
         // Le menu ferme un panneau, et la scène prend sa place.
         r.tap("Affichage");
         r.tap("menu Fichiers");
-        for (let p in ["Erreurs", "Mesures"]) { r.tap("Affichage"); r.tap("menu ${p}"); }
+        for (let p in ["Erreurs", "Pas à pas", "Mesures"]) { r.tap("Affichage"); r.tap("menu ${p}"); }
         check(!r.ed.docks.isOpen(Panel.Files) && r.ed.docks.centre.height > before.height + 100);
         r.ed.keep(false);
         let again = Robot(r.folder);

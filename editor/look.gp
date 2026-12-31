@@ -38,7 +38,7 @@ enum Face {
 enum Sign {
     Cube, Sun, Sky, Lamp, Spot, Camera, Player, Folder, File, Scene, Eye, Search, Plus, Close, Arrow, Move, Turn, Size, Globe, Magnet, Grid, Play, Pause, Stop,
     Code, Picture, Check, Down, Right, Fine, Warning, Wrong, Dots, Shape, Solid, Broom, Axes, Sound, Model, Undo, Redo, Empty,
-    Ball, Tube, Cone, Plane, Template, List, Up, Letters
+    Ball, Tube, Cone, Plane, Template, List, Up, Letters, Next, Into, Out
 
     method(string) path() {
         return match (this) {
@@ -91,6 +91,9 @@ enum Sign {
             Template => "M9 3.5 L15 7 L15 14 L9 17.5 L3 14 L3 7 Z M3 7 L9 10.5 L15 7 M9 10.5 L9 17.5 M18 8.5 L21 10.3 L21 17 L15 20.5 L11.5 18.6";
             Up => "M7 14 L12 9 L17 14";
             Letters => "M3 18 L8 6 L13 18 M4.8 14 L11.2 14 M20 18 L20 11.5 M20 15 L18 17.8 L15.6 17 L15 15 L15.6 13 L18 12 L20 14.6";
+            Next => "M6 5 L15 12 L6 19 Z M18.5 5 L18.5 19";
+            Into => "M12 4 L12 14.5 M7.5 10.5 L12 15 L16.5 10.5 M5 20 L19 20";
+            Out => "M12 15 L12 4.5 M7.5 8.5 L12 4 L16.5 8.5 M5 20 L19 20";
             List => "M8 6 L20 6 M8 12 L20 12 M8 18 L20 18 M4 6 L4.5 6 M4 12 L4.5 12 M4 18 L4.5 18";
         };
     }

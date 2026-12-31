@@ -19,7 +19,8 @@ private let KEYS = ["Se promener dans la scène", "Clic droit tenu|Regarder auto
     "Partout", "Ctrl K|Chercher un objet, un fichier, un réglage, une action", "Ctrl S, Ctrl W|Enregistrer, fermer l'onglet", "F5|Jouer, ou arrêter", "Échap|Rendre la souris"];
 private let CODE_KEYS = ["Écrire du code", "Ctrl + espace|Ce qui peut s'écrire ici ; Entrée ou Tab le prend", "Ctrl + clic|Aller à la déclaration d'un nom", "F2|Renommer partout où ce nom sert", "F8|La faute suivante, et comment la corriger", "",
     "Ctrl F, Ctrl H|Chercher, remplacer", "F3, Maj F3|Le suivant, celui d'avant", "Ctrl G|Aller à une ligne", "",
-    "Ctrl /|Mettre en commentaire, ou en sortir", "Ctrl D|Recopier la ligne", "Alt + haut, bas|Déplacer la ligne", "Tab, Maj Tab|Changer le retrait", "Ctrl X, C|Sans rien choisir : la ligne entière", "Ctrl + molette|Agrandir les lettres"];
+    "Ctrl /|Mettre en commentaire, ou en sortir", "Ctrl D|Recopier la ligne", "Alt + haut, bas|Déplacer la ligne", "Tab, Maj Tab|Changer le retrait", "Ctrl X, C|Sans rien choisir : la ligne entière", "Ctrl + molette|Agrandir les lettres", "",
+    "Avancer pas à pas", "F9|Mettre un point d'arrêt ici, ou l'enlever ; ou clic à gauche du numéro", "F5, Maj F5|Reprendre le jeu, l'arrêter", "F10|Ligne suivante", "F11, Maj F11|Entrer dans ce qu'elle appelle, en sortir"];
 
 class Bar {
     private var open: int? = null;          // le menu ouvert
@@ -99,6 +100,7 @@ class Bar {
                 add(Item { name: "Nouveau composant...", sign: Sign.Code }, () => ed.askNewPart());
                 line();
                 add(Item { name: if (isStill) "Jouer" else "Arrêter", sign: if (isStill) Sign.Play else Sign.Stop, keys: "F5" }, () => { if (ed.isRunning()) { ed.stop(); } else { ed.launch(); } });
+                add(Item { name: "Jouer pas à pas", sign: Sign.Next, isActive: isStill }, () => ed.launchSteps());
                 add(Item { name: "Reconstruire", isActive: !ed.isBuilding() }, () => ed.build());
                 line();
                 add(Item { name: "Ouvrir le dossier", sign: Sign.Folder }, () => ed.openFolder());
@@ -154,15 +156,22 @@ class Bar {
             ui.explain(b, help);
             return isActive && ui.wasClicked(b);
         };
-        if (button(0, Sign.Play, if (ed.isPaused) "Reprendre" else "Jouer (F5)", isOn && !ed.isPaused, !isOn || ed.isPaused)) { if (isOn) { ed.isPaused = false; } else { ed.launch(); } }
-        if (button(1, Sign.Pause, "Pause", isOn && ed.isPaused, isOn)) { ed.isPaused = !ed.isPaused; }
-        if (button(2, Sign.Stop, "Arrêter (F5)", false, isOn || isWaiting)) { ed.stop(); }
+        let tracker = ed.codes.tracker;
+        let isHalted = isOn && tracker.isShown();
+        if (isHalted) {
+            if (button(0, Sign.Play, "Continuer (F5)", true, true)) { ed.resumeGame(); }
+            if (button(1, Sign.Next, "Ligne suivante (F10)", false, true)) { tracker.over(); }
+        } else {
+            if (button(0, Sign.Play, if (ed.isPaused) "Reprendre" else "Jouer (F5)", isOn && !ed.isPaused, !isOn || ed.isPaused)) { if (isOn) { ed.isPaused = false; } else { ed.launch(); } }
+            if (button(1, Sign.Pause, "Pause", isOn && ed.isPaused, isOn)) { ed.isPaused = !ed.isPaused; }
+        }
+        if (button(2, Sign.Stop, if (isHalted) "Arrêter (Maj F5)" else "Arrêter (F5)", false, isOn || isWaiting)) { ed.stop(); }
         ui.rect(area(a.x + 112, a.y + 7, 1, 18), Ink.Line.color());
         let name = area(a.x + 116, a.y + 3, a.width - 122, 26);
         let scenes = ed.files.filter(f => isScene(f));
         let hasChoice = !isOn && !isWaiting && scenes.length > 1;
         if (hasChoice && ui.isOver(name) && !ui.isBusy()) { ui.box(name, Ink.Raised.color(), 13); ui.show(Pointer.Hand); }
-        ui.label(name.afterLeft(8).beforeRight(if (hasChoice) 22 else 6), if (isWaiting) "Se prépare..." else if (!isOn) baseOf(ed.sceneToPlay()) else if (ed.isPaused) "En pause" else "En jeu",
+        ui.label(name.afterLeft(8).beforeRight(if (hasChoice) 22 else 6), if (isWaiting) "Se prépare..." else if (!isOn) baseOf(ed.sceneToPlay()) else if (ed.isPaused || isHalted) "En pause" else "En jeu",
             NORMAL, (if (isOn) Ink.Blue else Ink.Text).color());
         if (!hasChoice) { return; }
         ui.sign(Sign.Down, name.right() - 20, name.y + 6, 14, Ink.Faint.color());
@@ -202,7 +211,8 @@ class Bar {
         let say = (text: string, ink: Ink) => { ui.label(area(x, a.y, max(0, a.right() - wide - 40 - x), a.height), text, SMALL, ink.color()); x += ui.textWidth(text, SMALL) + 22; };
         say(ed.name, Ink.Pale);
         say("${count} ${if (count > 1) "objets" else "objet"}${if (some == 0) "" else if (some == 1) ", 1 choisi" else ", ${some} choisis"}", Ink.Faint);
-        if (ed.isRunning()) { say("Le jeu tourne : ce que tu règles maintenant ne sera pas gardé", Ink.Blue); }
+        if (let c = ed.codes.tracker.current()) { say("Le jeu est arrêté : ${c.path}, ligne ${c.line + 1}", Ink.Blue); }
+        else if (ed.isRunning()) { say("Le jeu tourne : ce que tu règles maintenant ne sera pas gardé", Ink.Blue); }
     }
 }
 
