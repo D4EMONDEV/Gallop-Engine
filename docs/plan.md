@@ -56,7 +56,17 @@ des panneaux fixes autour de la scène, que l'on agrandit, déplace et ferme. Le
 - **En bas, les fichiers en images**, le journal, les erreurs, le pas à pas, les mesures et les animations.
 - **Un champ cherche partout** : un objet, un fichier, un réglage, une action. Les menus restent, pour qui préfère.
 
-Une première idée, la scène dans toute la fenêtre et des cartes posées dessus, a été abandonnée le 31 décembre 2026 : jolie, mais pas pratique.
+Ces deux images ont été choisies le 31 décembre 2026 : l'éditeur doit leur ressembler. Une première idée, la scène dans toute la fenêtre et des cartes posées dessus, avait été écartée le même jour : jolie, mais pas pratique.
+
+Dans l'ordre, chaque pas laissant un éditeur qui marche :
+
+1. **Un programme à part.** L'éditeur ne se reconstruit plus avec le jeu ; le jeu tourne dans le sien, et l'éditeur en montre l'image et les valeurs. C'est le pas le plus délicat, et tout le reste en dépend : comment les deux se parlent,
+   sous Linux comme sous Windows, est à essayer et à mesurer d'abord.
+2. **Les panneaux** : couleurs, polices, icônes, onglets, que l'on agrandit, déplace et ferme, et qui reviennent à leur place au prochain lancement.
+3. **Les objets, les réglages et la scène** dans ces panneaux, avec tout ce que fait déjà l'éditeur d'aujourd'hui.
+4. **Les fichiers en images**, le journal, les erreurs, les mesures, et le champ qui cherche partout.
+5. **L'éditeur de code**, branché sur `gallop lsp`.
+6. **Le pas à pas**, une fois que `gallop debug` peut être joint par un programme en Gallop, puis sous Windows.
 
 ## L'éditeur de code
 
