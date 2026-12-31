@@ -34,7 +34,7 @@ revient avec le message.
 Un jeu est un projet Gallop ordinaire. Un objet est vide ; on lui ajoute des composants, ceux du moteur ou les siens :
 
 ```gallop
-import engine.scene;
+import engine;
 
 // Tourne sur lui-même, comme une toupie.
 class Spin extends Component {
@@ -46,7 +46,8 @@ class Spin extends Component {
 }
 ```
 
-`engine.scene` suffit au plus simple ; `engine.core` ajoute les vecteurs, `engine.ui` de quoi écrire à l'écran, `engine.physics` les murs et le joueur, `engine.platform.input` les touches. Gallop dit lequel il manque.
+`import engine;` donne tout ce dont un jeu se sert : le monde, les composants, les murs et le joueur, les touches, de quoi écrire à l'écran, et du paquet [`maths`](https://gallop-packages.darklash.fr/maths), les vecteurs, les rotations,
+le mouvement et le bruit. Un nom déjà pris par le jeu reste joignable : `engine.Shape`.
 
 C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, avec son commentaire pour explication, et l'enregistre dans la scène. Il écrit pour cela `components.gp`, à ne pas changer.
 

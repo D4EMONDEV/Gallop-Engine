@@ -1,10 +1,10 @@
 // Ce qui arrête, et ce qui marche.
 //
-//     import engine.physics;
+//     import engine;
 //
 //     wall.add(Solid { });
 //     player.add(Walker { speed: 6 });
-import core;
+import maths.space;
 import scene;
 
 // Les composants de ce fichier, pour un monde qui doit savoir les lire.

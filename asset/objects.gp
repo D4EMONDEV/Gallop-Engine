@@ -1,6 +1,7 @@
 // Lire les fichiers .obj, du texte que savent écrire tous les logiciels de 3D, et le fichier .mtl qui donne leurs couleurs.
 import asset.model;
 import core;
+import maths.space;
 
 private let CREASE = 0.7;                   // deux faces qui se penchent moins que cela l'une vers l'autre forment un arrondi : 45 degrés
 

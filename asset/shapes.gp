@@ -1,6 +1,6 @@
 // Les formes simples, toutes d'un mètre de côté.
 import asset.model;
-import core;
+import maths.space;
 
 private let AROUND = 48;                    // combien de côtés a un rond
 

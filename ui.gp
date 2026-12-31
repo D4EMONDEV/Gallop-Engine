@@ -1,6 +1,6 @@
 // Ce qu'un jeu écrit par-dessus la 3D : un score, un message, une barre de vie.
 //
-//     import engine.ui;
+//     import engine;
 //
 //     override method paint(hud: Hud) { hud.text(20, 20, "Pièces : 3", 24, Color.Gold); }
 

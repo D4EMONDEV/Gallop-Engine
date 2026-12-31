@@ -3,6 +3,7 @@
 //     gallop run benchmarks/images.gp
 //     gallop run benchmarks/images.gp "cubes sans ombre"             10 000 objets seulement, sans ceci ou cela
 import core;
+import maths.space;
 import platform.input;
 import platform.screen;
 import render.front;

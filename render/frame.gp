@@ -7,6 +7,7 @@
 import animation.skeleton;
 import asset.model;
 import core;
+import maths.space;
 
 class Frame {
     var camera: Camera = Camera { };

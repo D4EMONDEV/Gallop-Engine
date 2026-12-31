@@ -1,0 +1,11 @@
+// Tout ce dont un jeu se sert, d'un seul import :
+//
+//     import engine;
+//
+//     class Spin extends Component {
+//         var speed: double = 90;                 // en degrés par seconde
+//         override method update(seconds: double) { entity().turn.y += speed * seconds; }
+//     }
+//
+// Ce qu'il donne est écrit dans gallop.toml : le monde et ses objets (scene), les chocs (physics), l'écran d'un jeu (ui), les touches (platform.input), et du
+// paquet maths, les vecteurs, le mouvement et le hasard sans à-coups.

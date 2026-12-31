@@ -1,6 +1,7 @@
 // Les images que voient le soleil et les lampes, pour savoir ce qu'ils n'éclairent pas. Le soleil en a plusieurs : une très précise pour ce qui est tout près
 // de nous, et d'autres de plus en plus larges.
 import core;
+import maths.space;
 import render.sight;
 
 let SUN_SIDE = 2048;                        // la taille de chaque image du soleil, en pixels

@@ -1,5 +1,5 @@
 // Le soleil et les lampes : ce qu'ils éclairent, et les ombres qu'ils font.
-import core;
+import maths.space;
 import native.vulkan;
 import render.frame;
 import render.shadows;

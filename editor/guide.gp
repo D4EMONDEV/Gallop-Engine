@@ -120,7 +120,7 @@ private method(string[2]) cutComment(line: string) {
 test "le guide lit les composants, leurs champs et leurs commentaires" {
     let g = Guide { };
     g.read("jeu.gp", """
-        import engine.scene;
+        import engine;
 
         enum Mood { Calm, Angry,
             Asleep }

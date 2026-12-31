@@ -1,5 +1,6 @@
 // Ce qu'une caméra, une lampe ou le soleil peut voir : de quoi ne pas dessiner le reste.
 import core;
+import maths.space;
 
 // Un mur sans fin. Ce qui est du côté de `way` est vu.
 struct Wall {

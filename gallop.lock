@@ -1,6 +1,10 @@
 # Écrit par gallop, qui le met à jour lui-même : les paquets exacts de ce projet.
 # Gardez-le dans git, pour que tout le monde ait les mêmes.
 
+[maths]
+version = "1.1.0"
+sha256 = "c9be1768b0e8cf313cea748386a7847451d48f868c32b8b9c15a2235dae6f884"
+
 [native]
 version = "1.2.0"
 sha256 = "32d20316047d878fc070a05b1d75bd4d0531d7718dd95630e077ea2ad361917e"

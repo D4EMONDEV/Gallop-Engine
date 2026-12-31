@@ -84,7 +84,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 14 | une struct ne peut pas remplir une interface | un composant est donc forcément une classe |
 | 15 | pas de tableau de références `weak` | une petite classe `Link { weak var to: Node? = null; }` dans un tableau : essayé, marche ; une struct, elle, refuse `weak` |
 | 20 | un constructeur ne peut pas en appeler un autre | les deux constructeurs de `Game` répètent quatre lignes |
-| 21 | un import ne donne pas ce que le fichier importé importe | un jeu doit écrire `import engine; import screen; import world; import vectors;` |
+| 21 | un import ne donne pas ce que le fichier importé importe | un jeu doit écrire `import engine; import screen; import world; import vectors;` — **corrigé**, voir 41 |
 | 22 | un champ `weak` peut toujours être `null` | dans un composant, on écrit `entity().turn.y`, une méthode qui vérifie, au lieu de `entity.turn.y` |
 | 23 | un objet ne sait pas dire le nom de sa classe | ce nom est écrit une fois, dans `world.know<Spin>("Spin")`, et l'éditeur s'en charge |
 | 27 | `%` refuse les décimaux | ramener un angle entre 0 et 360 : `x - floor(x / 360) * 360` — **corrigé** |
@@ -97,7 +97,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 38 | une classe dont on ne crée aucun objet restait dans le programme | le triangle de Vulkan pesait 1 182 Ko, et 211 après la correction — **corrigé** |
 | 39 | un programme cherchait au départ toutes les fonctions annoncées, même jamais appelées | les 2 978 d'OpenGL pour en appeler 25 — **corrigé** |
 | 40 | une fonction du C dont on n'a que l'adresse ne s'appelle pas | les 410 fonctions des extensions de Vulkan : lancer de rayons, messages de vérification. `extern find { ... }` les appelle maintenant, et `native` 1.1.0 les donne toutes — **corrigé** |
-| 41 | un paquet ne peut pas montrer plusieurs fichiers par un seul `import` | un composant qui dessine un score écrit `import engine.core;`, `import engine.scene;`, `import engine.ui;`. Les messages disent lequel il manque, et chaque fichier dit ainsi de quoi il se sert — **à décider**. Pire, un paquet ne peut pas montrer ce qu'il prend dans un autre : le moteur ne peut pas laisser ses vecteurs à `maths`, car un jeu ne les verrait plus |
+| 41 | un paquet ne pouvait pas montrer plusieurs fichiers par un seul `import`, ni ce qu'il prend dans un autre paquet | un composant écrivait `import engine.core;`, `import engine.scene;`, `import engine.ui;`, et le moteur gardait ses propres vecteurs, car un jeu n'aurait pas vu ceux de `maths`. Une ligne de `gallop.toml` suffit : `shows = ["scene", "maths.space"]`. Le moteur y a perdu 125 lignes, sans rien perdre en vitesse — **corrigé** |
 | 42 | `indexOf` et `startsWith` partent toujours du début | pour lire un fichier, il faut couper le texte, donc le recopier |
 | 43 | `char` ne sait pas s'il est une lettre ou un chiffre | `c >= 'a' && c <= 'z' \|\| ...`, réécrit dans chaque lecteur de fichier |
 | 44 | un très gros paquet ralentit chaque construction | les 34 000 lignes de `native.vulkan` sont relues à chaque fois : l'éditeur se construit en 0,95 s, contre 0,7 avant, et y prend 218 Mo au lieu de 134 |

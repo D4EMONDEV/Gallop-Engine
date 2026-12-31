@@ -1,10 +1,9 @@
 // Le monde sans aucune image : ce que coûtent les objets, les composants et les recherches.
 //
 //     gallop run benchmarks/world.gp
-import core;
+import maths.space;
 import physics;
 import platform.input;
-import runtime;
 import runtime.kinds;
 import scene;
 

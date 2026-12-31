@@ -1,7 +1,7 @@
 // Le même modèle, avec bien moins de triangles : pour le dessiner tout petit.
 import asset.model;
 import asset.shapes;
-import core;
+import maths.space;
 
 private let ENOUGH = 60;                    // une partie de moins de triangles reste comme elle est
 

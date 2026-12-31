@@ -1,6 +1,6 @@
 // L'ordre des dossiers, tel que docs/plan.md le donne : chacun ne se sert que de ceux d'avant.
 
-private let ORDER = ["core", "platform", "animation", "asset", "render", "ui", "scene", "physics", "runtime", "editor", "main"];
+private let ORDER = ["core", "platform", "animation", "asset", "render", "ui", "scene", "physics", "engine", "runtime", "editor", "main"];
 private let ASIDE = ["packages", "samples", "tests", "benchmarks"];
 
 private method(string) start(path: string, mark: string) { return path.substring(0, path.indexOf(mark) ?? path.length); }
@@ -19,6 +19,7 @@ private method(string[]) faults(file: string, text: string) {
             if (!isRight) { found.push("${file} se sert de ${name}"); }
             continue;
         }
+        if (module == "maths") { continue; }                 // des calculs, dont tous se servent
         if ((ORDER.indexOf(module) ?? ORDER.length) > own) { found.push("${file} se sert de ${name}, qui vient après"); }
         if (file == "render/frame.gp" && name.startsWith("render.")) { found.push("${file} ne doit rien savoir du dessin"); }
     }

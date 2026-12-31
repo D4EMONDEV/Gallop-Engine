@@ -1,6 +1,7 @@
 // Le monde, ses objets et leurs chocs, essayés sans fenêtre ni carte graphique.
 import asset.files;
 import core;
+import maths.space;
 import physics;
 import platform.input;
 import runtime.aim;

@@ -3,6 +3,7 @@ import asset.files;
 import asset.model;
 import asset.shapes;
 import core;
+import maths.space;
 import platform.screen;
 import render.frame;
 import render.front;

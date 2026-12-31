@@ -23,7 +23,7 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `editor/` | l'éditeur : liste, vue, réglages, fichiers, journal | `tools` | fait |
 | `shaders/`, `samples/`, `tests/`, `docs/` | | de même | |
 
-Une partie qui tient en un fichier est à la racine : `scene.gp`, et non `scene/scene.gp`. Un jeu écrit alors `import engine.scene;`. Quand elle grandit, ce qu'un jeu n'a pas à connaître va dans un dossier du même nom, comme
+Une partie qui tient en un fichier est à la racine : `scene.gp`, et non `scene/scene.gp`. Un jeu n'a pas à le savoir : `import engine;` lui donne tout ce que la ligne `shows` de `gallop.toml` énumère. Quand elle grandit, ce qu'un jeu n'a pas à connaître va dans un dossier du même nom, comme
 `runtime.gp` et `runtime/`.
 
 **Une règle** : un dossier ne se sert que de ceux qui sont au-dessus de lui dans ce tableau. `physics/` ne connaît pas l'éditeur, et un jeu terminé n'emporte rien de `editor/`. `tests/layers.gp` relit tous les `import` et le vérifie.

@@ -1,6 +1,7 @@
 // Dessiner une image avec la carte graphique : ses ombres, ses objets, ce que l'on voit à travers, puis ce qui éblouit.
 import asset.model;
 import core;
+import maths.space;
 import native.vulkan;
 import render.frame;
 import render.sight;

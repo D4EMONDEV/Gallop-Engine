@@ -7,11 +7,12 @@ import editor.inspector;
 import editor.panels;
 import editor.project;
 import editor.stage;
+import maths.space;
 import platform.input;
 import platform.screen;
 import platform.system;
-import runtime;
 import runtime.kinds;
+import runtime;
 import scene;
 
 private let MOST_UNDO = 200;                // combien de changements s'annulent,
@@ -287,7 +288,7 @@ class Editor {
             let file = name.toLower() + ".gp";
             if (name == "" || fileExists(folder + file) || guide.kinds[name] != null) { note("« ${s} » existe déjà, ou ne peut pas nommer une classe", true); return; }
             writeFile(folder + file, """
-                import engine.scene;
+                import engine;
 
                 // Ce que fait ce composant : l'éditeur montre ce commentaire.
                 class ${name} extends Component {

@@ -1,6 +1,6 @@
 // Un monde est fait d'objets ; un objet, de composants. C'est ce qu'un jeu importe toujours.
 //
-//     import engine.scene;
+//     import engine;
 //
 //     // Tourne sur lui-même.
 //     class Spin extends Component {
@@ -14,6 +14,7 @@
 //     coin.add(Shape { form: Form.Ball, color: Color.Gold });
 //     coin.add(Spin { speed: 180 });
 import core;
+import maths.space;
 import platform.input;
 import ui;
 

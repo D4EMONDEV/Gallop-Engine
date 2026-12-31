@@ -1,7 +1,7 @@
 // Ce que la carte sait déjà des modèles et des images, et ce qu'elle dessine d'un seul ordre.
 import asset.model;
 import asset.simpler;
-import core;
+import maths.space;
 import native.vulkan;
 import render.frame;
 import render.sight;

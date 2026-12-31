@@ -1,5 +1,5 @@
 // Écrit par Gallop Engine à chaque lancement : inutile de le changer.
-import engine.scene;
+import engine;
 import pieces;
 
 // Les composants de ce jeu.

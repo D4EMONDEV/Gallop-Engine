@@ -3,11 +3,12 @@
 import core;
 import editor.editor;
 import editor.guide;
+import maths.space;
 import physics;
 import platform.input;
 import platform.system;
-import runtime;
 import runtime.kinds;
+import runtime;
 import scene;
 
 private let WRITTEN = "// Écrit par Gallop Engine à chaque lancement : inutile de le changer.\n";
@@ -66,7 +67,7 @@ method createProject(folder: string) {
 
         """);
     write("spin.gp", """
-        import engine.scene;
+        import engine;
 
         // Tourne sur lui-même, comme une toupie.
         class Spin extends Component {
@@ -117,7 +118,7 @@ method writeGlue(folder: string) {
     let files: string[] = [];
     for (let k in own) { if (!files.contains(k.file)) { files.push(k.file); } }
     files.sort();
-    var text = WRITTEN + "import engine.scene;\n";
+    var text = WRITTEN + "import engine;\n";
     for (let f in files) { text += "import ${f.substring(0, f.length - 3).replace("/", ".")};\n"; }
     text += "\n// Les composants de ce jeu.\nmethod know(w: World) {\n";
     for (let k in own) { text += "    w.know<${k.name}>(\"${k.name}\");\n"; }

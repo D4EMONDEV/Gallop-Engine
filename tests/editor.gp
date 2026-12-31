@@ -2,6 +2,7 @@
 import core;
 import editor.editor;
 import editor.project;
+import maths.space;
 import platform.input;
 import scene;
 

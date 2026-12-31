@@ -1,6 +1,6 @@
 // Viser : quel objet est sous la souris, ou devant quelqu'un.
 import asset.files;
-import core;
+import maths.space;
 import scene;
 
 // À quelle distance ce rayon touche un objet ; null s'il passe à côté.

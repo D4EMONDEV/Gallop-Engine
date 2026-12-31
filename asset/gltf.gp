@@ -2,6 +2,7 @@
 import animation.skeleton;
 import asset.model;
 import core;
+import maths.space;
 
 private let READABLE = ["KHR_materials_unlit", "KHR_materials_emissive_strength", "KHR_materials_transmission", "KHR_mesh_quantization", "KHR_texture_transform"];      // ce qu'un fichier peut exiger
 

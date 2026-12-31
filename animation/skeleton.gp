@@ -1,34 +1,13 @@
 // Le squelette d'un personnage : ses os, ses mouvements, et la pose qu'il prend à chaque moment.
 import core;
-
-// Une rotation, en quatre nombres.
-struct Turn {
-    x: double; y: double; z: double; w: double;
-
-    // Entre celle-ci et une autre, par le chemin le plus court.
-    method(Turn) toward(t: Turn, share: double) {
-        let near = x * t.x + y * t.y + z * t.z + w * t.w;
-        let k = if (near < 0) -share else share;
-        var a = 1 - share; var b = k;
-        if (abs(near) < 0.9995) {
-            let angle = acos(min(abs(near), 1));
-            a = sin((1 - share) * angle) / sin(angle);
-            b = sin(share * angle) / sin(angle) * (if (near < 0) -1 else 1);
-        }
-        return Turn { x: x * a + t.x * b, y: y * a + t.y * b, z: z * a + t.z * b, w: w * a + t.w * b }.unit();
-    }
-    method(Turn) unit() {
-        let s = sqrt(x * x + y * y + z * z + w * w);
-        return if (s < 1e-12) Turn { x: 0, y: 0, z: 0, w: 1 } else Turn { x: x / s, y: y / s, z: z / s, w: w / s };
-    }
-}
+import maths.space;
 
 // Où est un os par rapport à celui qui le porte.
 struct Joint {
     place: Vec3; turn: Turn; size: Vec3;
 
     method(Joint) toward(j: Joint, share: double) {
-        return Joint { place: place.plus(j.place.minus(place).times(share)), turn: turn.toward(j.turn, share), size: size.plus(j.size.minus(size).times(share)) };
+        return Joint { place: place.mix(j.place, share), turn: turn.mix(j.turn, share), size: size.mix(j.size, share) };
     }
 
     // La même chose en trois lignes de quatre nombres.
@@ -86,7 +65,7 @@ class Track {
         let a = low * wide; let b = high * wide;
         if (what == Moved.Turn) {
             let from = Turn { x: values[a], y: values[a + 1], z: values[a + 2], w: values[a + 3] };
-            return j with { turn: from.toward(Turn { x: values[b], y: values[b + 1], z: values[b + 2], w: values[b + 3] }, share) };
+            return j with { turn: from.mix(Turn { x: values[b], y: values[b + 1], z: values[b + 2], w: values[b + 3] }, share) };
         }
         let between = (k: int) => values[a + k] + (values[b + k] - values[a + k]) * share;
         return with(j, [between(0), between(1), between(2), 0]);

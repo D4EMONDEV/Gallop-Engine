@@ -1,8 +1,5 @@
 // Les composants de ce jeu.
-import engine.core;
-import engine.physics;
-import engine.scene;
-import engine.ui;
+import engine;
 
 // Tourne sur lui-même.
 class Spin extends Component {

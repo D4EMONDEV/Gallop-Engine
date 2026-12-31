@@ -1,6 +1,7 @@
 // Un modèle : ses triangles, ses matières et son squelette, tels que la carte graphique les veut.
 import animation.skeleton;
 import core;
+import maths.space;
 
 // Une partie d'un modèle, avec sa couleur et son image.
 class Part {

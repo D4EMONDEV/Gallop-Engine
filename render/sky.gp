@@ -1,5 +1,5 @@
 // La couleur du soleil et du ciel selon l'heure : ce que calcule aussi shaders/sky.glsl, pour ce que le programme doit savoir lui-même.
-import core;
+import maths.space;
 
 // Une couleur d'écran, en lumière.
 method(Vec3) lightOf(c: Color) { return vec(pow(c.red() / 255.0, 2.2), pow(c.green() / 255.0, 2.2), pow(c.blue() / 255.0, 2.2)); }
