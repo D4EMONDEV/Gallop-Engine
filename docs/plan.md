@@ -30,14 +30,14 @@ Une partie qui tient en un fichier est à la racine : `scene.gp`, et non `scene/
 
 ## Les étapes
 
-L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'éditeur, puis la physique.
+L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'éditeur et son éditeur de code, puis la physique.
 
 1. **Ranger.** Fait le 30 décembre 2026. Les dossiers ci-dessus, et le dessin de l'ancien paquet `scene`, réécrit sur le paquet `native`. La photo du jeu d'exemple est la même qu'avant, au pixel près, et à la même vitesse.
 2. **Le rendu.** Fait le 31 décembre 2026. Des centaines de lampes à la fois, des projecteurs, des ombres pour les lampes, celles du soleil en quatre morceaux ; ce qui ne se voit pas n'est plus dessiné, et ce qui est tout petit l'est
    plus simplement. Les matières réalistes, la lumière du ciel, le brouillard, le halo et les bords lissés y étaient déjà. Il reste, pour égaler Devex : l'ombre douce dans les recoins, et des couleurs réglées comme au cinéma.
 3. **La physique.** Boîtes, boules, capsules et décors qui tombent, roulent et s'empilent ; articulations, rayons, zones. En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. C'est l'étape qui
    éprouvera le plus la vitesse de Gallop.
-4. **L'éditeur.** Une nouvelle interface, complète : voir plus bas. Objets modèles que l'on pose en plusieurs exemplaires, explorateur de fichiers avec images, courbes, essais dans l'éditeur.
+4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. Objets modèles que l'on pose en plusieurs exemplaires, explorateur de fichiers avec images, courbes, essais dans l'éditeur.
 5. **Animation, sons, particules.** Mélanger des animations, un son placé dans l'espace, du feu et de la fumée.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
@@ -45,15 +45,50 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
 
 ## L'éditeur que l'on veut
 
-Celui d'aujourd'hui sert à travailler, mais son interface est provisoire. Le but est un vrai éditeur, que l'on garde ouvert toute la journée, sous Linux comme sous Windows.
+Celui d'aujourd'hui sert à travailler, mais son interface est provisoire. Le but est un vrai éditeur, que l'on garde ouvert toute la journée, sous Linux comme sous Windows, et **qui ne ressemble à aucun autre**. Il part de l'emblème de
+Gallop : l'acier poli du fer à cheval, et un seul bleu, pour ce qui est choisi ou en marche.
 
-- **Des panneaux à onglets**, que l'on déplace, agrandit et ferme ; chaque projet garde sa disposition.
-- **Plusieurs scènes ouvertes**, une par onglet, et des vues 2D, 3D et Script.
-- **Un champ de recherche partout** : objets, fichiers, réglages, messages.
-- **Une icône et une couleur par sorte d'objet**, un œil pour le cacher.
-- **Des réglages rangés par composant**, que l'on replie, avec des nombres que l'on fait glisser.
-- **Un journal que l'on filtre**, des mesures, une ligne d'animation, sous la vue.
-- **Un thème** gris et bleu : une couleur de fond, une couleur vive, et tout le reste s'en déduit. Les deux se changent. Une police nette, livrée avec l'éditeur.
+![La scène partout, une carte par chose](images/interface-scene.png)
+
+- **La scène remplit la fenêtre.** Rien n'est rangé en colonnes tout autour : des cartes se posent dessus quand on en a besoin, et s'en vont.
+- **Le fer** entoure l'objet choisi : déplacer, tourner, agrandir, copier, supprimer. Les outils sont là où l'on regarde.
+- **Un seul champ pour tout**, « Chercher ou faire… » : un objet, un fichier, un réglage, une action. Il n'y a pas de barre de menus.
+- **La carte d'un objet montre ses réglages et son code**, l'un, l'autre ou les deux. Un champ de la classe et son réglage sont la même chose : changer l'un change l'autre.
+- **La piste**, en bas, est le temps du jeu : l'arrêter, avancer d'un pas, et revenir en arrière. Une scène se copie déjà en 5 ms pour 1 000 objets ; il reste à voir combien de temps on peut remonter sans prendre trop de mémoire.
+
+## L'éditeur de code
+
+On écrit le jeu en Gallop sans quitter le moteur.
+
+![Le code d'un côté, la scène de l'autre](images/interface-code.png)
+
+- **Il parle à `gallop lsp`**, le même serveur que dans VS Code : fautes et corrections, complétion, aller à la définition, renommer. Rien à réécrire, et toute amélioration de Gallop profite aux deux. Essayé le 31 décembre 2026 : un
+  programme en Gallop le lance par SDL et reçoit les fautes en 1 ms, ou 34 ms dans `scene.gp`, qui en lit dix autres.
+- **Les fautes sont dites comme dans le terminal**, avec leur solution et un bouton qui l'applique.
+- **Le débogueur** s'arrête à une ligne et montre les valeurs à côté du code. Deux choses manquent à Gallop pour cela : `gallop debug` n'attend l'éditeur qu'à une adresse qu'un programme en Gallop ne sait pas ouvrir, et il n'existe pas
+  sous Windows.
+- **L'éditeur devient un programme à part**, que l'on ne relance plus : aujourd'hui, il est reconstruit avec le jeu à chaque changement. Le jeu tourne dans le sien. Une faute ou un arrêt du débogueur ne touche plus l'éditeur.
+
+## L'API de jeu
+
+Ce qu'un jeu voit du moteur, et rien d'autre. Un jeu s'écrit avec des **composants** : un objet n'est qu'un nom et une place, et chacun de ses composants lui apprend une chose.
+
+Ce n'est pas obligé. En Rust, deux objets ne peuvent pas se désigner l'un l'autre librement ; les moteurs y rangent donc toutes les données dans des tableaux, à part des fonctions : c'est un ECS. Gallop compte les références, et un composant
+y est une classe ordinaire, qui connaît son objet. On garde les composants parce qu'ils se mélangent : une porte qui tourne et qui sonne n'a pas besoin de sa propre classe.
+
+Ce qui existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say`. Ce qui vient, avec l'étape qui l'apporte :
+
+| | |
+|---|---|
+| `override method touched(other: Entity)`, `left(other)` | quelqu'un entre dedans, ou en sort (physique) |
+| `world().ray(from, way)` | ce que l'on vise : l'objet, le point, la distance (physique) |
+| `after(2, () => ...)` | plus tard, si l'objet est encore là |
+| `input().isHeld("Sauter")` | une action, et non une touche : le joueur choisit la sienne, au clavier ou à la manette |
+| `world().add("objets/pièce.json", place)` | un exemplaire d'un objet modèle |
+| `play("ding.ogg")` | un son, placé dans l'espace (sons) |
+
+**Et pour les foules**, des tableaux. Le même calcul coûte 80 fois moins dans quatre tableaux de nombres que dans des composants : 0,1 ms au lieu de 8 pour 100 000 objets. Les particules, l'herbe, une nuée d'oiseaux se feront donc ainsi,
+dans un seul composant qui les tient toutes. Le reste du jeu n'a pas à le savoir.
 
 ## Sous Windows
 

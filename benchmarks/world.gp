@@ -44,6 +44,9 @@ method main() {
         say("un pas, Spin et Drift", n, best(20, () => w.update(0.01)));
         say("every<Shape>()", n, best(20, () => { if (w.every<Shape>().length != n) { println("?"); } }));
         say("find du dernier nom", n, best(20, () => { if (w.find("Objet ${n - 1}") == null) { println("?"); } }));
+        w.know<Shape>("Shape"); w.know<Spin>("Spin"); w.know<Drift>("Drift");
+        let text = w.toText();
+        say("relire la scène", n, best(3, () => w.fromText(text)));
         let turns = [0.0; n]; let xs = [0.0; n]; let ys = [0.0; n]; let zs = [0.0; n];
         say("la même chose en tableaux", n, best(20, () => {
             let s = 0.01;

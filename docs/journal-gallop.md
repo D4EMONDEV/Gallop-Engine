@@ -97,7 +97,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 38 | une classe dont on ne crée aucun objet restait dans le programme | le triangle de Vulkan pesait 1 182 Ko, et 211 après la correction — **corrigé** |
 | 39 | un programme cherchait au départ toutes les fonctions annoncées, même jamais appelées | les 2 978 d'OpenGL pour en appeler 25 — **corrigé** |
 | 40 | une fonction du C dont on n'a que l'adresse ne s'appelle pas | les 410 fonctions des extensions de Vulkan : lancer de rayons, messages de vérification. `extern find { ... }` les appelle maintenant, et `native` 1.1.0 les donne toutes — **corrigé** |
-| 41 | un paquet ne peut pas montrer plusieurs fichiers par un seul `import` | un composant qui dessine un score écrit `import engine.core;`, `import engine.scene;`, `import engine.ui;`. Les messages disent lequel il manque, et chaque fichier dit ainsi de quoi il se sert — **à décider** |
+| 41 | un paquet ne peut pas montrer plusieurs fichiers par un seul `import` | un composant qui dessine un score écrit `import engine.core;`, `import engine.scene;`, `import engine.ui;`. Les messages disent lequel il manque, et chaque fichier dit ainsi de quoi il se sert — **à décider**. Pire, un paquet ne peut pas montrer ce qu'il prend dans un autre : le moteur ne peut pas laisser ses vecteurs à `maths`, car un jeu ne les verrait plus |
 | 42 | `indexOf` et `startsWith` partent toujours du début | pour lire un fichier, il faut couper le texte, donc le recopier |
 | 43 | `char` ne sait pas s'il est une lettre ou un chiffre | `c >= 'a' && c <= 'z' \|\| ...`, réécrit dans chaque lecteur de fichier |
 | 44 | un très gros paquet ralentit chaque construction | les 34 000 lignes de `native.vulkan` sont relues à chaque fois : l'éditeur se construit en 0,95 s, contre 0,7 avant, et y prend 218 Mo au lieu de 134 |
@@ -109,6 +109,8 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 51 | sous Windows, un programme à fenêtre lancé par un autre perdait ce qu'il écrivait dans un fichier | `jeu.exe 2> faute.txt` laissait le fichier vide, et l'éditeur revenait après une faute sans dire laquelle — **corrigé** |
 | 52 | une fonction du C garde son nom dans le programme | celle que `native` cache et celle qu'il montre ne diffèrent parfois que par ce qu'elles rendent, comme `SDL_GetJoystickGUID` : il ajoute à la première un nombre que SDL ne regarde pas |
 | 53 | un programme pour les deux systèmes ne peut pas appeler une fonction qui n'existe que sous l'un | tout ce qu'il appelle est cherché au départ. `native` passe donc par des fonctions que les deux ont, comme `memcpy` au lieu de `mempcpy` |
+| 54 | on ne peut pas demander à un objet quelle est sa classe exacte | le monde garde une liste par sorte de composant ; il a fallu une interface cachée et une classe générique par liste, et essayer chaque composant avec chacune |
+| 55 | `gallop debug --editor` n'attend qu'à une adresse que Gallop ne sait pas ouvrir | c'est une prise de fichier, faite pour VS Code. L'éditeur de code du moteur ne peut donc pas encore s'y joindre |
 
 ### Messages d'erreur qui pourraient aider davantage
 

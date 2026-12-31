@@ -82,25 +82,29 @@ image. Tout cela a été essayé sous Wine, pas encore sur un vrai Windows.
 
 ## La vitesse
 
-Sur la puce graphique d'un portable de 2020, en 1440 × 860, une image de l'éditeur entier :
+Sur la puce graphique d'un portable de 2020, en 1280 × 720, avec le soleil, ses ombres et des formes de quatre sortes qui tournent :
 
-| Objets, chacun avec trois composants | Une image | Un pas de jeu | Relire la scène |
+| Objets | Une image entière | dont le processeur | Un pas de jeu |
 |---:|---:|---:|---:|
-| 100 | 5 ms | 0,02 ms | 1 ms |
-| 2 000 | 12 ms | 0,2 ms | 14 ms |
-| 10 000 | 23 ms | 1,9 ms | 79 ms |
+| 100 | 6 ms | 0,5 ms | 0,01 ms |
+| 1 000 | 9 ms | 1,5 ms | 0,07 ms |
+| 5 000 | 18 ms | 6 ms | 0,5 ms |
+| 10 000 | 26 ms | 10 ms | 1 ms |
+| 20 000 | 37 ms | 15 ms | 2 ms |
 
-Il faut 16 ms pour 60 images par seconde.
+Il faut 16 ms pour 60 images par seconde. Créer 100 000 objets prend 15 ms, et relire une scène de 10 000, 68 ms.
 
-Et une ville de 2 000 formes, en 1280 × 720, avec le soleil et ses ombres :
+Et une ville de 2 000 formes, avec le soleil et ses ombres :
 
-| Lampes | Avant le 31 décembre | Aujourd'hui, ombres des lampes comprises |
-|---:|---:|---:|
-| aucune | 12 ms | 13 ms |
-| 10 | 15 ms | 16 ms |
-| 50 | 30 ms | 20 ms |
-| 200 | 81 ms | 24 ms |
-| 1 000, la nuit | 371 ms | 59 ms |
+| Lampes, ombres comprises | Une image |
+|---:|---:|
+| aucune | 11 ms |
+| 10 | 14 ms |
+| 50 | 17 ms |
+| 200 | 22 ms |
+| 1 000, la nuit | 53 ms |
+
+`gallop run benchmarks/images.gp` et `gallop run benchmarks/world.gp` refont ces mesures, sauf celles de la ville.
 
 Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 
@@ -122,6 +126,7 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre |
 | `editor/` | l'éditeur : ses panneaux, sa vue 3D et ses poignées, ses réglages, et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
+| `benchmarks/` | de quoi mesurer sa vitesse |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
 | `shaders/`, `samples/`, `tests/`, `docs/` | |
 
