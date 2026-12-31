@@ -9,6 +9,8 @@ import scene;
 import physics;
 
 test "une manette se branche, dirige le joueur, et se débranche" {
+    // Sans cela, une manette ne parle qu'à la fenêtre que l'on regarde, et celle-ci est cachée.
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     let screen = Screen("Manette", 320, 200, true);
     let id = SDL_AttachVirtualJoystick(SDL_VirtualJoystickDesc { version: 136, type: SDL_JOYSTICK_TYPE_GAMEPAD, naxes: 6, nbuttons: 15, name: "Essai" });
     check(id != 0);

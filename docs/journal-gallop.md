@@ -136,7 +136,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 50 | `enum Vue { Pres; Loin; }` | « Il n'y a pas de « ; » après les cas d'un enum. Solution : retire-le. » ; or, entre deux cas, il faut le remplacer par une virgule — **corrigé** |
 | 58 | `t.insertAt(0, 5)` | « int[] » n'a pas de méthode « insertAt » ; rien sur `insert`, alors que `removeAt` existe — **corrigé** |
 | 59 | `Ink.Hot`, quand deux fichiers importés ont un `Ink` | un cadre entier à chaque emploi du nom, jusqu'à vingt, et les autres erreurs ne se voient plus — **corrigé** : une seule fois, avec les autres lignes, et cela vaut pour toutes les erreurs |
-| 70 | `t.slice(12, 5)`, en croyant donner un début et un nombre | « « slice(12, 5) » sort du tableau, qui a 34 éléments » : aucun des deux n'en sort. Il manque de dire que la fin, 5, vient avant le début, 12 |
+| 70 | `t.slice(12, 5)`, en croyant donner un début et un nombre | « « slice(12, 5) » sort du tableau, qui a 34 éléments » : aucun des deux n'en sort. Il manquait de dire que la fin, 5, vient avant le début, 12 — **corrigé** : il propose aussi `t.slice(12, 17)` |
 
 Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 

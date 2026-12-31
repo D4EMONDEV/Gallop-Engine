@@ -80,8 +80,9 @@ class Mixer implements Sounds {
     private method(Playing?) started(file: string, from: Entity?, volume: double, reach: double, isLooping: bool) {
         if (isMuted || isBroken) { return null; }
         try {
-            if (output == null) { output = Output(); }
+            // Le fichier d'abord : s'il manque, cela se dit même sur un ordinateur qui ne fait pas de son.
             let reel = files.sound(file, from != null && reach > 0) ?? return null;
+            if (output == null) { output = Output(); }
             return Playing(file, reel, from, volume, reach, isLooping);
         } catch (e: EngineError) { isBroken = true; files.problems.push(e.message); }
         return null;
