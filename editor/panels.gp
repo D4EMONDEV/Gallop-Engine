@@ -2,28 +2,10 @@
 //
 // Tout se redessine à chaque image, et répond aussitôt. Un élément qui garde quelque chose d'une image à l'autre a un nom, `id`.
 // Les longueurs sont en pixels ordinaires : sur un écran très fin, tout s'agrandit de lui-même.
+import editor.look;
 import platform.input;
 import platform.screen;
-import platform.system;
 import render.front;
-
-// --- Les couleurs : l'acier, et l'orange de la forge ---
-
-enum Ink {
-    Back, Panel, Raised, Hover, Line, Text, Pale, Faint, Hot, HotDark, Good, Bad, Field
-
-    method(Color) color() {
-        return match (this) {
-            Back => rgb(17, 19, 23); Panel => rgb(28, 31, 37); Raised => rgb(42, 46, 54); Hover => rgb(56, 61, 71); Line => rgb(11, 12, 15);
-            Text => rgb(224, 227, 232); Pale => rgb(150, 157, 169); Faint => rgb(96, 102, 114); Hot => rgb(238, 138, 58); HotDark => rgb(106, 66, 36);
-            Good => rgb(126, 200, 130); Bad => rgb(240, 110, 98); Field => rgb(18, 20, 24);
-        };
-    }
-}
-
-let SMALL = 12.0;                           // les tailles du texte
-let NORMAL = 13.0;
-let ROW = 24.0;                             // la hauteur d'une ligne
 
 struct Area {
     x: double; y: double; width: double; height: double;
@@ -52,10 +34,19 @@ struct Area {
 
 method(Area) area(x: double, y: double, width: double, height: double) { return Area { x: x, y: y, width: width, height: height }; }
 
-// Un nombre, sans décimales inutiles.
+// Un nombre, sans décimales inutiles, et avec une virgule. On peut aussi l'écrire avec un point.
 method(string) short(x: double) {
     let r = round(x * 1000) / 1000.0;
-    return if (r == round(r)) "${round(r)}" else "${r}";
+    return if (r == round(r)) "${round(r)}" else "${r}".replace(".", ",");
+}
+
+// Une ligne d'un menu.
+struct Item {
+    name: string;                           // vide : un trait
+    sign: Sign? = null;
+    keys: string = "";                      // les touches qui font de même
+    isOn: bool = false;                     // une marque devant : c'est le choix du moment
+    isActive: bool = true;
 }
 
 // Ce qui s'ouvre par-dessus le reste.
@@ -104,7 +95,9 @@ class Ui {
     private var heldX: double = 0;          // où elle l'a pris
     private var heldY: double = 0;
     private var hasDragged: bool = false;
-    private let typewriter: string? = typewriterFont();
+    private let signs: Stroke[][Sign] = [];
+    private let logo: Image = loadImage(inside("logo.png"));
+    var places: Area[string]? = null;       // où est chaque élément, par son nom : pour les essais
     private var heldValue: double = 0;      // le nombre que l'on fait glisser, avant tout arrondi
     private var writing: Writing? = null;
     private var fields: string[] = [];      // ceux de l'image d'avant, dans l'ordre : Tab passe au suivant
@@ -138,8 +131,9 @@ class Ui {
     method begin() {
         scale = screen.scale();
         let size = screen.size();
-        front.background = Ink.Back.color();
+        front.background = Ink.Deep.color();
         front.begin(size[0], size[1]);
+        if (places != null) { places = []; }
         width = size[0] / scale;
         height = size[1] / scale;
         let nowX = input.mouseX / scale;
@@ -162,6 +156,8 @@ class Ui {
             let last = popups.last();
             if (!last.isModal && !last.area.has(x, y)) { popups.pop(); isClosed = true; }
         }
+        // Échap ferme un menu, et rien de plus.
+        if (popups.length > 0 && writing == null && !popups.last().isModal && input.wasPressed(Key.Escape)) { popups.pop(); isClosed = true; }
         if (held != null && !input.isMouseDown(MouseButton.Left) && !input.wasReleased(MouseButton.Left)) { held = null; }
     }
 
@@ -170,18 +166,18 @@ class Ui {
             layer = i + 1;
             if (p.isModal) { front.rect(0, 0, front.width, front.height, rgb(0, 0, 0, 130)); }
             shadow(p.area);
-            box(p.area, Ink.Raised.color(), 6);
-            frame(p.area, rgb(70, 76, 88), 6);
+            box(p.area, Ink.Panel.color(), 9);
+            frame(p.area, Ink.Line.color(), 9);
             p.draw(p.area);
         }
         layer = 0;
         if (input.wasReleased(MouseButton.Left)) { held = null; }
         if (isTipNow && clock() - tipSince > 0.5 && held == null) {
             let w = textWidth(tip, SMALL) + 16;
-            let a = area(max(4, min(tipArea.x, width - w - 4)), if (tipArea.bottom() + 30 > height) tipArea.y - 28 else tipArea.bottom() + 5, w, 23);
+            let a = area(max(4, min(tipArea.x, width - w - 4)), if (tipArea.bottom() + 32 > height) tipArea.y - 30 else tipArea.bottom() + 6, w, 24);
             shadow(a);
-            box(a, rgb(66, 72, 84), 4);
-            text(a.x + 8, a.y + 4, tip, SMALL, Ink.Text.color());
+            box(a, Ink.Hover.color(), 6);
+            label(area(a.x + 8, a.y, w, a.height), tip, SMALL, Ink.Text.color());
         }
         if (!isTipNow) { tip = ""; }
         screen.point(pointer);
@@ -190,7 +186,7 @@ class Ui {
     }
 
     // Quelque chose reçoit-il déjà le clavier, ou la souris ?
-    method(bool) isWriting() { return writing != null || popups.length > 0; }
+    method(bool) isWriting() { return writing != null || popups.length > 0 || isClosed; }
     method(bool) isBusy() { return held != null || popups.length > layer || isClosed; }
 
     // --- Dessiner, en pixels ordinaires ---
@@ -202,15 +198,39 @@ class Ui {
     method line(x1: double, y1: double, x2: double, y2: double, thickness: double, color: Color) { front.line(x1 * scale, y1 * scale, x2 * scale, y2 * scale, thickness * scale, color); }
     method circle(x: double, y: double, radius: double, color: Color) { front.circle(x * scale, y * scale, radius * scale, color); }
     method triangle(x1: double, y1: double, x2: double, y2: double, x3: double, y3: double, color: Color) { front.triangle(x1 * scale, y1 * scale, x2 * scale, y2 * scale, x3 * scale, y3 * scale, color); }
-    method text(x: double, y: double, text: string, size: double, color: Color) { front.text(x * scale, y * scale, text, size * scale, color); }
-    // De même, avec des lettres toutes aussi larges : pour du code, ou un message de Gallop dans son cadre.
-    method typed(x: double, y: double, text: string, size: double, color: Color) {
-        front.font(typewriter);
-        this.text(x, y, text, size, color);
+    method text(x: double, y: double, text: string, size: double, color: Color) { this.text(x, y, text, size, color, Face.Plain); }
+    // Face.Code a des lettres toutes aussi larges : pour du code, ou un message de Gallop dans son cadre.
+    method text(x: double, y: double, text: string, size: double, color: Color, face: Face) {
+        front.font(face.file());
+        front.text(round(x * scale), round(y * scale), text, size * scale, color);
         front.font(null);
     }
-    method(double) textWidth(text: string, size: double) { return front.textWidth(text, size * scale) / scale; }
-    method(double) textHeight(size: double) { return front.textHeight(size * scale) / scale; }
+    method(double) textWidth(text: string, size: double) { return textWidth(text, size, Face.Plain); }
+    method(double) textWidth(text: string, size: double, face: Face) {
+        front.font(face.file());
+        let w = front.textWidth(text, size * scale) / scale;
+        front.font(null);
+        return w;
+    }
+    method(double) textHeight(size: double) {
+        front.font(Face.Plain.file());
+        let h = front.textHeight(size * scale) / scale;
+        front.font(null);
+        return h;
+    }
+    // Un signe, dans un carré de ce côté.
+    method sign(s: Sign, x: double, y: double, size: double, color: Color) {
+        let all = signs[s] ?? strokesOf(s);
+        signs[s] = all;
+        let k = size / 24;
+        let thick = max(1.3, size / 12.5);
+        for (let t in all) {
+            if (t.isRound) { front.circle((x + t.x1 * k) * scale, (y + t.y1 * k) * scale, (t.x2 * k + thick / 2) * scale, thick * scale, color); }
+            else { line(x + t.x1 * k, y + t.y1 * k, x + t.x2 * k, y + t.y2 * k, thick, color); }
+        }
+    }
+    // De même, au milieu de ce cadre.
+    method sign(s: Sign, a: Area, size: double, color: Color) { sign(s, a.x + (a.width - size) / 2, a.y + (a.height - size) / 2, size, color); }
     method picture(image: Image, a: Area, color: Color) { front.image(image, a.x * scale, a.y * scale, a.width * scale, a.height * scale, color); }
 
     // Rien ne se voit hors de ce cadre pendant ce dessin.
@@ -221,18 +241,20 @@ class Ui {
     }
 
     // Un texte sur une ligne, au milieu de sa hauteur, et coupé par « … » s'il est trop long.
-    method label(a: Area, text: string, size: double, color: Color) {
-        this.text(a.x, a.y + (a.height - textHeight(size)) / 2, fitted(text, size, a.width), size, color);
+    method label(a: Area, text: string, size: double, color: Color) { label(a, text, size, color, Face.Plain); }
+    method label(a: Area, text: string, size: double, color: Color, face: Face) {
+        this.text(a.x, a.y + (a.height - textHeight(size)) / 2, fitted(text, size, a.width, face), size, color, face);
     }
-    method centered(a: Area, text: string, size: double, color: Color) {
-        let t = fitted(text, size, a.width);
-        this.text(a.x + (a.width - textWidth(t, size)) / 2, a.y + (a.height - textHeight(size)) / 2, t, size, color);
+    method centered(a: Area, text: string, size: double, color: Color) { centered(a, text, size, color, Face.Plain); }
+    method centered(a: Area, text: string, size: double, color: Color, face: Face) {
+        let t = fitted(text, size, a.width, face);
+        this.text(a.x + (a.width - textWidth(t, size, face)) / 2, a.y + (a.height - textHeight(size)) / 2, t, size, color, face);
     }
-    private method(string) fitted(text: string, size: double, width: double) {
-        if (textWidth(text, size) <= width + 0.5) { return text; }
-        var room = width - textWidth("…", size);
+    private method(string) fitted(text: string, size: double, width: double, face: Face) {
+        if (textWidth(text, size, face) <= width + 0.5) { return text; }
+        var room = width - textWidth("…", size, face);
         var count = 0;
-        for (let c in text) { room -= textWidth("${c}", size); if (room < 0) { break; } count++; }
+        for (let c in text) { room -= textWidth("${c}", size, face); if (room < 0) { break; } count++; }
         return text.substring(0, count) + "…";
     }
 
@@ -269,46 +291,83 @@ class Ui {
 
     // --- Des éléments ---
 
+    // Retient où est cet élément, si quelqu'un le demande.
+    method put(name: string, a: Area) { if (let p = places) { p[name] = a; } }
+
     method(bool) button(a: Area, label: string) { return button(a, label, false, true); }
 
     // `isOn` : il est enfoncé, ou choisi. Sans `isActive`, il ne répond pas.
     method(bool) button(a: Area, label: string, isOn: bool, isActive: bool) {
+        put(label, a);
+        let color = ground(a, isOn, isActive);
+        centered(a, label, NORMAL, color, if (isOn) Face.Bold else Face.Plain);
+        return isActive && wasClicked(a);
+    }
+    // Avec un signe devant son nom.
+    method(bool) button(a: Area, s: Sign, label: string) {
+        put(label, a);
+        let color = ground(a, false, true);
+        let from = a.x + (a.width - textWidth(label, NORMAL) - 22) / 2;
+        sign(s, from, a.y + a.height / 2 - 7, 14, color);
+        this.label(area(from + 22, a.y, a.right() - from - 22, a.height), label, NORMAL, color);
+        return wasClicked(a);
+    }
+    private method(Color) ground(a: Area, isOn: bool, isActive: bool) {
         let isHot = isActive && isOver(a) && held == null;
-        box(a, (if (isOn && isActive) Ink.Hot else if (isHot) Ink.Hover else Ink.Raised).color(), 5);
-        centered(a, label, NORMAL, if (!isActive) Ink.Faint.color() else if (isOn) rgb(26, 18, 10) else Ink.Text.color());
+        box(a, (if (isOn && isActive) Ink.Blue else if (isHot) Ink.Hover else Ink.Raised).color(), 6);
         if (isHot) { pointer = Pointer.Hand; }
+        return (if (!isActive) Ink.Faint else if (isOn) Ink.Dark else Ink.Text).color();
+    }
+
+    // Un signe seul, sans fond tant que la souris n'y est pas. `help` l'explique.
+    method(bool) tool(a: Area, s: Sign, help: string, isOn: bool, isActive: bool) {
+        put(help, a);
+        let isHot = isActive && isOver(a) && held == null;
+        if (isOn) { box(a, Ink.Blue.color(), 7); } else if (isHot) { box(a, Ink.Hover.color(), 7); }
+        if (isHot) { pointer = Pointer.Hand; }
+        sign(s, a, 16, (if (isOn) Ink.Dark else if (isActive) Ink.Text else Ink.Faint).color());
+        explain(a, help);
         return isActive && wasClicked(a);
     }
 
-    // Un bouton sans fond, pour une petite marque : ✕, +...
-    method(bool) mark(a: Area, label: string, color: Color) {
+    // Une petite marque : fermer, retirer...
+    method(bool) mark(a: Area, s: Sign, size: double, color: Color) {
         let isHot = isOver(a) && held == null;
-        if (isHot) { box(a, Ink.Hover.color(), 4); pointer = Pointer.Hand; }
-        centered(a, label, NORMAL, if (isHot) Ink.Text.color() else color);
+        if (isHot) { box(a, Ink.Hover.color(), 5); pointer = Pointer.Hand; }
+        sign(s, a, size, if (isHot) Ink.Text.color() else color);
         return wasClicked(a);
     }
 
     method(bool) check(a: Area, isOn: bool) {
-        let b = area(a.x, a.y + (a.height - 16) / 2, 16, 16);
-        box(b, (if (isOn) Ink.Hot else Ink.Field).color(), 4);
-        if (!isOn) { frame(b, (if (isOver(b)) Ink.Pale else Ink.Hover).color(), 4); }
-        if (isOn) {
-            line(b.x + 4, b.y + 8, b.x + 7, b.y + 11.5, 1.8, rgb(26, 18, 10));
-            line(b.x + 7, b.y + 11.5, b.x + 12, b.y + 4.5, 1.8, rgb(26, 18, 10));
-        }
+        let b = area(a.x, a.y + (a.height - 17) / 2, 17, 17);
+        box(b, (if (isOn) Ink.Blue else Ink.Field).color(), 5);
+        if (isOn) { sign(Sign.Check, b, 14, Ink.Dark.color()); } else { frame(b, (if (isOver(b)) Ink.Pale else Ink.Line).color(), 5); }
         if (isOver(b)) { pointer = Pointer.Hand; }
         return if (wasClicked(b)) !isOn else isOn;
     }
 
+    // Où chercher parmi une liste. Renvoie ce que l'on y a écrit, lettre après lettre.
+    method(string) search(id: string, a: Area, value: string, hint: string, done: (string) => void) {
+        field(id, a, value, hint, done, 28);
+        sign(Sign.Search, a.x + 8, a.y + a.height / 2 - 7, 14, Ink.Faint.color());
+        let now = valueOf(id, value);
+        if (now != "" && mark(area(a.right() - 24, a.y + a.height / 2 - 9, 18, 18), Sign.Close, 11, Ink.Faint.color())) { writing = null; done(""); return ""; }
+        return now;
+    }
+
     // Un champ. `done` reçoit le texte quand on a fini : Entrée, Tab, ou un clic ailleurs. Échap y renonce.
-    method field(id: string, a: Area, value: string, hint: string, done: (string) => void) {
+    method field(id: string, a: Area, value: string, hint: string, done: (string) => void) { field(id, a, value, hint, done, 9); }
+
+    // `room` : la place laissée devant le texte.
+    private method field(id: string, a: Area, value: string, hint: string, done: (string) => void, room: double) {
+        put(id, a);
         fieldsNow.push(id);
         let w = writing;
         let isMine = w != null && w.id == id;
-        box(a, Ink.Field.color(), 4);
-        frame(a, (if (isMine) Ink.Hot else if (isOver(a)) Ink.Hover else Ink.Raised).color(), 4);
+        box(a, Ink.Field.color(), 6);
+        if (isMine) { frame(a, Ink.Blue.color(), 6); } else if (isOver(a)) { frame(a, Ink.Line.color(), 6); }
         if (isOver(a)) { pointer = Pointer.Text; }
-        let inside = area(a.x + 7, a.y, a.width - 14, a.height);
+        let inside = area(a.x + room, a.y, a.width - room - 9, a.height);
         if (w == null || !isMine) {
             if (value == "") { label(inside, hint, NORMAL, Ink.Faint.color()); } else { label(inside, value, NORMAL, Ink.Text.color()); }
             if (wasClicked(a) || wanted == id) { startWriting(id, a, value, done); }
@@ -327,10 +386,10 @@ class Ui {
             let top = inside.y + (inside.height - textHeight(NORMAL)) / 2;
             if (w.low() < w.high()) {
                 let l = from + textWidth(w.text.substring(0, w.low()), NORMAL);
-                rect(area(l, top, textWidth(w.text.substring(w.low(), w.high()), NORMAL), textHeight(NORMAL)), Ink.HotDark.color());
+                rect(area(l, top, textWidth(w.text.substring(w.low(), w.high()), NORMAL), textHeight(NORMAL)), Ink.Chosen.color());
             }
             text(from, top, w.text, NORMAL, Ink.Text.color());
-            if (turning(clock(), 1) < 0.6 || movedX != 0) { rect(area(from + at, top, 1.4, textHeight(NORMAL)), Ink.Hot.color()); }
+            if (turning(clock(), 1) < 0.6 || movedX != 0) { rect(area(from + at, top, 1.4, textHeight(NORMAL)), Ink.Blue.color()); }
         });
     }
 
@@ -363,7 +422,7 @@ class Ui {
             w.caret = max(0, min(to, w.text.length));
             if (!isShift) { w.anchor = w.caret; }
         };
-        if (input.wasClicked(MouseButton.Left) && inside.inner(-7).has(x, y)) {
+        if (input.wasClicked(MouseButton.Left) && w.area.has(x, y)) {
             if (input.clicks == 2) { w.anchor = 0; w.caret = w.text.length; } else { go(rankAt(w, inside)); }
         } else if (input.isMouseDown(MouseButton.Left) && (movedX != 0 || movedY != 0)) { w.caret = rankAt(w, inside); }
         if (isControl) {
@@ -407,19 +466,18 @@ class Ui {
     }
 
     // Un nombre : on le fait glisser vers la droite ou la gauche, ou l'on clique pour l'écrire. `step` est ce qu'ajoute un pixel.
-    method number(id: string, a: Area, value: double, step: double, change: (double) => void) { number(id, a, "", Ink.Pale.color(), value, step, change); }
-
-    // De même, avec une petite étiquette colorée : x, y, z.
-    method number(id: string, a: Area, name: string, color: Color, value: double, step: double, change: (double) => void) {
+    // `edge` : la couleur d'un trait à gauche, pour x, y et z.
+    method number(id: string, a: Area, edge: Color?, value: double, step: double, change: (double) => void) {
+        put(id, a);
         let read = (s: string) => { if (let v = s.trim().replace(",", ".").replace("−", "-").toDouble()) { change(v); } };
         if (let w = writing) { if (w.id == id) { field(id, a, "", "", read); return; } }
         if (wanted == id) { fieldsNow.push(id); startWriting(id, a, short(value), read); return; }
         fieldsNow.push(id);
         let isMine = hold(id, a);
-        box(a, Ink.Field.color(), 4);
-        frame(a, (if (isMine) Ink.Hot else if (isOver(a) && held == null) Ink.Hover else Ink.Raised).color(), 4);
-        var inside = area(a.x + 7, a.y, a.width - 12, a.height);
-        if (name != "") { label(inside, name, SMALL, color); inside = inside.afterLeft(max(14, textWidth(name, SMALL) + 6)); }
+        box(a, Ink.Field.color(), 6);
+        if (isMine) { frame(a, Ink.Blue.color(), 6); } else if (isOver(a) && held == null) { frame(a, Ink.Line.color(), 6); }
+        if (let c = edge) { box(area(a.x, a.y + 6, 2.5, a.height - 12), c, 1); }
+        let inside = area(a.x + 9, a.y, a.width - 13, a.height);
         label(inside, fitting(value, inside.width), NORMAL, Ink.Text.color());
         if (isMine || isOver(a) && held == null) { pointer = Pointer.Across; }
         if (!isMine) { return; }
@@ -432,40 +490,51 @@ class Ui {
         if (input.wasReleased(MouseButton.Left) && !hasDragged) { startWriting(id, a, short(value), read); }
     }
 
-    // Le fer à cheval de Gallop, de ce rayon.
-    method shoe(x: double, y: double, radius: double) {
-        let at = (i: int) => (-50 + i * 280 / 24.0) * PI / 180;
-        for (let i in 0..<24) {
-            line(x + radius * cos(at(i)), y + radius * sin(at(i)), x + radius * cos(at(i + 1)), y + radius * sin(at(i + 1)), radius / 2, rgb(150 + i * 4, 156 + i * 4, 168 + i * 3));
-        }
-    }
+    // Le fer à cheval de Gallop.
+    method shoe(a: Area) { picture(logo, a, Color.White); }
 
     // Un choix parmi des noms : un clic en montre la liste.
     method choice(a: Area, names: string[], current: int, change: (int) => void) {
         let isHot = isOver(a) && held == null;
-        box(a, (if (isHot) Ink.Hover else Ink.Raised).color(), 4);
-        label(area(a.x + 8, a.y, a.width - 26, a.height), if (current >= 0 && current < names.length) names[current] else "", NORMAL, Ink.Text.color());
-        triangle(a.right() - 16, a.y + a.height / 2 - 2, a.right() - 8, a.y + a.height / 2 - 2, a.right() - 12, a.y + a.height / 2 + 3, Ink.Pale.color());
+        box(a, Ink.Field.color(), 6);
+        if (isHot) { frame(a, Ink.Line.color(), 6); }
+        label(area(a.x + 9, a.y, a.width - 34, a.height), if (current >= 0 && current < names.length) names[current] else "", NORMAL, Ink.Text.color());
+        sign(Sign.Down, a.right() - 22, a.y + a.height / 2 - 7, 14, Ink.Pale.color());
         if (isHot) { pointer = Pointer.Hand; }
         if (wasClicked(a)) { menu(a.x, a.bottom() + 2, a.width, names, current, change); }
     }
 
     // Ouvre une liste de noms à cet endroit. Un nom vide y fait un trait.
     method menu(x: double, y: double, width: double, names: string[], current: int, pick: (int) => void) {
+        let items: Item[] = [];
+        for (let i, n in names) { items.push(Item { name: n, isOn: i == current }); }
+        menu(x, y, width, items, pick);
+    }
+
+    // De même, avec un signe, une touche, ou une marque devant ceux qui sont choisis.
+    method menu(x: double, y: double, width: double, items: Item[], pick: (int) => void) {
+        let hasSigns = items.any(i => i.sign != null || i.isOn);
+        let before = if (hasSigns) 34.0 else 12.0;
         var wide = width;
-        for (let n in names) { wide = max(wide, textWidth(n, NORMAL) + 32); }
-        let tall = names.map(n => if (n == "") 9.0 else ROW).sum() + 8;
-        let shown = min(tall, 420);
+        for (let i in items) { wide = max(wide, before + textWidth(i.name, NORMAL) + (if (i.keys == "") 0 else textWidth(i.keys, SMALL) + 28) + 24); }
+        let tall = items.map(i => if (i.name == "") 9.0 else ROW).sum() + 10;
+        let shown = min(tall, 460);
         let place = area(max(4, min(x, this.width - wide - 4)), max(4, min(y, this.height - shown - 4)), wide, shown);
         open(place, false, a => {
-            scroll("menu", a.inner(4), tall - 8, (offset, inner) => {
+            scroll("menu", a.inner(5), tall - 10, (offset, inner) => {
                 var top = inner.y - offset;
-                for (let i, n in names) {
-                    if (n == "") { rect(area(inner.x + 4, top + 4, inner.width - 8, 1), Ink.Hover.color()); top += 9; continue; }
+                for (let i, t in items) {
+                    if (t.name == "") { rect(area(inner.x + 4, top + 4, inner.width - 8, 1), Ink.Line.color()); top += 9; continue; }
                     let r = area(inner.x, top, inner.width, ROW);
-                    if (isOver(r)) { box(r, Ink.Hover.color(), 4); pointer = Pointer.Hand; }
-                    label(area(r.x + 10, r.y, r.width - 14, r.height), n, NORMAL, (if (i == current) Ink.Hot else Ink.Text).color());
-                    if (wasClicked(r)) { close(); pick(i); return; }
+                    put("menu ${t.name}", r);
+                    let isHot = t.isActive && isOver(r);
+                    if (isHot) { box(r, Ink.Hover.color(), 6); pointer = Pointer.Hand; }
+                    let color = if (t.isActive) Ink.Text else Ink.Faint;
+                    if (t.isOn) { sign(Sign.Check, r.x + 9, r.y + 5, 16, Ink.Blue.color()); }
+                    else if (let s = t.sign) { sign(s, r.x + 9, r.y + 5, 16, (if (t.isActive) Ink.Steel else Ink.Faint).color()); }
+                    label(area(r.x + before - 5, r.y, r.width - before, r.height), t.name, NORMAL, color.color());
+                    if (t.keys != "") { let k = textWidth(t.keys, SMALL); label(area(r.right() - k - 9, r.y, k + 2, r.height), t.keys, SMALL, Ink.Faint.color()); }
+                    if (t.isActive && wasClicked(r)) { close(); pick(i); return; }
                     top += ROW;
                 }
             });
@@ -507,8 +576,10 @@ class Ui {
 
     // Une couleur : un clic ouvre de quoi en choisir une autre.
     method tint(a: Area, color: Color, change: (Color) => void) {
-        box(a, color, 4);
-        frame(a, (if (isOver(a)) Ink.Text else Ink.Hover).color(), 4);
+        box(a, color, 6);
+        if (isOver(a)) { frame(a, Ink.Text.color(), 6); }
+        let isLight = color.red() * 3 + color.green() * 6 + color.blue() > 1300;
+        if (a.width > 90) { label(area(a.x + 10, a.y, a.width - 14, a.height), codeOf(color), 12, (if (isLight) Ink.Dark else Ink.Text).color(), Face.Code); }
         if (isOver(a)) { pointer = Pointer.Hand; }
         if (!wasClicked(a)) { return; }
         var now = color;
@@ -541,9 +612,9 @@ class Ui {
             circle(square.x + strong * square.width, square.y + (1 - light) * square.height, 4.5, now);
             frame(area(bar.x - 2, bar.y + hue / 360 * bar.height - 2, bar.width + 4, 5), Color.White, 2);
             let row = area(p.x + 10, p.y + 170, 220, ROW);
-            number("red", row.share(0, 3, 6), "R", rgb(240, 110, 98), now.red(), 1, v => give(rgb(byte(v), now.green(), now.blue())));
-            number("green", row.share(1, 3, 6), "V", rgb(126, 200, 130), now.green(), 1, v => give(rgb(now.red(), byte(v), now.blue())));
-            number("blue", row.share(2, 3, 6), "B", rgb(120, 170, 250), now.blue(), 1, v => give(rgb(now.red(), now.green(), byte(v))));
+            number("red", row.share(0, 3, 6), Ink.Red.color(), now.red(), 1, v => give(rgb(byte(v), now.green(), now.blue())));
+            number("green", row.share(1, 3, 6), Ink.Green.color(), now.green(), 1, v => give(rgb(now.red(), byte(v), now.blue())));
+            number("blue", row.share(2, 3, 6), Ink.Blue.color(), now.blue(), 1, v => give(rgb(now.red(), now.green(), byte(v))));
             for (let i, c in SOME) {
                 let s = area(p.x + 10 + i % 10 * 22.2, p.y + 204 + i / 10 * 23, 19, 19);
                 box(s, c, 4);
@@ -558,6 +629,9 @@ private let SOME = [Color.White, Color.LightGray, Color.Gray, Color.DarkGray, Co
     Color.Red, Color.DarkRed, Color.Pink, Color.Magenta, Color.Purple, Color.Blue, Color.LightBlue, Color.Cyan, Color.Green, Color.DarkGreen];
 
 private method(int) byte(x: double) { return max(0, min(round(x), 255)); }
+
+// « #FFBE32 »
+method(string) codeOf(c: Color) { return "#" + [c.red(), c.green(), c.blue()].map(x => (if (x < 16) "0" else "") + x.toHex()).join("").toUpper(); }
 
 // Une couleur, par sa teinte de 0 à 360, sa force et sa lumière de 0 à 1.
 method(Color) tinted(hue: double, strong: double, light: double) {
@@ -594,8 +668,9 @@ test "une couleur garde sa teinte" {
 
 test "un nombre s'écrit sans décimales inutiles" {
     check(short(2) == "2");
-    check(short(-0.25) == "-0.25");
-    check(short(1.23456) == "1.235");
+    check(short(-0.25) == "-0,25");
+    check(short(1.23456) == "1,235");
+    check(codeOf(rgb(255, 190, 5)) == "#FFBE05");
 }
 
 test "une fenêtre cachée se dessine, et répond à la souris" {

@@ -61,7 +61,8 @@ Ces deux images ont été choisies le 31 décembre 2026 : l'éditeur doit leur r
 Dans l'ordre, chaque pas laissant un éditeur qui marche :
 
 1. **Un programme à part.** Fait le 31 décembre 2026 : voir juste en dessous.
-2. **Les panneaux** : couleurs, polices, icônes, onglets, que l'on agrandit, déplace et ferme, et qui reviennent à leur place au prochain lancement.
+2. **Les panneaux** : couleurs, polices, icônes, onglets, que l'on agrandit, déplace et ferme, et qui reviennent à leur place au prochain lancement. Fait le 31 décembre 2026, avec les menus, les outils posés sur la scène et la boussole. Cet
+   aspect coûte 0,3 ms par image.
 3. **Les objets, les réglages et la scène** dans ces panneaux, avec tout ce que fait déjà l'éditeur d'aujourd'hui.
 4. **Les fichiers en images**, le journal, les erreurs, les mesures, et le champ qui cherche partout.
 5. **L'éditeur de code**, branché sur `gallop lsp`.

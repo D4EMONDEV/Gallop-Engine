@@ -2,7 +2,7 @@
 
 Un moteur de jeu en 3D et son éditeur, entièrement en [Gallop](https://github.com/D4EMONDEV/Gallop-Language) : la fenêtre par SDL3, le dessin par Vulkan, sans une ligne de C. Il marche sous Linux et sous Windows.
 
-![L'éditeur : les objets à gauche, la scène au milieu, les réglages de la boule choisie à droite](docs/images/editeur.png)
+![L'éditeur : les objets à gauche, la scène au milieu, les réglages d'une pièce à droite, les fichiers en bas](docs/images/editeur.png)
 
 ```bash
 gallop run
@@ -12,13 +12,18 @@ ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyr
 
 ## L'éditeur
 
+La scène est au milieu, et quatre panneaux l'entourent : les objets, les réglages, les fichiers et le journal. **On les range comme on veut** : on tire un onglet vers un autre côté, on tire un bord pour agrandir, un clic droit sur l'onglet le
+ferme, et le menu Affichage le rouvre ou remet tout en place. Chaque jeu retrouve les siens comme on les a laissés.
+
+Dans le coin de la scène, la boussole la montre d'un côté ou d'un autre : un clic sur Y, et on la voit du dessus.
+
 | | |
 |---|---|
 | clic droit tenu | voler : ZQSD ou les flèches, E pour monter, A pour descendre, la molette pour la vitesse |
 | clic du milieu, molette | glisser la vue, avancer |
 | D, T, G | déplacer, tourner, agrandir par les poignées ; Ctrl avance par pas |
 | F | se rapprocher de l'objet choisi |
-| Ctrl + clic, Maj + clic | choisir plusieurs objets |
+| Ctrl + clic, Maj + clic, Ctrl + A | choisir plusieurs objets, ou tous |
 | F2, Ctrl + D, Suppr | renommer, dupliquer, effacer |
 | Ctrl + Z, Ctrl + Y, Ctrl + S | annuler, refaire, enregistrer |
 | F5 | jouer, ou arrêter : la scène revient telle quelle. Échap rend la souris |
@@ -132,10 +137,11 @@ Un jeu se construit en 0,8 s, et l'éditeur avec lui en 1 s.
 | `scene.gp` | le monde, les objets, les composants, les scènes enregistrées |
 | `physics.gp` | ce qui arrête, et ce qui marche |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : ses panneaux, sa vue 3D et ses poignées, ses réglages, le jeu que l'on essaie (`play.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`), leur rangement (`docks.gp`), les menus (`bar.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
+| `editor/fonts/` | Inter et JetBrains Mono, libres sous la licence SIL OFL, jointe |
 | `shaders/`, `samples/`, `tests/`, `docs/` | |
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.

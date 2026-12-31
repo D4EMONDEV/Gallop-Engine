@@ -1,7 +1,9 @@
 // La vue 3D de l'éditeur : s'y promener, choisir des objets, les déplacer, les tourner et les agrandir par leurs poignées.
 import core;
 import editor.editor;
+import editor.look;
 import editor.panels;
+import editor.things;
 import maths.space;
 import platform.input;
 import render.front;
@@ -10,11 +12,18 @@ import runtime.link;
 import runtime.view;
 import scene;
 
-enum Tool { Move, Turn, Size }
+enum Tool { Pick, Move, Turn, Size }
 
 private let REACH = 95.0;                   // la longueur des poignées, en pixels
 private let NEAR = 9.0;                     // à combien de pixels la souris les attrape
 private let MIDDLE = 3;                     // la poignée du milieu ; les poignées 4, 5 et 6 suivent un plan, celui qu'un axe traverse
+
+// Les vitesses de la caméra, et les pas, que proposent les menus.
+private let PACES = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0];
+private let STEPS = [0.1, 0.25, 0.5, 1.0, 2.0];
+
+// Un bout de la boussole.
+private struct End { axis: int; way: Vec3; x: double; y: double; depth: double; }
 
 private struct Start { entity: Entity; pose: Pose; size: Vec3; }
 
@@ -23,6 +32,11 @@ class Stage {
     var camera: Camera = Camera { place: vec(9, 7, 13), yaw: 35, pitch: -22 };
     var tool: Tool = Tool.Move;
     var isGame: bool = true;                // pendant le jeu : par l'œil du joueur, ou par la caméra de l'éditeur
+    var isOwn: bool = false;                // les poignées suivent les axes de l'objet, et non ceux du monde
+    var step: double = 0.5;                 // un pas, en mètres
+    private var hasMarks: bool = true;      // les signes des lampes et des caméras
+    private var hasGrid: bool = true;       // le quadrillage du sol
+    private var cards: Area[] = [];         // ce qui est posé sur la scène
     private var pace: double = 8;           // en mètres par seconde
     private var isFlying: bool = false;
     private var isPanning: bool = false;
@@ -33,7 +47,7 @@ class Stage {
     private var center: Vec3 = Vec3 { };
     private var axes: Vec3[3] = [Vec3 { x: 1 }, Vec3 { y: 1 }, Vec3 { z: 1 }];
     private var started: Start[] = [];
-    private var place: Area = area(0, 0, 1, 1);
+    var place: Area = area(0, 0, 1, 1);     // celle de la scène dans la fenêtre
 
     constructor(front: Front) {
         let v = View(front);
@@ -45,35 +59,123 @@ class Stage {
         place = a;
         let ui = ed.ui;
         let k = ed.screen.scale();
+        view.isEditing = hasGrid;
+        cards = [area(a.right() - 262, a.y + 10, 186, 30)];
         if (let p = ed.play) {
             if (isGame) {
                 ed.show(p, a, null);
-                if (!ed.screen.isHolding()) {
-                    if (ui.wasClicked(a)) { ed.screen.hold(true); }
-                    hint(ui, a, "Clique pour prendre la main. Échap la rend. F5 arrête le jeu.");
-                }
+                if (ed.screen.isHolding()) { return; }
+                if (ui.wasClicked(a) && !isOnCard(ui)) { ed.screen.hold(true); }
+                hint(ui, a, "Clique pour prendre la main. Échap la rend. F5 arrête le jeu.");
+                eyes(ed, cards[0]);
                 return;
             }
-            fly(ed, a);
-            ed.show(p, a, camera);
-        } else {
-            fly(ed, a);
-            view.draw(ed.world, camera, a.x * k, a.y * k, a.width * k, a.height * k);
         }
+        cards.push(area(a.x + 10, a.y + 10, 36, 218));
+        fly(ed, a);
+        if (let p = ed.play) { ed.show(p, a, camera); } else { view.draw(ed.world, camera, a.x * k, a.y * k, a.width * k, a.height * k); }
         ui.within(a, () => {
-            marks(ed);
-            for (let e in ed.chosen()) { outline(ui, e, Ink.Hot.color()); }
+            if (hasMarks) { marks(ed); }
+            for (let e in ed.chosen()) { outline(ui, e, Ink.Blue.color()); }
             handles(ed, a);
+            compass(ed, a.right() - 40, a.y + 44);
+            tools(ed, cards[1]);
+            if (ed.play == null) { travel(ui, cards[0]); } else { eyes(ed, cards[0]); }
         });
-        if (!isFlying && grip == null && over == null && ui.wasClicked(a)) { pick(ed, ui.input.isDown(Key.Control) || ui.input.isDown(Key.Shift)); }
+        if (!isFlying && grip == null && over == null && ui.wasClicked(a) && !isOnCard(ui)) { pick(ed, ui.input.isDown(Key.Control) || ui.input.isDown(Key.Shift)); }
         if (ed.world.all().length == 0) { hint(ui, a, "La scène est vide : « + » à gauche y ajoute un objet."); }
         else if (isFlying) { hint(ui, a, "ZQSD ou les flèches pour voler, E pour monter, A pour descendre, la molette pour la vitesse"); }
+    }
+
+    // --- Ce qui est posé sur la scène ---
+
+    // La souris est-elle sur l'un d'eux ? Ce qui est dessous ne la voit alors pas.
+    private method(bool) isOnCard(ui: Ui) { return cards.any(c => c.has(ui.x, ui.y)) || abs(ui.x - place.right() + 40) < 34 && abs(ui.y - place.y - 44) < 34; }
+
+    private method tools(ed: Editor, a: Area) {
+        let ui = ed.ui;
+        ui.box(a, Ink.Card.color(), 9);
+        let at = (i: int) => area(a.x + 3, a.y + 3 + i * 34 + (if (i > 3) 10 else 0), 30, 30);
+        let all = [Tool.Pick, Tool.Move, Tool.Turn, Tool.Size];
+        let signs = [Sign.Arrow, Sign.Move, Sign.Turn, Sign.Size];
+        let help = ["Choisir", "Déplacer (D)", "Tourner (T)", "Agrandir (G)"];
+        for (let i, t in all) { if (ui.tool(at(i), signs[i], help[i], tool == t, true)) { tool = t; } }
+        ui.rect(area(a.x + 8, a.y + 142, 20, 1), Ink.Line.color());
+        if (ui.tool(at(4), Sign.Magnet, "Avancer par pas (Ctrl fait l'inverse)", ed.isStepped, true)) { ed.isStepped = !ed.isStepped; }
+        if (ui.tool(at(5), Sign.Globe, if (isOwn) "Suivre les axes du monde" else "Suivre les axes de l'objet", isOwn, true)) { isOwn = !isOwn; }
+    }
+
+    // Une partie de la carte du haut : un signe, et un texte. Vrai si l'on vient d'y cliquer.
+    private static method(bool) piece(ui: Ui, a: Area, s: Sign, text: string, help: string, isOn: bool) {
+        ui.put(help, a);
+        let isHot = ui.isOver(a) && !ui.isBusy();
+        if (isOn) { ui.box(a, Ink.Blue.color(), 6); } else if (isHot) { ui.box(a, Ink.Hover.color(), 6); }
+        if (isHot) { ui.show(Pointer.Hand); }
+        ui.sign(s, a.x + 7, a.y + a.height / 2 - 8, 16, (if (isOn) Ink.Dark else Ink.Pale).color());
+        ui.label(a.afterLeft(29), text, NORMAL, (if (isOn) Ink.Dark else Ink.Text).color());
+        ui.explain(a, help);
+        return ui.wasClicked(a);
+    }
+
+    private method travel(ui: Ui, a: Area) {
+        ui.box(a, Ink.Card.color(), 8);
+        let speed = area(a.x + 3, a.y + 3, 78, 24);
+        if (piece(ui, speed, Sign.Camera, "${short(round(pace * 10) / 10.0)} m/s", "La vitesse de la caméra", false)) {
+            ui.menu(speed.x, speed.bottom() + 6, 120, PACES.copy().map(p => "${short(p)} m/s"), PACES.indexOf(pace) ?? -1, i => { pace = PACES[i]; });
+        }
+        let steps = area(speed.right() + 2, speed.y, 72, 24);
+        if (piece(ui, steps, Sign.Grid, "${short(step)} m", "La longueur d'un pas", false)) {
+            ui.menu(steps.x, steps.bottom() + 6, 120, STEPS.copy().map(p => "${short(p)} m"), STEPS.indexOf(step) ?? -1, i => { step = STEPS[i]; });
+        }
+        let seen = area(steps.right() + 2, speed.y, 26, 24);
+        if (!ui.tool(seen, Sign.Eye, "Ce que montre la scène", false, true)) { return; }
+        ui.menu(seen.right() - 230, seen.bottom() + 6, 230, [Item { name: "Quadrillage du sol", isOn: hasGrid }, Item { name: "Signes des lampes et caméras", isOn: hasMarks }],
+            i => { if (i == 0) { hasGrid = !hasGrid; } else { hasMarks = !hasMarks; } });
+    }
+
+    // Pendant le jeu : par l'œil du joueur, ou par la caméra de l'éditeur.
+    private method eyes(ed: Editor, a: Area) {
+        let ui = ed.ui;
+        ui.box(a, Ink.Card.color(), 8);
+        let half = a.inner(3);
+        if (piece(ui, half.share(0, 2, 2), Sign.Player, "Joueur", "Par l'œil du joueur", isGame)) { isGame = true; }
+        if (piece(ui, half.share(1, 2, 2), Sign.Camera, "Éditeur", "Par la caméra de l'éditeur", !isGame)) { isGame = false; ed.screen.hold(false); }
+    }
+
+    // Où sont les axes du monde. Un clic sur l'un d'eux regarde la scène de ce côté.
+    private method compass(ed: Editor, x: double, y: double) {
+        let ui = ed.ui;
+        let ends: End[] = [];
+        for (let i in 0..5) {
+            var way = vec(0, 0, 0);
+            way.set(i % 3, if (i < 3) 1 else -1);
+            ends.push(End { axis: i, way: way, x: x + way.dot(camera.right()) * 25, y: y - way.dot(camera.up()) * 25, depth: way.dot(camera.front()) });
+        }
+        ends.sortDownBy(e => e.depth);
+        for (let e in ends) {
+            let c = axisColor(e.axis % 3);
+            let isHot = !ui.isBusy() && ui.isOver(place) && abs(ui.x - e.x) < 8 && abs(ui.y - e.y) < 8;
+            if (e.axis < 3) { ui.line(x, y, e.x, e.y, 2.4, c); }
+            ui.circle(e.x, e.y, if (e.axis < 3) 8 else 5, if (isHot) Color.White else if (e.axis < 3) c else rgb(c.red(), c.green(), c.blue(), 110));
+            if (e.axis < 3) { ui.centered(area(e.x - 8, e.y - 8, 16, 16), ["X", "Y", "Z"][e.axis], 10.5, Ink.Dark.color(), Face.Bold); }
+            ui.put("side ${e.axis}", area(e.x - 5, e.y - 5, 10, 10));
+            if (isHot) { ui.show(Pointer.Hand); if (ui.wasClicked(place)) { lookFrom(ed, e.way); return; } }
+        }
+    }
+
+    // Regarde ce qui est choisi, ou ce qui est devant nous, depuis ce côté du monde.
+    method lookFrom(ed: Editor, way: Vec3) {
+        let far = distance(ed) ?? 10;
+        let to = if (ed.chosen().length > 0) ed.chosen().last().worldPlace() else camera.place.plus(camera.front().times(far));
+        if (abs(way.y) < 0.5) { camera.yaw = degrees(atan2(way.x, way.z)); }
+        camera.pitch = way.y * -89;
+        camera.place = to.minus(camera.front().times(far));
     }
 
     static method hint(ui: Ui, a: Area, text: string) {
         let w = ui.textWidth(text, SMALL) + 24;
         let b = area(a.x + (a.width - w) / 2, a.bottom() - 40, w, 26);
-        ui.box(b, rgb(10, 11, 14, 190), 13);
+        ui.box(b, Ink.Card.color(), 13);
         ui.centered(b, text, SMALL, Ink.Text.color());
     }
 
@@ -82,7 +184,7 @@ class Stage {
     private method fly(ed: Editor, a: Area) {
         let ui = ed.ui;
         let input = ui.input;
-        if (!isFlying && ui.isOver(a) && input.wasClicked(MouseButton.Right) && !ui.isBusy()) { isFlying = true; ed.screen.hold(true); }
+        if (!isFlying && ui.isOver(a) && !isOnCard(ui) && input.wasClicked(MouseButton.Right) && !ui.isBusy()) { isFlying = true; ed.screen.hold(true); }
         if (!isPanning && ui.isOver(a) && input.wasClicked(MouseButton.Middle)) { isPanning = true; }
         if (isPanning) {
             isPanning = input.isMouseDown(MouseButton.Middle);
@@ -131,7 +233,7 @@ class Stage {
     private method pick(ed: Editor, isMore: bool) {
         let ui = ed.ui;
         for (let e in ed.world.all()) {
-            if (symbol(e) == null) { continue; }
+            if (!hasMarks || !hasMark(e)) { continue; }
             if (let s = seen(e.worldPlace())) { if (abs(s.x - ui.x) < 12 && abs(s.y - ui.y) < 12) { ed.choose(e, isMore); return; } }
         }
         var best: Entity? = null;
@@ -160,17 +262,18 @@ class Stage {
     // --- Ce qui se voit par-dessus ---
 
     // Un objet qui n'a pas de forme se montre par un signe.
-    private static method(string?) symbol(e: Entity) {
-        if (e.get<Shape>() != null || e.get<Figure>() != null) { return null; }
-        return if (e.get<Lamp>() != null) "☀" else if (e.get<Eye>() != null) "◉" else if (e.children().length == 0) "✚" else null;
+    private static method(bool) hasMark(e: Entity) {
+        return e.get<Shape>() == null && e.get<Figure>() == null && (e.get<Lamp>() != null || e.get<Eye>() != null || e.children().length == 0);
     }
 
     private method marks(ed: Editor) {
         for (let e in ed.world.all()) {
-            let mark = symbol(e) ?? continue;
+            if (!hasMark(e)) { continue; }
             let s = seen(e.worldPlace()) ?? continue;
-            ed.ui.circle(s.x, s.y, 12, rgb(10, 11, 14, 170));
-            ed.ui.centered(area(s.x - 12, s.y - 12, 24, 24), mark, 15, if (ed.isChosen(e)) Ink.Hot.color() else Color.White);
+            let look = lookOf(e);
+            let isMine = ed.isChosen(e);
+            ed.ui.circle(s.x, s.y, 13, (if (isMine) Ink.Blue else Ink.Card).color());
+            ed.ui.sign(look.sign, s.x - 8, s.y - 8, 16, (if (isMine) Ink.Dark else look.ink).color());
         }
     }
 
@@ -222,16 +325,16 @@ class Stage {
         let ui = ed.ui;
         let all = ed.chosen();
         over = null;
-        if (all.length == 0 || isFlying) { return; }
+        if (all.length == 0 || isFlying || tool == Tool.Pick) { return; }
         let e = all.last();
         let pose = e.pose();
         if (grip == null) {
             center = pose.place;
-            axes = if (tool == Tool.Size) [pose.right.unit(), pose.up.unit(), pose.back.unit()] else [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)];
+            axes = if (tool == Tool.Size || isOwn) [pose.right.unit(), pose.up.unit(), pose.back.unit()] else [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)];
         } else if (tool != Tool.Turn) { center = pose.place; }
         let middle = seen(center) ?? return;
         let long = REACH * middle.z * 2 * tan(radians(camera.angle) / 2) / place.height;
-        if (grip == null && ui.isOver(a)) { over = nearest(ui, long, middle); }
+        if (grip == null && ui.isOver(a) && !isOnCard(ui)) { over = nearest(ui, long, middle); }
         let lit = grip ?? over;
         if (tool == Tool.Turn) {
             for (let i in 0..2) { ring(ui, i, long * 0.85, lit == i); }
@@ -323,7 +426,7 @@ class Stage {
     private method take(ed: Editor, g: int, long: double) {
         grip = g;
         started = ed.tops().map(e => Start { entity: e, pose: e.pose(), size: e.size });
-        ed.touch(match (tool) { Move => "Déplacer"; Turn => "Tourner"; Size => "Agrandir"; });
+        ed.touch(match (tool) { Turn => "Tourner"; Size => "Agrandir"; else => "Déplacer"; });
         if (tool == Tool.Turn) { from = angleAt(ed.ui, g) ?? 0; }
         else if (g > MIDDLE) { point = onPlane(ed.ui, g - 4) ?? center; }
         else if (g == MIDDLE) { from = ed.ui.x; }
@@ -335,6 +438,7 @@ class Stage {
         let isStepped = ui.input.isDown(Key.Control) != ed.isStepped;
         let stepped = (x: double, step: double) => if (isStepped) round(x / step) * step else x;
         match (tool) {
+            Pick => { }
             Move => {
                 let first = started.last().pose.place;
                 var to = first;
@@ -342,10 +446,11 @@ class Stage {
                     // L'axe est celui du départ : la poignée suit la souris, et non l'inverse.
                     let now = center;
                     center = first;
-                    to = first.plus(axes[g].times(along(ui, g) - from));
+                    let far = along(ui, g) - from;
+                    to = first.plus(axes[g].times(if (isOwn) stepped(far, step) else far));
                     center = now;
                 }
-                for (let i in 0..2) { if (g == i || g > MIDDLE && g != i + 4) { to.set(i, stepped(to.at(i), 0.5)); } }
+                if (!isOwn) { for (let i in 0..2) { if (g == i || g > MIDDLE && g != i + 4) { to.set(i, stepped(to.at(i), step)); } } }
                 for (let s in started) { s.entity.moveTo(s.pose.place.plus(to.minus(first))); }
             }
             Turn => {
@@ -391,7 +496,7 @@ class Stage {
     }
 }
 
-method(Color) axisColor(axis: int) { return [rgb(236, 96, 84), rgb(124, 196, 98), rgb(92, 150, 246)][axis]; }
+method(Color) axisColor(axis: int) { return [rgb(240, 84, 88), rgb(130, 214, 96), rgb(84, 144, 250)][axis]; }
 
 private method(double) toSegment(x: double, y: double, a: Vec3, b: Vec3) {
     let u = b.x - a.x;

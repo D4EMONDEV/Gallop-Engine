@@ -4,6 +4,7 @@
 //     gallop run -- ~/Jeux/labyrinthe     ouvre celui-ci dans l'éditeur
 //     gallop run -- --new ~/Jeux/labyrinthe
 import core;
+import editor.look;
 import editor.panels;
 import editor.project;
 import platform.input;
@@ -49,22 +50,21 @@ private class Welcome {
     private method frame() {
         for (let f in screen.dropped) { choose(f); }
         ui.begin();
-        let all = area(0, 0, ui.width, ui.height);
-        ui.rect(all, Ink.Panel.color());
-        ui.shoe(46, 48, 17);
-        ui.text(82, 22, "Gallop Engine", 26, Ink.Text.color());
-        ui.text(83, 56, "Un moteur de jeu entièrement en Gallop", SMALL, Ink.Pale.color());
+        ui.shoe(area(26, 20, 56, 56));
+        ui.text(96, 20, "Gallop Engine", 26, Ink.Text.color(), Face.Bold);
+        ui.text(97, 54, "Un moteur de jeu entièrement en Gallop", NORMAL, Ink.Pale.color());
 
-        let inner = area(28, 100, ui.width - 56, ui.height - 128);
-        let left = inner.share(0, 2, 28);
-        ui.label(left.atTop(ROW), "Tes jeux", NORMAL, Ink.Pale.color());
+        let inner = area(32, 108, ui.width - 64, ui.height - 132);
+        for (let i in 0..1) { ui.box(inner.share(i, 2, 36).inner(-14), Ink.Panel.color(), 9); }
+        let left = inner.share(0, 2, 36);
+        ui.label(left.atTop(ROW), "Tes jeux", NORMAL, Ink.Text.color(), Face.Bold);
         let recent = readSettings().projects.filter(p => folderExists(p));
         if (recent.length == 0) { ui.label(area(left.x, left.y + 34, left.width, ROW), "Aucun pour l'instant.", NORMAL, Ink.Faint.color()); }
         ui.scroll("recent", left.belowTop(32), recent.length * 54.0, (offset, b) => {
             for (let i, p in recent) {
                 let a = area(b.x, b.y + i * 54 - offset, b.width - 10, 48);
                 let isHot = ui.isOver(a) && !ui.isBusy();
-                ui.box(a, (if (isHot) Ink.Hover else Ink.Raised).color(), 6);
+                ui.box(a, (if (isHot) Ink.Chosen else Ink.Field).color(), 7);
                 if (isHot) { ui.show(Pointer.Hand); }
                 ui.label(area(a.x + 14, a.y + 5, a.width - 28, 20), nameOf(p), 14, Ink.Text.color());
                 ui.label(area(a.x + 14, a.y + 25, a.width - 28, 18), p, SMALL, Ink.Faint.color());
@@ -72,10 +72,10 @@ private class Welcome {
             }
         });
 
-        let right = inner.share(1, 2, 28);
+        let right = inner.share(1, 2, 36);
         var y = right.y;
         let line = (tall: double) => { let a = area(right.x, y, right.width, tall); y += tall + 8; return a; };
-        ui.label(line(ROW), "Un nouveau jeu", NORMAL, Ink.Pale.color());
+        ui.label(line(ROW), "Un nouveau jeu", NORMAL, Ink.Text.color(), Face.Bold);
         ui.field("name", line(28), name, "Son nom", s => { name = s; });
         let title = ui.valueOf("name", name).trim();
         ui.field("place", line(28), place, "Le dossier où le ranger", s => { place = s; });
@@ -85,7 +85,7 @@ private class Welcome {
             try { createFolder(place); createProject(folder); chosen = fullPath(folder); } catch (e: EngineError) { problem = e.message; }
         }
         y += 24;
-        ui.label(line(ROW), "Un jeu qui existe", NORMAL, Ink.Pale.color());
+        ui.label(line(ROW), "Un jeu qui existe", NORMAL, Ink.Text.color(), Face.Bold);
         ui.field("other", line(28), other, "Son dossier, ou dépose-le dans la fenêtre", s => { other = s; });
         let old = ui.valueOf("other", other);
         if (ui.button(line(32), "Ouvrir", false, old != "")) { choose(old); }

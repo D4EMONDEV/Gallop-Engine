@@ -100,6 +100,16 @@ class Guide {
     }
     method(FieldInfo?) field(kind: string, name: string) { return fieldsOf(kind).find(f => f.name == name); }
 
+    // La classe qui déclare ce champ : celle-ci, ou l'une de celles dont elle hérite.
+    method(string?) ownerOf(kind: string, field: string) {
+        var k = kinds[kind] ?? return null;
+        for (let i in 1..50) {
+            if (k.fields.any(f => f.name == field)) { return k.name; }
+            k = kinds[k.base] ?? return null;
+        }
+        return null;
+    }
+
     // Ceux que l'on peut donner à un objet : ceux du moteur, ou ceux du jeu.
     method(KindInfo[]) parts(isOurs: bool) {
         let all: KindInfo[] = [];
@@ -156,6 +166,7 @@ test "le guide lit les composants, leurs champs et leurs commentaires" {
     let names = g.fieldsOf("Boss").map(f => f.name);
     check(names[0] == "body" && names.slice(names.length - 3, names.length) == ["life", "mood", "goal"]);      // ceux de Walker d'abord
     check(g.field("Boss", "life")!.help == "ses points de vie");
+    check(g.ownerOf("Boss", "life") == "Enemy" && g.ownerOf("Boss", "speed") == "Walker" && g.ownerOf("Boss", "rien") == null);
     check(g.field("Boss", "goal")!.help == "Où il va : \"là-bas\"");
     check(g.field("Boss", "mood")!.type == "Mood");
     check(g.oursOf("Boss") == "Walker" && g.oursOf("Walker") == null && g.oursOf("Other") == null && g.oursOf("Absent") == null);

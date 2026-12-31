@@ -13,14 +13,6 @@ method(string) slashed(path: string) { return if (onWindows()) path.replace("\\"
 // Un chemin complet, et non à partir du dossier du jeu.
 method(bool) isWholePath(path: string) { return path.startsWith("/") || onWindows() && path.length > 1 && path[1] == ':'; }
 
-// Une police dont toutes les lettres ont la même largeur ; null s'il n'y en a pas.
-method(string?) typewriterFont() {
-    let names = if (onWindows()) ["consola.ttf", "cour.ttf", "lucon.ttf"]
-        else ["dejavu/DejaVuSansMono.ttf", "liberation/LiberationMono-Regular.ttf", "ubuntu/UbuntuMono-R.ttf", "noto/NotoSansMono-Regular.ttf"];
-    let folder = if (onWindows()) slashed(getEnv("WINDIR") ?? "C:/Windows") + "/Fonts/" else "/usr/share/fonts/truetype/";
-    return names.map(n => folder + n).find(f => fileExists(f));
-}
-
 // Ouvre une source à cette ligne dans VS Code s'il est là, sinon avec le programme habituel.
 method openAt(path: string, line: int) {
     if ((runProgram(if (onWindows()) "code.cmd" else "code", ["-g", "${path}:${line}"]) ?? 1) != 0) { open(path); }
