@@ -1,0 +1,6 @@
+# Écrit par gallop, qui le met à jour lui-même : les paquets exacts de ce projet.
+# Gardez-le dans git, pour que tout le monde ait les mêmes.
+
+[native]
+version = "1.2.0"
+sha256 = "32d20316047d878fc070a05b1d75bd4d0531d7718dd95630e077ea2ad361917e"

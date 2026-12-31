@@ -3,4 +3,4 @@ version = "0.4.0"
 description = "Un moteur de jeu en 3D et son éditeur, entièrement en Gallop"
 
 [packages]
-native = { path = "../gallop-native" }
+native = "1.2.0"
