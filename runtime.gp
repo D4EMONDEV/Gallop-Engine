@@ -32,8 +32,9 @@ class Game {
         screen = s;
         let f = Front(instance => s.surface(instance));
         front = f;
-        view = View(f);
-        world = newWorld(s.input);
+        let v = View(f);
+        view = v;
+        world = newWorld(s.input, v.files);
     }
 
     method(string) cardName() { return front.card.name; }

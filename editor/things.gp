@@ -211,6 +211,7 @@ method(Look) lookOf(e: Entity) {
     if (let s = e.get<Shape>()) {
         return Look { sign: match (s.form) { Box => Sign.Cube; Ball => Sign.Ball; Tube => Sign.Tube; Cone => Sign.Cone; Plane => Sign.Plane; }, ink: Ink.Red };
     }
+    if (e.get<Zone>() != null) { return Look { sign: Sign.Zone, ink: Ink.Sky }; }
     if (e.children().length > 0) { return Look { sign: Sign.Folder, ink: Ink.Steel }; }
     return if (e.all().length > 0) Look { sign: Sign.Code, ink: Ink.Sky } else Look { sign: Sign.Empty, ink: Ink.Steel };
 }
@@ -219,12 +220,14 @@ method(Look) lookOf(e: Entity) {
 method(Sign) signOf(kind: string) {
     return match (kind) {
         "Shape" => Sign.Shape; "Figure" => Sign.Model; "Lamp" => Sign.Lamp; "Solid" => Sign.Solid; "Eye" => Sign.Camera; "Walker" => Sign.Player;
+        "Body" => Sign.Fall; "Zone" => Sign.Zone;
         else => Sign.Code;
     };
 }
 method(Ink) inkOf(kind: string) {
     return match (kind) {
         "Shape" => Ink.Blue; "Figure" => Ink.Red; "Lamp" => Ink.Yellow; "Solid" => Ink.Good; "Eye" => Ink.Violet; "Walker" => Ink.Good;
+        "Body" => Ink.Good; "Zone" => Ink.Sky;
         else => Ink.Sky;
     };
 }

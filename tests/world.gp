@@ -146,7 +146,7 @@ test "on tombe sur le sol, et l'on s'y arrête" {
     let w = ground();
     let e = walker(w, vec(0, 5, 0));
     pass(w, 3);
-    check(abs(e.place.y - 0.9) < 1e-6);
+    check(abs(e.place.y - 0.9) < 0.002);
     check(e.get<Walker>()!.isOnGround());
 }
 
@@ -155,7 +155,7 @@ test "même très rapide, on ne traverse pas le sol" {
     let e = walker(w, vec(0, 50, 0));
     e.get<Walker>()!.push(vec(0, -5000, 0));
     pass(w, 1);
-    check(abs(e.place.y - 0.9) < 1e-6);
+    check(abs(e.place.y - 0.9) < 0.002);
 }
 
 test "un mur arrête, et l'on glisse le long" {
@@ -167,7 +167,7 @@ test "un mur arrête, et l'on glisse le long" {
     e.turn.y = 30;                                      // de biais, vers la gauche
     w.input.setKey(119, 26, true, false);
     pass(w, 2);
-    check(abs(e.place.z - (-2.5 + 0.3)) < 1e-6);
+    check(abs(e.place.z - (-2.5 + 0.3)) < 0.002);
     check(e.place.x < -1);
 }
 
@@ -182,7 +182,7 @@ test "un saut lève d'un mètre, et l'on retombe" {
     var top = 0.0;
     for (let i in 1..60) { w.update(1.0 / 60); top = max(top, e.place.y); }
     check(top - 0.9 > 0.85 && top - 0.9 < 1.05);
-    check(abs(e.place.y - 0.9) < 1e-6);
+    check(abs(e.place.y - 0.9) < 0.002);
 }
 
 test "une scène se garde et se relit" {

@@ -21,8 +21,9 @@ class Guest {
     constructor(scene: string, know: (World) => void) {
         let f = Front(null);
         front = f;
-        view = View(f);
-        let w = newWorld(Input { });
+        let v = View(f);
+        view = v;
+        let w = newWorld(Input { }, v.files);
         world = w;
         know(w);
         w.load(scene);

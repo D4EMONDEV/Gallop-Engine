@@ -34,6 +34,11 @@ abstract class Component {
     // À chaque pas du jeu. `seconds` est toujours court, un soixantième de seconde au plus.
     method update(seconds: double) { }
 
+    // Un autre objet touche le sien, ou entre dans sa zone ; puis ne le touche plus. Il faut que les deux aient un Solid, un Body, une Zone ou un Walker, et
+    // que l'un des deux bouge : un Body ou un Walker.
+    method touched(other: Entity) { }
+    method left(other: Entity) { }
+
     // À chaque image, par-dessus la 3D : un score, un message.
     method paint(hud: Hud) { }
 
@@ -222,6 +227,21 @@ struct Sky {
     }
 }
 
+// Ce que rencontre un rayon.
+struct Hit {
+    entity: Entity;
+    place: Vec3;                            // en quel point,
+    side: Vec3;                             // vers où regarde la surface,
+    far: double;                            // et à quelle distance
+}
+
+// Ce qui fait tomber les objets et sait lesquels se touchent. physics.gp le donne au monde.
+interface Forces {
+    method step(world: World, seconds: double);
+    method(Hit?) ray(world: World, from: Vec3, way: Vec3, far: double);
+    method(Entity[]) near(world: World, place: Vec3, radius: double);
+}
+
 // Ce que le monde sait d'une classe de composants.
 class Kind {
     let name: string;
@@ -250,6 +270,8 @@ class World {
     var hasGone: bool = false;
     var changes: int = 0;                   // combien de fois un objet ou un composant est arrivé ou parti
     var isShadow: bool = false;             // le reflet d'un monde qui est dans un autre programme : ses propres objets ont des numéros négatifs
+    var gravity: double = 9.81;             // de combien tombe plus vite, à chaque seconde, ce qui tombe : 1.6 sur la Lune, 0 dans l'espace
+    var forces: Forces? = null;
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
     let problems: string[] = [];            // ce qui manquait en lisant une scène
     var hear: ((string) => void)? = null;   // qui écoute ce que disent les composants
@@ -389,8 +411,18 @@ class World {
         begin();
         for (let p in components()) { if (p.isPlaying()) { p.update(seconds); } }       // un composant ajouté pendant ce pas attend le suivant
         if (hasGone) { sweep(); }
+        if (let f = forces) { f.step(this, seconds); }
+        if (hasGone) { sweep(); }
         if (let s = next) { next = null; load(folder + s); }
     }
+
+    // Le premier objet que l'on rencontre en partant de là dans cette direction, à cent mètres au plus ; null s'il n'y en a pas. Seuls comptent ceux que l'on
+    // touche, avec un Solid, un Body ou un Walker. Qui part de dedans un objet ne le voit pas : world().ray(eye.worldPlace(), camera.front()).
+    method(Hit?) ray(from: Vec3, way: Vec3) { return ray(from, way, 100); }
+    method(Hit?) ray(from: Vec3, way: Vec3, far: double) { return forces?.ray(this, from, way, far); }
+
+    // Les objets que l'on touche à moins de cette distance de là : ce que souffle une explosion.
+    method(Entity[]) near(place: Vec3, radius: double) { return forces?.near(this, place, radius) ?? []; }
 
     // Retire tous ceux qui sont partis pendant ce pas.
     private method sweep() {

@@ -136,14 +136,44 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | `Shape` | ce que l'on voit : un cube, une boule, un cylindre, un cône ou un sol, sa couleur, sa matière, une image collée dessus |
 | `Figure` | un fichier 3D, `.glb`, `.gltf` ou `.obj`, et son animation |
 | `Lamp` | une lampe qui éclaire tout autour, ou un projecteur : sa force, sa couleur, son faisceau, sa portée, et si elle fait de l'ombre |
-| `Solid` | ce qui arrête les autres |
+| `Solid` | ce qui arrête les autres : un mur, un sol, une porte que le jeu déplace |
+| `Body` | ce qui tombe, roule, s'empile et se pousse |
+| `Zone` | un endroit qui n'arrête rien, mais sait qui y entre et qui en sort |
 | `Eye` | la caméra |
-| `Walker` | marcher, courir, sauter, regarder autour de soi |
+| `Walker` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
 
 Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().copyOf("objets/piece.json", place)` pose un exemplaire d'un modèle,
 `world().open("scenes/niveau 2.json")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. [L'exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score.
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
+
+### Ce qui tombe
+
+Un `Body` tombe et se pose, sans une ligne de code. Son contour est celui de la forme que l'on voit, ou une boîte autour d'un fichier 3D ; on peut en choisir un autre. S'il porte d'autres objets qui ont un `Solid`, le tout tombe d'un seul
+morceau : une table et ses pieds. Un décor `.glb` immobile, avec un `Solid`, arrête par ses vrais triangles.
+
+```gallop
+import engine;
+
+// Une mine : elle attend qu'on la touche, et souffle tout ce qui est à moins de quatre mètres.
+class Mine extends Component {
+    override method touched(other: Entity) {
+        let middle = entity().worldPlace();
+        for (let e in world().near(middle, 4)) {
+            if (let body = e.get<Body>()) { body.push(e.worldPlace().minus(middle).unit().times(9)); }
+        }
+        entity().remove();
+    }
+}
+```
+
+- **`touched(other)` et `left(other)`** disent à chacun des deux qui le touche, une fois au début et une fois à la fin. Il faut que l'un des deux bouge.
+- **`world().ray(place, way)`** rend le premier objet que rencontre un rayon, en quel point et à quelle distance ; **`world().near(place, 4)`**, ceux qui tombent ou qui arrêtent, à moins de quatre mètres.
+- **`body.push(way)`** lui ajoute de la vitesse, et `body.push(way, at)` le frappe à un endroit : il tourne aussi. `velocity`, `spin`, `mass`, `bounce`, `grip` se règlent dans l'éditeur ou pendant le jeu.
+- **Ce que le jeu déplace** emmène ce qu'il porte et pousse ce qu'il touche : un ascenseur, une porte, un tapis roulant.
+- **Ce qui ne bouge plus s'endort**, et ne coûte plus rien jusqu'à ce qu'on y touche.
+
+La physique est écrite en Gallop, dans `physics/`, sans aucune bibliothèque. Il n'y a pas encore de charnières ni de cordes.
 
 ## Sous Windows
 
@@ -187,6 +217,17 @@ Et une ville de 2 000 formes, avec le soleil et ses ombres :
 
 `gallop run benchmarks/images.gp` et `gallop run benchmarks/world.gp` refont ces mesures, sauf celles de la ville.
 
+Et la physique, pour des caisses, des boules, des tubes et des cônes jetés en tas, pendant qu'ils tombent et roulent les uns sur les autres :
+
+| Objets en tas | Un pas, en moyenne | Le pire |
+|---:|---:|---:|
+| 250 | 1,5 ms | 4 ms |
+| 500 | 3,6 ms | 7 ms |
+| 1 000 | 10 ms | 17 ms |
+| 2 000 | 28 ms | 48 ms |
+
+Une fois posés, ils ne coûtent presque plus rien : une pyramide de 210 caisses prend 0,3 ms par pas en se posant, puis 0,02. Un seul cœur du processeur calcule tout. C'est `benchmarks/physics.gp`.
+
 Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
 benchmarks/editor.gp` refait ces mesures. Un code prend 4 ms par image, et 5 ms quand on y tape, qu'il ait 50 lignes ou 10 000 : c'est `benchmarks/code.gp`.
 
@@ -206,7 +247,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
 | `ui.gp` | ce qu'un jeu écrit par-dessus la 3D |
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
-| `physics.gp` | ce qui arrête, et ce qui marche |
+| `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
 | `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |

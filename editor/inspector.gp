@@ -43,20 +43,22 @@ private method(string?) nameOf(name: string) {
         "angle" => "Vue, en degrés"; "body" => "Corps"; "speed" => "Vitesse"; "run" => "Course"; "jump" => "Saut"; "gravity" => "Pesanteur";
         "sensitivity" => "Souris"; "isReal" => "Vrai ciel"; "sunHeight" => "Hauteur du soleil"; "sunTurn" => "Côté du soleil";
         "hasShadows" => "Ombres"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
-        "beam" => "Faisceau"; "reach" => "Portée";
+        "beam" => "Faisceau"; "reach" => "Portée"; "outline" => "Contour"; "grip" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
+        "drag" => "Frein de l'air"; "isUpright" => "Reste debout"; "velocity" => "Vitesse"; "spin" => "Tourne à";
         else => null;
     };
 }
 private method(string?) kindName(name: string) {
     return match (name) {
         "Shape" => "Forme"; "Figure" => "Fichier 3D"; "Lamp" => "Lampe"; "Solid" => "Solide"; "Eye" => "Œil"; "Walker" => "Marcheur";
+        "Body" => "Corps"; "Zone" => "Zone";
         else => null;
     };
 }
 private method(string?) valueName(name: string) {
     return match (name) {
         "Box" => "Cube"; "Ball" => "Boule"; "Tube" => "Cylindre"; "Cone" => "Cône"; "Plane" => "Sol plat"; "Plain" => "Ordinaire";
-        "Polished" => "Polie"; "Metal" => "Métal"; "Glass" => "Verre"; "Light" => "Lumière";
+        "Polished" => "Polie"; "Metal" => "Métal"; "Glass" => "Verre"; "Light" => "Lumière"; "Same" => "Comme l'objet"; "Pill" => "Gélule";
         else => null;
     };
 }

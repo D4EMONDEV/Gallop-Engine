@@ -23,7 +23,7 @@ class FieldInfo {
         let h = help.toLower();
         let isRate = h.contains(" par seconde");
         return if (h.contains("en mètres")) (if (isRate) " m/s" else " m") else if (h.contains("en degrés")) (if (isRate) "°/s" else if (h.contains("par pixel")) "" else "°")
-            else if (h.contains("en secondes")) " s" else "";
+            else if (h.contains("en secondes")) " s" else if (h.contains("en kilos")) " kg" else "";
     }
 }
 
@@ -206,7 +206,7 @@ test "un commentaire dit entre quoi un nombre se règle, et ce qu'il mesure" {
 test "le guide connaît les composants du moteur" {
     let g = Guide { };
     g.readEngine();
-    check(g.parts(true).map(k => k.name) == ["Eye", "Figure", "Lamp", "Shape", "Solid", "Walker"]);
+    check(g.parts(true).map(k => k.name) == ["Body", "Eye", "Figure", "Lamp", "Shape", "Solid", "Walker", "Zone"]);
     check(g.enums["Form"]!.length == 5);
     check(g.kinds["Sky"]!.fields[0].name == "isReal" && g.kinds["Sky"]!.fields.length == 9);
     check(g.field("Walker", "jump")!.help.contains("6"));

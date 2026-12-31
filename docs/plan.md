@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 15 700 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 20 500 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 ## Les dossiers
@@ -17,7 +17,7 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
 | `ui` | les écrans d'un jeu : textes, boutons, barres | `ui` | textes et rectangles |
 | `scene`, `template` | le monde, les objets, les composants, les scènes enregistrées, les modèles | `scene`, `serialization` | fait |
-| `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | des murs et un joueur |
+| `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, sans les articulations |
 | `audio/`, `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
 | `runtime` | la boucle d'un jeu, sa construction | `runtime` | fait |
 | `editor/` | l'éditeur : liste, vue, réglages, fichiers, journal, code | `tools` | fait |
@@ -35,8 +35,8 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
 1. **Ranger.** Fait le 30 décembre 2026. Les dossiers ci-dessus, et le dessin de l'ancien paquet `scene`, réécrit sur le paquet `native`. La photo du jeu d'exemple est la même qu'avant, au pixel près, et à la même vitesse.
 2. **Le rendu.** Fait le 31 décembre 2026. Des centaines de lampes à la fois, des projecteurs, des ombres pour les lampes, celles du soleil en quatre morceaux ; ce qui ne se voit pas n'est plus dessiné, et ce qui est tout petit l'est
    plus simplement. Les matières réalistes, la lumière du ciel, le brouillard, le halo et les bords lissés y étaient déjà. Il reste, pour égaler Devex : l'ombre douce dans les recoins, et des couleurs réglées comme au cinéma.
-3. **La physique.** Boîtes, boules, capsules et décors qui tombent, roulent et s'empilent ; articulations, rayons, zones. En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. C'est l'étape qui
-   éprouvera le plus la vitesse de Gallop.
+3. **La physique.** Faite le 1er janvier 2027, en 3D : boîtes, boules, gélules, tubes, cônes et décors en triangles qui tombent, roulent, s'empilent et s'endorment ; zones, rayons, et un joueur qui monte les marches et pousse les caisses.
+   En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. Il reste les articulations : une charnière, une corde.
 4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. L'interface, l'éditeur de code et le pas à pas sont faits ; il reste des courbes, et des essais dans l'éditeur.
 5. **Animation, sons, particules.** Mélanger des animations, un son placé dans l'espace, du feu et de la fumée.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.

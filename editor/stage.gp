@@ -1,10 +1,12 @@
 // La vue 3D de l'éditeur : s'y promener, choisir des objets, les déplacer, les tourner et les agrandir par leurs poignées.
 import core;
+import editor.contour;
 import editor.editor;
 import editor.look;
 import editor.panels;
 import editor.things;
 import maths.space;
+import physics;
 import platform.input;
 import render.front;
 import runtime.aim;
@@ -318,6 +320,7 @@ class Stage {
 
     private method outline(ui: Ui, e: Entity, color: Color) {
         if (let l = e.get<Lamp>()) { glow(ui, e, l, color); }
+        for (let p in e.all()) { if (p is Touchable(t)) { contourOf(t, view.files, (a, b) => edge(ui, a, b, 1.3, (if (t is Zone) Ink.Sky else Ink.Good).color())); } }
         let pose = e.pose();
         var low = vec(-0.5, -0.5, -0.5);
         var high = vec(0.5, 0.5, 0.5);

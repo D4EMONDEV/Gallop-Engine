@@ -121,6 +121,8 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 65 | un nom inconnu était expliqué par un nom « private » d'un paquet | « Je ne connais pas la méthode « between » » ajoutait « ce nom est « private » dans packages/maths/noise.gp », un hasard, alors que le jeu avait la sienne dans un autre fichier — **corrigé** |
 | 66 | `gallop debug` ne se laissait joindre que par une « socket unix » | un programme en Gallop, qui sait écouter sur un port, ne pouvait pas s'en servir ; et rien sous Windows — **corrigé** : `gallop debug --editor PORT`, sous les deux systèmes |
 | 67 | le débogueur n'appelle aucune méthode | `entity().turn.y` ne se lit pas ; l'éditeur le traduit donc en `owner.turn.y`, un champ qu'il connaît. Une méthode qui ne fait que rendre un champ pourrait se lire d'elle-même |
+| 68 | deux tâches ne peuvent pas travailler sur les mêmes objets | chacune reçoit une copie de ce qu'on lui donne : c'est ce qui rend une tâche sûre. Mais la physique, où des centaines de chocs se calculent chacun de leur côté, ne peut donc pas se partager entre les cœurs : recopier le monde à chaque pas coûterait plus que le calcul |
+| 69 | une struct ne se change pas sur place quand elle vient d'un `let` | `let size = skin.size; size.y = 0;` demande un `var`. C'est voulu, et le message le dit ; seulement noté parce que je m'y suis pris trois fois |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -133,6 +135,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 50 | `enum Vue { Pres; Loin; }` | « Il n'y a pas de « ; » après les cas d'un enum. Solution : retire-le. » ; or, entre deux cas, il faut le remplacer par une virgule — **corrigé** |
 | 58 | `t.insertAt(0, 5)` | « int[] » n'a pas de méthode « insertAt » ; rien sur `insert`, alors que `removeAt` existe — **corrigé** |
 | 59 | `Ink.Hot`, quand deux fichiers importés ont un `Ink` | un cadre entier à chaque emploi du nom, jusqu'à vingt, et les autres erreurs ne se voient plus — **corrigé** : une seule fois, avec les autres lignes, et cela vaut pour toutes les erreurs |
+| 70 | `t.slice(12, 5)`, en croyant donner un début et un nombre | « « slice(12, 5) » sort du tableau, qui a 34 éléments » : aucun des deux n'en sort. Il manque de dire que la fin, 5, vient avant le début, 12 |
 
 Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 
@@ -140,6 +143,7 @@ Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce 
 
 - **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.
 - **Signaux** : un `Signal<T>` qui garde des fonctions tient en quatre lignes, sans fuite.
+- **Du calcul serré** : la physique, 3 000 lignes sans une bibliothèque, fait tomber et rouler 500 objets en 3,6 ms par image.
 - **Vitesse** : 100 000 objets mis à jour en 0,3 ms, 100 000 composants par une méthode `abstract` en 0,7 ms.
 - **Compilation** : un programme 3D avec `scene` se construit en 0,2 s. Relancer le jeu à chaque changement est donc réaliste.
 - **Vulkan en pur Gallop** : le moteur dessine dans sa fenêtre sans une ligne de C, et la couche de vérification de Vulkan ne trouve rien à redire, même en passant en plein écran.

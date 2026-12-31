@@ -1,10 +1,14 @@
 // Un monde qui connaît tous les composants du moteur.
+import asset.files;
 import physics;
 import platform.input;
 import scene;
 
-method(World) newWorld(input: Input) {
+method(World) newWorld(input: Input) { return newWorld(input, Files { }); }
+
+// `files` : là où les modèles sont déjà lus, pour ne pas les lire deux fois.
+method(World) newWorld(input: Input, files: Files) {
     let w = World(input);
-    knowPhysics(w);
+    knowPhysics(w, files);
     return w;
 }

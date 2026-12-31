@@ -264,7 +264,7 @@ class Editor {
 
     // Le menu des nouveaux objets.
     method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "", "Objet modèle...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "", "Objet modèle...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
             if (names[i] == "Objet modèle...") {
                 let all = files.filter(f => isTemplate(f));
@@ -284,6 +284,12 @@ class Editor {
                         e.place.y -= 1;
                         e.get<Shape>()!.hasGrid = true;
                     }
+                    "Caisse qui tombe" => {
+                        let s = added("Caisse", parent, vec(1, 1, 1), ["Shape", "Body"]).get<Shape>()!;
+                        s.color = rgb(196, 140, 84);
+                        s.rough = 0.8;
+                    }
+                    "Zone" => { let e = added("Zone", parent, vec(2, 2, 2), ["Zone"]); if (parent == null) { e.place.y += 1; } }
                     "Lampe" => { let e = added("Lampe", parent, vec(1, 1, 1), ["Lamp"]); if (parent == null) { e.place.y += 3; } }
                     "Projecteur" => {
                         let e = added("Projecteur", parent, vec(1, 1, 1), ["Lamp"]);
