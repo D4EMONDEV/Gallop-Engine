@@ -18,6 +18,7 @@ import core;
 import links;
 import maths.space;
 import platform.input;
+import settings;
 import template;
 import ui;
 
@@ -49,6 +50,7 @@ abstract class Component {
     // À chaque image, par-dessus la 3D : un score, un message.
     method paint(hud: Hud) { }
 
+    // L'objet qui le porte ; pour un composant de la scène elle-même, celui que rend world().scene().
     method(Entity) entity() { return myEntity ?? throw EngineError { message: "ce composant n'est dans aucun objet" }; }
     method(World) world() { return entity().world(); }
     method(Input) input() { return world().input; }
@@ -63,7 +65,7 @@ abstract class Component {
     method playSound(file: string, volume: double) { playSound(file, volume, 30); }
     method playSound(file: string, volume: double, range: double) { playSound(file, volume, range, 1); }
     // `pitch` : sa hauteur, de 0.1 à 4. Un peu de hasard, 0.9 + 0.2 * random(), et dix chocs ne se ressemblent plus.
-    method playSound(file: string, volume: double, range: double, pitch: double) { world().sounds?.play(file, entity(), volume, range, pitch); }
+    method playSound(file: string, volume: double, range: double, pitch: double) { let e = entity(); e.world().sounds?.play(file, if (e.isScene()) null else e, volume, range, pitch); }
 
     // --- Pour Entity et World ---
 
@@ -185,6 +187,9 @@ class Entity {
     // Un nouvel objet, que celui-ci porte : il bouge et tourne avec lui.
     method(Entity) addChild(name: string, place: Vec3) { return world().add(name, place, this); }
 
+    // Est-ce la scène elle-même, et non un de ses objets ? Voir World.scene.
+    method(bool) isScene() { return home?.scene() == this; }
+
     // --- Son modèle ---
 
     // L'exemplaire dont il fait partie : lui-même, ou celui qui le porte. null s'il ne vient d'aucun modèle.
@@ -226,6 +231,7 @@ class Entity {
 
     // Le retire du monde avec ceux qu'il porte, à la fin de ce pas de jeu.
     method remove() {
+        if (isScene()) { throw EngineError { message: "la scène ne se retire pas : world().loadScene(...) passe à une autre" }; }
         isGone = true;
         if (let w = home) { w.hasGone = true; }
     }
@@ -329,11 +335,15 @@ class World {
     var showsMouse: bool = false;           // la souris se voit, même sans bouton à cliquer : pour un jeu qui se joue avec elle
     var isOver: bool = false;               // le jeu va se fermer
     var volume: double = 1;                 // la force de tous les sons ensemble, de 0 à 1
+    var window: WindowSettings = WindowSettings { };            // ceux du projet, que le jeu peut changer en jouant : voir settings.gp
+    var graphics: GraphicsSettings = GraphicsSettings { };
+    var ticksPerSecond: int = 60;           // en combien de pas, au moins, se calcule une seconde
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
     let problems: string[] = [];            // ce qui manquait en lisant une scène
     var hear: ((string) => void)? = null;   // qui écoute ce que disent les composants
     var foreign: ((string, Json) => Component)? = null;         // que faire d'un composant d'une classe inconnue ; null : c'est une faute
     var foreignFresh: ((string) => Json?)? = null;              // et ce qu'en contient un neuf, si quelqu'un le sait
+    private var ground: Entity;             // la scène elle-même : voir scene()
     private var roots: Entity[] = [];
     private var flat: Entity[]? = null;     // tous les objets, chacun avant ceux qu'il porte
     private var running: Component[]? = null;       // et tous leurs composants, dans le même ordre
@@ -358,6 +368,8 @@ class World {
 
     constructor(input: Input) {
         this.input = input;
+        ground = Entity { name: "Scène" };
+        ground.enter(this);
         know<Shape>("Shape");
         know<Model>("Model");
         act<Model, string>("play", (m, name) => m.play(name));
@@ -365,10 +377,23 @@ class World {
         know<Camera>("Camera");
     }
 
+    // Commence avec les réglages de ce projet.
+    method use(p: ProjectSettings) {
+        window = p.window;
+        graphics = p.graphics;
+        ticksPerSecond = p.physics.ticksPerSecond;
+        gravity = p.physics.gravity;
+        volume = p.audio.volume;
+    }
+
     // Écrit cette ligne dans le journal de l'éditeur, ou dans le terminal.
     method say(text: string) { if (let h = hear) { h(text); } else { println(text); } }
 
     // --- Ses objets ---
+
+    // La scène elle-même, qui a ses propres composants : les règles de la partie, le score, la musique. world().scene().get<Rules>()
+    // Ils commencent et jouent avant ceux des objets. Elle n'est nulle part, et n'est pas de ceux que rendent all() et find().
+    method(Entity) scene() { return ground; }
 
     // Un nouvel objet, vide, à cet endroit.
     method(Entity) add(name: string, place: Vec3) { return add(name, place, null); }
@@ -390,6 +415,7 @@ class World {
         if (let known = numbered) { return known[id]; }
         let all: Entity[int] = [];
         for (let e in this.all()) { if (!all.contains(e.id)) { all[e.id] = e; } }
+        if (!all.contains(0)) { all[0] = ground; }
         numbered = all;
         return all[id];
     }
@@ -410,10 +436,10 @@ class World {
         for (let c in e.children()) { gather(c, list); }
     }
 
-    // Tous leurs composants, dans le même ordre. À ne pas changer.
+    // Tous les composants : ceux de la scène, puis ceux de ses objets, dans le même ordre. À ne pas changer.
     method(Component[]) components() {
         if (let known = running) { return known; }
-        let list: Component[] = [];
+        let list = ground.all().copy();
         for (let e in all()) { list.pushAll(e.all()); }
         running = list;
         return list;
@@ -455,7 +481,7 @@ class World {
     }
 
     private method settle(e: Entity, parent: Entity?, rank: int?) {
-        if (parent != null) { parent.hold(e, rank); } else if (rank != null) { roots.insert(rank, e); } else { roots.push(e); }
+        if (parent != null && parent != ground) { parent.hold(e, rank); } else if (rank != null) { roots.insert(rank, e); } else { roots.push(e); }
         change();
         tieAll(false);
     }
@@ -854,6 +880,9 @@ class World {
         try { return read(b.kind, b.data()); } catch (e: JsonError) { throw BlocksError { message: "ligne ${b.line}, ${b.kind} : ${e.message}", line: b.line }; }
     }
 
+    // Ce bloc d'une scène est-il un de ses composants ?
+    private static method(bool) isPart(b: Block) { return !WORDS.contains(b.kind) && b.id == null && b.name == null; }
+
     // Un objet et ceux qu'il porte, en texte ; puis le même, remis dans le monde.
     method(string) textOf(e: Entity) { return Block { blocks: [blockOf(e)] }.text(); }
     // De même, sans modèle : pour qui n'a pas à le lire.
@@ -877,6 +906,7 @@ class World {
     // Toute la scène, telle qu'elle s'enregistre.
     method(string) toText() {
         let all = [Block { kind: "scene", id: VERSION }, Block { kind: "sky", fields: differences(parseJson(toJson(Sky { })), parseJson(toJson(sky))) }];
+        all.pushAll(partsOf(ground).map(p => blockOf(p)));
         all.pushAll(roots.map(e => blockOf(e)));
         return Block { blocks: all }.text();
     }
@@ -886,19 +916,26 @@ class World {
         try {
             let doc = openedText(text, "scene");
             let sky = if (let b = doc.first("sky")) fromJson<Sky>(b.data()) else Sky { };
-            fill(sky, doc.blocks.filter(b => isObject(b)));
+            fill(sky, doc.blocks.filter(b => isPart(b)), doc.blocks.filter(b => isObject(b)));
         } catch (e: BlocksError) {
             throw EngineError { message: "cette scène ne se lit pas : ${e.message}" };
         } catch (e: JsonError) {
             throw EngineError { message: "cette scène ne se lit pas : son ciel, ${e.message}" };
         }
     }
-    private method fill(sky: Sky, all: Block[]) {
+    // `own` : les composants de la scène elle-même.
+    private method fill(sky: Sky, own: Block[], all: Block[]) {
         lastId = 0;
+        for (let b in own) { lastId = max(lastId, highestTie(b)); }
         for (let b in all) { lastId = max(lastId, highest(b)); }
         loose = [];
+        let scene = Entity { name: ground.name };
+        scene.enter(this);
+        for (let b in own) { scene.add(readPart(b)); }
         let read = all.map(b => made(b));
         for (let e in roots) { lose(e); }
+        lose(ground);
+        ground = scene;
         roots = read;
         change();
         tieAll(false);
@@ -1038,9 +1075,7 @@ class World {
     // Donne à son modèle tout ce que cet exemplaire a de différent : les autres le suivront.
     method(Entity) teach(e: Entity) {
         let path = e.template;
-        if (isSceneFile(path) && (e.all().length > 0 || e.scale != vec(1, 1, 1))) {
-            throw EngineError { message: "une scène n'a ni taille ni composants : mets-les sur un de ses objets, et non sur « ${e.name} »" };
-        }
+        if (isSceneFile(path) && e.scale != vec(1, 1, 1)) { throw EngineError { message: "une scène n'a pas de taille : agrandis ses objets, et non « ${e.name} »" }; }
         let old = templateOf(path);
         let t = opened(path);                   // un autre, que l'on peut changer
         let w = t.home;
@@ -1098,7 +1133,7 @@ class World {
         if (isSceneFile(path)) {
             // Son ciel n'a pas changé : il n'est pas dans ce monde.
             let sky = openedText(readFile(folder + path) ?? "", "scene").first("sky") ?? Block { kind: "sky" };
-            all = [Block { kind: "scene", id: VERSION }, sky] + root.blocks.filter(b => isObject(b));
+            all = [Block { kind: "scene", id: VERSION }, sky] + root.blocks;
         }
         if (!writeFile(folder + path, Block { blocks: all }.text())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
     }
@@ -1106,7 +1141,7 @@ class World {
     // Ouvre un modèle pour le changer : ce monde ne contient plus que lui.
     method loadTemplate(path: string) {
         let t = opened(path);
-        fill(Sky { }, [t.home.blockOf(t.root)]);
+        fill(Sky { }, [], [t.home.blockOf(t.root)]);
     }
 
     // Un monde qui connaît les mêmes composants et les mêmes modèles.
@@ -1133,11 +1168,11 @@ class World {
         let w = workshop(opening + [path]);
         let text = readFile(folder + path) ?? throw EngineError { message: "${if (isSceneFile(path)) "la scène" else "le modèle"} « ${path} » manque" };
         try {
-            var all = openedText(text, if (isSceneFile(path)) "scene" else "prefab").blocks.filter(b => isObject(b));
-            // Une scène n'a pas de premier objet : celui-ci porte tous les siens.
+            var all = openedText(text, if (isSceneFile(path)) "scene" else "prefab").blocks.filter(b => isObject(b) || isPart(b));
+            // Une scène n'a pas de premier objet : celui-ci porte tous les siens, et a les composants qui sont à elle.
             if (isSceneFile(path)) { all = [Block { kind: "entity", id: 0, name: path.substring((path.lastIndexOf("/") ?? -1) + 1, path.lastIndexOf(".")!), blocks: all }]; }
             if (all.length != 1) { throw BlocksError { message: "un modèle est un seul objet, qui porte les autres", line: 0 }; }
-            w.fill(Sky { }, all);
+            w.fill(Sky { }, [], all);
             problems.pushAll(w.problems);
             w.templates = [];           // la liste où l'on range ce modèle : ils se tiendraient l'un l'autre
             return Template(w, w.roots[0]);
@@ -1150,7 +1185,7 @@ class World {
         let version = (doc.first(kind) ?? throw BlocksError { message: "il doit commencer par « ${kind} ${VERSION} »", line: 0 }).id ?? 0;
         if (version > VERSION) { throw BlocksError { message: "elle a été faite par un moteur plus récent", line: 0 }; }
         for (let b in doc.blocks) {
-            if (!(isObject(b) || b.kind == kind || b.kind == "sky")) { throw BlocksError { message: "ligne ${b.line} : « ${b.kind} » n'est pas un objet", line: b.line }; }
+            if (!(isObject(b) || b.kind == kind || b.kind == "sky" || kind == "scene" && isPart(b))) { throw BlocksError { message: "ligne ${b.line} : « ${b.kind} » n'est pas un objet", line: b.line }; }
         }
         return doc;
     }

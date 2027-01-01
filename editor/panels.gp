@@ -106,7 +106,7 @@ class Ui {
     private var wantedFor: int = 0;         // et depuis combien d'images on l'attend
     private let popups: Popup[] = [];
     private var layer: int = 0;             // 0 : sous tous les popups
-    private var isClosed: bool = false;     // ce clic a fermé un popup : il ne fait rien d'autre
+    private var isClosed: bool = false;     // ce clic a ouvert ou fermé un popup : il ne fait rien d'autre
     private let scrolls: double[string] = [];
     private var pointer: Pointer = Pointer.Arrow;
     private var tip: string = "";
@@ -197,6 +197,7 @@ class Ui {
 
     // Quelque chose reçoit-il déjà le clavier, ou la souris ?
     method(bool) isWriting() { return writing != null || wanted != null || popups.length > 0 || isClosed; }
+    method(bool) isTyping() { return writing != null; }
     method(bool) isBusy() { return held != null || popups.length > layer || isClosed; }
 
     // --- Dessiner, en pixels ordinaires ---
@@ -600,6 +601,7 @@ class Ui {
     method open(a: Area, isModal: bool, draw: (Area) => void) {
         scrolls.remove("menu");
         popups.push(Popup { area: a, draw: draw, isModal: isModal });
+        isClosed = true;                    // le clic qui l'ouvre ne choisit pas ce qui vient de paraître sous la souris
     }
     method close() { if (popups.length > 0) { popups.pop(); } }
     method(bool) hasPopup() { return popups.length > 0; }

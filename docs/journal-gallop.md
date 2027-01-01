@@ -157,6 +157,12 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 
 Les lignes 10, 13, 14, 19, 20, 27, 28 et 85 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 
+### Trouvé en écrivant les réglages du projet
+
+| | | |
+|---|---|---|
+| 88 | **un bug** : toute commande lancée depuis un sous-dossier d'un projet arrête le compilateur | un projet avec `gallop.toml`, et `un/a.gp` : `cd un`, puis `gallop check a.gp`. « Erreur, compiler/modules.gp:82 : « substring(0, -2) » sort du texte, qui a 1 caractère ». Deux dossiers plus bas, c'est la ligne 70. Le chemin du fichier, `a.gp`, ne commence pas par celui du projet, `../`, et on lui en retire pourtant la longueur | lancer depuis le dossier du projet : `gallop check un/a.gp` |
+
 ## Ce qui marche bien
 
 - **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.

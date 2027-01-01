@@ -34,6 +34,8 @@ class Lighting {
     private var lampSheet: Sheet? = null;
     private var sun: SunView? = null;
     private var tiles: Tile[] = [];
+    private var sunSide: int = SUN_SIDE;    // la taille de chaque image du soleil,
+    private var lampSide: int = SUN_SIDE / 4;       // et de celles d'une lampe
     private var count: int = 0;             // combien de lampes comptent dans cette image
     var isNew: bool = true;                 // une réserve ou une image a été remplacée : il faut une autre table
 
@@ -57,14 +59,22 @@ class Lighting {
     // Choisit ce qui éclaire cette image, et ce qui y fait de l'ombre.
     method prepare(f: Frame, sight: Sight, solid: Batch[], width: int, height: int) {
         let shading = solid.filter(b => b.shades);
-        sun = if (f.hasShadows && shading.length > 0 && !(f.hasSky && sunThrough(f.sun.unit()).length() == 0)) sunOver(f, shading, width, height) else null;
-        if (sun != null && sunSheet == null) { sunSheet = shadowSheet(SUN_SIDE * 2); }
+        let side = max(256, min(f.shadowSide, card.largest / 2));
+        if (side != sunSide) {
+            sunSide = side;
+            lampSide = side / 4;
+            sunSheet = null;
+            lampSheet = null;
+            isNew = true;
+        }
+        sun = if (f.hasShadows && shading.length > 0 && !(f.hasSky && sunThrough(f.sun.unit()).length() == 0)) sunOver(f, shading, width, height, side) else null;
+        if (sun != null && sunSheet == null) { sunSheet = shadowSheet(sunSide * 2); }
 
         let all = f.lights.filter(l => l.power > 0 && sight.sees(l.place, l.end()));
         count = all.length;
         tiles = [];
         let firsts = if (f.hasShadows) shadowed(f, all, shading) else [-1; all.length];
-        if (tiles.length > 0 && lampSheet == null) { lampSheet = shadowSheet(LAMP_SIDE * ACROSS); }
+        if (tiles.length > 0 && lampSheet == null) { lampSheet = shadowSheet(lampSide * ACROSS); }
         send(all, firsts);
     }
     private method(Sheet) shadowSheet(side: int) {
@@ -72,7 +82,7 @@ class Lighting {
         return Sheet(card, side, side, SHADOWS, TO_MEASURE | TO_LOOK, 1, 1);
     }
 
-    private static method(SunView) sunOver(f: Frame, shading: Batch[], width: int, height: int) {
+    private static method(SunView) sunOver(f: Frame, shading: Batch[], width: int, height: int, side: int) {
         var low = vec(1e30, 1e30, 1e30);
         var high = low.times(-1);
         for (let b in shading) {
@@ -82,7 +92,7 @@ class Lighting {
                 high = vec(max(high.x, x + r), max(high.y, y + r), max(high.z, z + r));
             }
         }
-        return sunView(f.sun.unit(vec(0, 1, 0)), f.camera, width, height, low.plus(high).times(0.5), high.minus(low).length() / 2);
+        return sunView(f.sun.unit(vec(0, 1, 0)), f.camera, width, height, low.plus(high).times(0.5), high.minus(low).length() / 2, side);
     }
 
     // Les lampes qui font de l'ombre : les plus grandes à l'écran d'abord, tant qu'il reste des images. Le numéro de la première image de chacune, ou -1.
@@ -149,10 +159,10 @@ class Lighting {
             let s = sunSheet!;
             o.move(s, MEASURED);
             let isAlone = v.parts.length == 1;
-            o.beginShadows(s, if (isAlone) SUN_SIDE else s.width, if (isAlone) SUN_SIDE else s.height);
+            o.beginShadows(s, if (isAlone) sunSide else s.width, if (isAlone) sunSide else s.height);
             o.give(PAINT, forms, 0, table);
             for (let i, p in v.parts) {
-                look(o, forms, i % 2 * SUN_SIDE, i / 2 * SUN_SIDE, SUN_SIDE, v.lines(p));
+                look(o, forms, i % 2 * sunSide, i / 2 * sunSide, sunSide, v.lines(p));
                 let sight = v.sight(p);
                 // Ce qui est plus petit qu'un pixel n'y ferait rien.
                 for (let b in shading) { b.shade(o, forms, b.runs(sight, (0..<b.count).toArray(), stepOf(p) / 2, stepOf(p) * SIMPLE)); }
@@ -162,10 +172,10 @@ class Lighting {
         if (tiles.length > 0) {
             let s = lampSheet!;
             o.move(s, MEASURED);
-            o.beginShadows(s, s.width, (tiles.length + ACROSS - 1) / ACROSS * LAMP_SIDE);
+            o.beginShadows(s, s.width, (tiles.length + ACROSS - 1) / ACROSS * lampSide);
             o.give(PAINT, forms, 0, table);
             for (let i, t in tiles) {
-                look(o, forms, i % ACROSS * LAMP_SIDE, i / ACROSS * LAMP_SIDE, LAMP_SIDE, t.view.lines());
+                look(o, forms, i % ACROSS * lampSide, i / ACROSS * lampSide, lampSide, t.view.lines());
                 let sight = t.view.sight();
                 for (let k, b in shading) { b.shade(o, forms, b.runs(sight, t.near[k], 0, 0)); }
             }

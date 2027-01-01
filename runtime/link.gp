@@ -20,8 +20,9 @@ struct News {
     gone: int[] = [];
     arrivals: Arrival[] = [];
     sky: Sky? = null;
+    scene: PartState[]? = null;             // les composants de la scène elle-même, s'il y en a d'autres
 
-    method(bool) isEmpty() { return gone.length == 0 && arrivals.length == 0 && sky == null; }
+    method(bool) isEmpty() { return gone.length == 0 && arrivals.length == 0 && sky == null && scene == null; }
 }
 
 struct PartState { kind: string; data: Json; }
@@ -88,6 +89,7 @@ class Follower {
 
     method learn() {
         known = [];
+        known[0] = seatOf(world.scene());
         for (let e in world.all()) { known[e.id] = seatOf(e); }
         changes = world.changes;
         sky = world.sky;
@@ -103,6 +105,9 @@ class Follower {
         if (world.changes == changes) { return n; }
         let now: Seat[int] = [];
         let isSent: bool[int] = [];
+        let scene = seatOf(world.scene());
+        now[0] = scene;
+        if (known[0]?.entity != scene.entity || hasParts && known[0]?.count != scene.count) { n.scene = partsOf(world, scene.entity); }
         for (let e in world.all()) {
             let s = seatOf(e);
             now[e.id] = s;
@@ -124,6 +129,7 @@ class Follower {
     method apply(n: News) {
         if (let s = n.sky) { world.sky = s; }
         if (n.gone.length > 0 || n.arrivals.length > 0) { world.rebuilding(() => replace(n)); }
+        if (let parts = n.scene) { setParts(world, world.scene(), parts); }
         learn();
     }
     private method replace(n: News) {
@@ -142,9 +148,11 @@ class Follower {
 
 // --- L'état d'un objet ---
 
+private method(PartState[]) partsOf(w: World, e: Entity) { return e.all().map(p => PartState { kind: w.kindOf(p), data: w.dataOf(p) }); }
+
 method(State) stateOf(w: World, e: Entity, hasParts: bool) {
     return State { id: e.id, name: e.name, place: e.position, turn: e.rotation, size: e.scale,
-        parts: if (hasParts) e.all().map(p => PartState { kind: w.kindOf(p), data: w.dataOf(p) }) else null };
+        parts: if (hasParts) partsOf(w, e) else null };
 }
 
 // Le met dans cet état.
@@ -153,7 +161,9 @@ method setState(w: World, e: Entity, s: State) {
     e.position = s.place;
     e.rotation = s.turn;
     e.scale = s.size;
-    let parts = s.parts ?? return;
+    if (let parts = s.parts) { setParts(w, e, parts); }
+}
+private method setParts(w: World, e: Entity, parts: PartState[]) {
     while (e.all().length > parts.length) { e.replace(e.all().length - 1, null); }
     for (let i, p in parts) {
         if (i == e.all().length) { e.add(w.read(p.kind, p.data)); }

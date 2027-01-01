@@ -1,5 +1,6 @@
 // Une fenêtre, par SDL : son clavier, sa souris, une manette, les fichiers que l'on y dépose. Ce qui s'y voit vient de render/front.gp.
 import core;
+import native;
 import native.sdl;
 import platform.input;
 import platform.system;
@@ -48,6 +49,18 @@ class Screen {
     }
 
     method rename(title: string) { SDL_SetWindowTitle(window, title); }
+    // Sa taille, comme à l'ouverture, et si le joueur peut en changer.
+    method resize(width: int, height: int) { SDL_SetWindowSize(window, width, height); }
+    method loosen(isResizable: bool) { SDL_SetWindowResizable(window, isResizable); }
+
+    // L'image de la fenêtre, et de la barre des tâches.
+    method badge(icon: Image) {
+        let m = Memory { };
+        let s = SDL_CreateSurfaceFrom(icon.width, icon.height, SDL_PIXELFORMAT_ARGB8888, m.ints(icon.pixels()), icon.width * 4);
+        if (s == 0) { return; }
+        SDL_SetWindowIcon(window, s);           // il en garde une copie
+        SDL_DestroySurface(s);
+    }
     method maximize() { SDL_MaximizeWindow(window); }
     method raise() { SDL_RaiseWindow(window); }
 

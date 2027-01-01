@@ -1,0 +1,26 @@
+name = "Première salle"
+version = "1.0"
+icon = ""
+scene = "scenes/salle.scene"
+
+window {
+    width = 1280
+    height = 720
+    isFullscreen = false
+    isResizable = true
+}
+
+graphics {
+    antialiasing = MSAA4
+    shadows = Medium
+    hasHalo = true
+    renderScale = 1
+    hasVsync = true
+    maxFps = 0
+}
+
+physics {
+    gravity = 9.81
+    ticksPerSecond = 60
+}
+audio { volume = 1 }

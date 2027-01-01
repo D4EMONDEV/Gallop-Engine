@@ -32,23 +32,25 @@ private enum Seen { Near, Small, Tiny, Hidden }
 private class Easel {
     let width: int;
     let height: int;
-    let colors: Sheet;                      // en plusieurs points par pixel,
+    let colors: Sheet;                      // en plusieurs points par pixel ; avec un seul, c'est la même que `drawn`
     let depths: Sheet;
     let drawn: Sheet;                       // puis leur moyenne
     let halo: Sheet;                        // ce qui y éblouit
-    let shown: Sheet;                       // l'image finie
+    let shown: Sheet;                       // l'image finie,
+    var smoothed: Sheet? = null;            // et la même, aux bords adoucis par FXAA
+    var smoothedTable: Table? = null;
     let table: Table;
     let haloTable: Table;
     var behind: Sheet? = null;              // ce que l'on voit à travers un verre
     let specks: Table[int] = [];            // pour les particules : ces distances, et l'image que portent celles-là
 
-    constructor(card: Card, form: Handle, haloForm: Handle, look: Handle, width: int, height: int) {
+    constructor(card: Card, form: Handle, haloForm: Handle, look: Handle, width: int, height: int, samples: int) {
         this.width = width;
         this.height = height;
-        colors = Sheet(card, width, height, LIGHTS, TO_DRAW, SAMPLES, 1);
-        depths = Sheet(card, width, height, DEPTHS, TO_MEASURE | TO_LOOK, SAMPLES, 1);
         let d = Sheet(card, width, height, LIGHTS, TO_DRAW | TO_LOOK | TO_COPY, 1, 1);
         drawn = d;
+        colors = if (samples == 1) d else Sheet(card, width, height, LIGHTS, TO_DRAW, samples, 1);
+        depths = Sheet(card, width, height, DEPTHS, TO_MEASURE | TO_LOOK, samples, 1);
         let levels = max(1, min(levelsOf(min(width, height), 1) - 4, 7));       // les plus petites images d'un halo ne se verraient pas
         let h = Sheet(card, (width + 3) / 4, (height + 3) / 4, LIGHTS, TO_WRITE | TO_LOOK | TO_COPY, 1, levels);
         halo = h;
@@ -60,6 +62,7 @@ private class Easel {
 }
 
 class Painter {
+    let samples: int;                       // en combien de points il calcule chaque pixel
     private let card: Card;
     private var easel: Easel? = null;
     private let lighting: Lighting;
@@ -84,6 +87,7 @@ class Painter {
     private let aroundForms: Handle;
     private let show: Handle;
     private let halo: Handle;
+    private let fxaa: Handle;
     private let surroundings: Handle;
     private let back: Handle;
     private let speckForm: Handle;
@@ -114,9 +118,12 @@ class Painter {
     private var sentAt: int = -1;           // les ordres de l'image d'avant sont-ils partis ?
     private var poses: float[] = [];
 
-    constructor(card: Card) {
+    // `samples` : en combien de points calculer chaque pixel, de 1 à 8 ; moins si la carte ne sait pas.
+    constructor(card: Card, samples: int) {
         let c = card;
         this.card = c;
+        let n = c.samples(samples);
+        this.samples = n;
         around = Sheet(c, AROUND_SIDE, AROUND_SIDE / 2, LIGHTS, TO_WRITE | TO_LOOK | TO_COPY, 1, levelsOf(AROUND_SIDE, AROUND_SIDE / 2) - 1);
         settings = Store(c, 72 * 4, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, Home.Written);
         items = Store(c, 100 * ITEM_SIZE, FOR_CORNERS, Home.Written);
@@ -142,17 +149,18 @@ class Painter {
         let h = c.forms([hf], COUNTING, 0);
         haloForms = h;
         halo = c.computing(c.shader(readBytes(inside("../../shaders/halo.comp.spv"))!), h);
+        fxaa = c.computing(c.shader(readBytes(inside("../../shaders/fxaa.comp.spv"))!), h);
         let af = c.form([WRITE, LOOK], COUNTING);
         aroundForm = af;
         let a = c.forms([af], COUNTING, 32);
         aroundForms = a;
         surroundings = c.computing(c.shader(readBytes(inside("../../shaders/around.comp.spv"))!), a);
-        back = c.drawing(c.shader(readBytes(inside("../../shaders/back.vert.spv"))!), c.shader(readBytes(inside("../../shaders/back.frag.spv"))!), all, Corners.Nowhere, false);
+        back = c.drawing(c.shader(readBytes(inside("../../shaders/back.vert.spv"))!), c.shader(readBytes(inside("../../shaders/back.frag.spv"))!), all, Corners.Nowhere, false, n);
         let pf = c.form([LOOK, LOOK, NUMBERS], PLACING | COLORING);
         speckForm = pf;
         let p = c.forms([ff, pf], PLACING, 4);
         speckForms = p;
-        specks = c.specks(c.shader(readBytes(inside("../../shaders/specks.vert.spv"))!), c.shader(readBytes(inside("../../shaders/specks.frag.spv"))!), p, BIRTH * 4);
+        specks = c.specks(c.shader(readBytes(inside("../../shaders/specks.vert.spv"))!), c.shader((if (n == 1) readBytes(inside("../../shaders/specks.alone.frag.spv")) else readBytes(inside("../../shaders/specks.frag.spv")))!), p, BIRTH * 4, n);
 
         solidPlace = c.shader(readBytes(inside("../../shaders/solid.vert.spv"))!);
         bonesPlace = c.shader(readBytes(inside("../../shaders/bones.vert.spv"))!);
@@ -181,8 +189,8 @@ class Painter {
         let place = if (isPosed) bonesPlace else solidPlace;
         let color = if (s == null) solidColor else card.shader(s.code);
         let from = if (isPosed) Corners.Bones else Corners.Model;
-        let p = Paint { pipeline: card.drawing(place, color, forms, from, false), shadow: card.drawing(place, null, forms, from, true),
-            holes: card.drawing(place, holesColor, forms, from, true), id: paints.length };
+        let p = Paint { pipeline: card.drawing(place, color, forms, from, false, samples), shadow: card.drawing(place, null, forms, from, true, 1),
+            holes: card.drawing(place, holesColor, forms, from, true, 1), id: paints.length };
         paints[key] = p;
         return p;
     }
@@ -277,6 +285,11 @@ class Painter {
         // Rien ne dépasse le blanc dans une scène toute simple : le halo n'a alors rien à faire.
         let hasHalo = hasBack || f.lights.length > 0 || f.items.any(i => i.light > 1 || i.rough >= 0 || i.paint != null || i.model.isRich) || flying.any(c => c.emission > 0);
         let paper = dressOf(f.panorama, null, null, null);
+        if (f.isSmoothed && to.smoothed == null) {
+            let s = Sheet(card, width, height, LIGHTS, TO_WRITE | TO_LOOK, 1, 1);
+            to.smoothed = s;
+            to.smoothedTable = Table(card, haloForm, [Given.Picture(to.shown, edge), Given.Blank(s)]);
+        }
         card.later(o => {
             surround(o, f, paper);
             lighting.draw(o, forms, table, solid);
@@ -326,10 +339,18 @@ class Painter {
             for (let b in clear) { b.color(o, forms); }
             o.end();
             finish(o, to, if (hasHalo) max(f.halo, 0) else 0, max(f.exposure, 0));
+            if (f.isSmoothed) {
+                let s = to.smoothed!;
+                o.move(s, WRITTEN);
+                o.use(COUNT, fxaa);
+                o.give(COUNT, haloForms, 0, to.smoothedTable!);
+                o.compute(width, height);
+                o.move(s, READY);
+            }
         });
         sentAt = card.sends;
         if (frames % IDLE == 0) { clean(); }
-        return to.shown;
+        return if (f.isSmoothed) to.smoothed! else to.shown;
     }
 
     private method(Easel) easelOf(width: int, height: int) {
@@ -339,7 +360,7 @@ class Painter {
         easel = null;                       // sa mémoire est rendue avant d'en prendre une autre
         frameTable = null;
         if (max(width, height) > card.largest) { throw EngineError { message: "la carte graphique ne dessine pas une image de ${width} x ${height}" }; }
-        let e = Easel(card, showForm, haloForm, edge, width, height);
+        let e = Easel(card, showForm, haloForm, edge, width, height, samples);
         easel = e;
         return e;
     }

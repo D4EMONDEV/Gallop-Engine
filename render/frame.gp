@@ -20,6 +20,8 @@ class Frame {
     var ambient: double = 0.35;             // la part de lumière qui reste à l'ombre, de 0 à 1
     var fog: double = 0;                    // 0.02 en met un peu, 0.2 cache tout à vingt pas
     var halo: double = 0;                   // de combien déborde ce qui est plus clair que le blanc
+    var shadowSide: int = 2048;             // la finesse des ombres : en pixels, le côté de ce que voit le soleil
+    var isSmoothed: bool = false;           // les bords de l'image finie sont adoucis, par FXAA
     var exposure: double = 1;               // 5 éclaire ce qui est sombre, et le blanc reste blanc ; 0.5 assombrit tout
     let lights: FrameLight[] = [];
     let items: Item[] = [];

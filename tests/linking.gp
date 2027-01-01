@@ -149,3 +149,92 @@ test "poser une scène dans une autre, la régler, et lui donner ses réglages" 
         check(r.journal().contains("« depart » y serait dans « depart »") && r.ed.world.all().filter(x => x.template == "scenes/depart.scene").length == 0);
     });
 }
+
+private let RULES = """
+    import engine;
+    import door;
+
+    // Les règles de la partie.
+    class Rules extends Component {
+        var goal: int = 3;
+        var door: Door? = null;
+        // La partie est gagnée.
+        method win() { goal = 100; }
+    }
+    """;
+
+test "la scène a sa ligne, ses scripts et ses réglages, et ne se prend pas pour un objet" {
+    let folder = createTempFolder()! + "/jeu";
+    createProject(folder);
+    writeFile(folder + "/door.gp", DOOR);
+    writeFile(folder + "/rules.gp", RULES);
+    if (build(folder) != 0) { throw EngineError { message: readFile(folder + "/.engine/build.txt") ?? "" }; }
+    let scene = folder + "/scenes/depart.scene";
+    writeFile(scene, readFile(scene)! + "entity 10 \"Porte\" {\n    position = 2, 1, 0\n    Door { }\n}\n");
+    let r = Robot(folder);
+    let rules = () => r.ed.world.dataOf(r.ed.world.scene().all()[0]);
+    r.tap("the scene");
+    check(r.ed.isSceneChosen() && r.sees("part Scène") && !r.sees("part Place") && !r.sees("part Ciel") && r.ed.chosen().length == 0);
+    r.tap("Ajouter un script");
+    check(r.sees("menu Nouveau script...") && r.sees("menu Rules") && r.sees("menu Son") && !r.sees("menu Forme"));
+    r.tap("menu Rules");
+    check(r.sees("part Rules") && r.sees("sign Rules Scène") && r.ed.world.scene().all().length == 1);
+    // Ses réglages, comme ceux d'un objet.
+    r.tap("0 goal");
+    r.type("7");
+    r.key(13);
+    r.bring("object Porte", "0 door", 0.5);
+    check(rules()["goal"] == Json.Int(7) && refIn(rules()["door"]) == 10 && r.ed.isSceneChosen());
+    // Un signal d'un objet s'y branche.
+    r.tap("object Porte");
+    check(!r.ed.isSceneChosen());
+    pick(r, "plus 0 opened", "win");
+    check(r.ed.world.dataOf(r.named("Porte").all()[0])["opened"]["calls"].items().map(c => c.text()!) == ["0 Rules.win"]);
+    // Rien de ce qui se fait à un objet ne la touche.
+    r.tap("the scene");
+    let names = r.names();
+    r.key(DELETE);
+    r.control('d');
+    r.control('c');
+    check(r.names() == names && r.ed.world.scene().all().length == 1);
+    r.control('z');
+    check(r.ed.world.dataOf(r.named("Porte").all()[0])["opened"]["calls"].items().length == 0);
+    r.ed.redoLast();
+    r.control('s');
+    check(readFile(scene)!.contains("Rules {\n    goal = 7\n\n    door { entity = 10 }\n}\n"));
+    // Pendant le jeu, elle se lit et se règle aussi.
+    r.tap("the scene");
+    check(r.launch() && r.until(() => rules()["goal"] == Json.Int(100)));
+    r.tap("0 goal");
+    r.type("12");
+    r.key(13);
+    check(r.follow(6) && rules()["goal"] == Json.Int(12));
+    r.key(F5);
+    check(rules()["goal"] == Json.Int(7));
+}
+
+test "un script que l'on crée va tout de suite sur ce qui est choisi" {
+    robot(r => {
+        r.tap("object Cube");
+        r.tap("Ajouter un composant");
+        r.tap("menu Nouveau script...");
+        r.type("hop");
+        r.wait(1);
+        r.key(13);
+        r.wait(1);
+        check(r.ed.codes.front!.path == "hop.gp" && r.ed.world.kindOf(r.named("Cube").all().last()) == "Hop");
+        check(r.journal().contains("« Cube » l'a déjà"));
+        r.ed.chooseScene();
+        r.ed.askNewPart(true);
+        r.wait(1);
+        r.type("règles du jeu");
+        r.wait(1);
+        r.key(13);
+        r.wait(1);
+        check(r.ed.world.scene().all().length == 1 && readFile(r.folder + "/reglesdujeu.gp")!.contains("class ReglesDuJeu extends Component"));
+        // Une fois le jeu construit, leurs réglages sont là ; et il se joue.
+        check(r.launch());
+        check(r.until(() => r.journal().contains("C'est parti !")));
+        check(r.ed.world.dataOf(r.ed.world.scene().all()[0])["duration"].toDouble() == 60 && r.ed.world.dataOf(r.named("Cube").all().last())["speed"].toDouble() == 90);
+    });
+}

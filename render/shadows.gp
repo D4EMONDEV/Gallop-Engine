@@ -4,9 +4,8 @@ import core;
 import maths.space;
 import render.sight;
 
-let SUN_SIDE = 2048;                        // la taille de chaque image du soleil, en pixels
+let SUN_SIDE = 2048;                        // la taille habituelle de chaque image du soleil, en pixels ; celles d'une lampe sont quatre fois plus petites
 let SUN_PARTS = 4;
-let LAMP_SIDE = 512;                        // et de celles d'une lampe
 let LAMP_TILES = 64;
 
 private let FARTHEST = 160;                 // les ombres du soleil ne vont pas plus loin de nous
@@ -16,7 +15,7 @@ private let LAMP_START = 0.03;              // une lampe ne voit pas ce qui la t
 // --- Le soleil ---
 
 // Une des images du soleil : un carré de côté 2 × reach, dont le milieu est en (x, y) vu du soleil.
-struct SunPart { x: double; y: double; reach: double; }
+struct SunPart { x: double; y: double; reach: double; pixels: int; }
 
 class SunView {
     let side: Vec3;                         // vus du soleil : vers la droite, vers le haut,
@@ -48,19 +47,19 @@ class SunView {
 }
 
 // La taille d'un pixel des ombres dans cette part.
-method(double) stepOf(p: SunPart) { return p.reach * 2 / SUN_SIDE; }
+method(double) stepOf(p: SunPart) { return p.reach * 2 / p.pixels; }
 
 // Arrondi à un nombre qui change rarement : sinon, les ombres trembleraient quand la scène ou la caméra bouge un peu.
 private method(double) steady(x: double) { return pow(2, ceil(log(max(x, 0.01)) / log(2) * 2) / 2.0); }
 
-// Découpe ce que voit la caméra. La scène entière tient dans une boule, de ce milieu et de ce rayon.
-method(SunView) sunView(sun: Vec3, c: Viewpoint, width: double, height: double, center: Vec3, whole: double) {
+// Découpe ce que voit la caméra. La scène entière tient dans une boule, de ce milieu et de ce rayon. `pixels` : la taille de chaque image.
+method(SunView) sunView(sun: Vec3, c: Viewpoint, width: double, height: double, center: Vec3, whole: double, pixels: int) {
     let side = sun.cross(if (abs(sun.y) > 0.99) vec(1, 0, 0) else vec(0, 1, 0)).unit(vec(1, 0, 0));
     let v = SunView { side: side, over: side.cross(sun), sun: sun };
     v.middle = sun.dot(center);
     v.depth = 2 * max(whole, 0.01);
     if (whole <= SMALL) {
-        v.parts.push(placed(v, center, max(whole, 0.01)));
+        v.parts.push(placed(v, center, max(whole, 0.01), pixels));
         return v;
     }
     // D'où à où va ce qui compte : une caméra très haute ne voit rien tout près d'elle.
@@ -79,17 +78,17 @@ method(SunView) sunView(sun: Vec3, c: Viewpoint, width: double, height: double, 
         // La plus petite boule qui contient les huit coins de cette part.
         let middle = min((from + to) / 2 * (1 + slope), to);
         let reach = sqrt(max(pow(to - middle, 2) + to * to * slope, pow(middle - from, 2) + from * from * slope));
-        v.parts.push(placed(v, c.position.plus(front.times(middle)), reach));
+        v.parts.push(placed(v, c.position.plus(front.times(middle)), reach, pixels));
         from = to * 0.9;                    // elles se recouvrent un peu, pour passer de l'une à l'autre en douceur
     }
     return v;
 }
 
 // Par pas entiers, pour que le bord des ombres ne tremble pas quand la caméra bouge.
-private method(SunPart) placed(v: SunView, p: Vec3, reach: double) {
+private method(SunPart) placed(v: SunView, p: Vec3, reach: double, pixels: int) {
     let wide = reach * 1.02;                // le bord n'est pas regardé
-    let step = wide * 2 / SUN_SIDE;
-    return SunPart { x: round(v.side.dot(p) / step) * step, y: round(v.over.dot(p) / step) * step, reach: wide };
+    let step = wide * 2 / pixels;
+    return SunPart { x: round(v.side.dot(p) / step) * step, y: round(v.over.dot(p) / step) * step, reach: wide, pixels: pixels };
 }
 
 // --- Les lampes ---
@@ -139,7 +138,7 @@ private method(bool) isInside(p: Vec3) { return abs(p.x) <= 1 && abs(p.y) <= 1 &
 
 test "chaque point que l'on voit est dans une des images du soleil, et les plus proches dans la plus fine" {
     let c = Viewpoint { position: vec(3, 2, 8), yaw: 25, pitch: -12, fieldOfView: 65 };
-    let v = sunView(vec(0.4, 0.8, 0.3).unit(), c, 1600, 900, vec(0, 0, 0), 150);
+    let v = sunView(vec(0.4, 0.8, 0.3).unit(), c, 1600, 900, vec(0, 0, 0), 150, SUN_SIDE);
     check(v.parts.length == SUN_PARTS);
     for (let i in 1..<v.parts.length) { check(v.parts[i].reach > v.parts[i - 1].reach * 1.3); }
     check(stepOf(v.parts[0]) < 0.01);
@@ -158,7 +157,7 @@ test "chaque point que l'on voit est dans une des images du soleil, et les plus 
 }
 
 test "les ombres ne tremblent pas quand la caméra avance un peu" {
-    let see = (x: double) => sunView(vec(0, 1, 1).unit(), Viewpoint { position: vec(x, 2, 0) }, 100, 100, vec(0, 0, 0), 60).parts[1];
+    let see = (x: double) => sunView(vec(0, 1, 1).unit(), Viewpoint { position: vec(x, 2, 0) }, 100, 100, vec(0, 0, 0), 60, SUN_SIDE).parts[1];
     let a = see(0);
     let b = see(0.37);
     check(a.reach == b.reach);
@@ -168,7 +167,7 @@ test "les ombres ne tremblent pas quand la caméra avance un peu" {
 
 test "une petite scène tient dans une seule image, et une grande laisse de côté ce qui est loin" {
     let sun = vec(0, 1, 0);
-    let small = sunView(sun, Viewpoint { position: vec(0, 0, 5) }, 100, 100, vec(1, 0, 0), 3);
+    let small = sunView(sun, Viewpoint { position: vec(0, 0, 5) }, 100, 100, vec(1, 0, 0), 3, SUN_SIDE);
     check(small.parts.length == 1 && abs(small.parts[0].reach - 3.06) < 1e-9);
     let s = small.sight(small.parts[0]);
     check(s.sees(vec(1, 0, 0), 0) && s.sees(vec(1, 500, 0), 0) && !s.sees(vec(6, 0, 0), 1) && s.sees(vec(6, 0, 0), 3));

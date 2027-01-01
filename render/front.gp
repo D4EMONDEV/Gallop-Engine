@@ -1,7 +1,7 @@
 // Dessiner dans une fenêtre : des formes à plat, des textes et des images, par-dessus ce qu'un Painter a dessiné en 3D.
 //
 //     let front = Front(instance => screen.surface(instance));
-//     let painter = Painter(front.card);
+//     let painter = Painter(front.card, 4);
 //     while (screen.isOpen) {
 //         screen.read();
 //         front.begin(width, height);                     // sa taille, en vrais pixels
@@ -321,11 +321,13 @@ class Front {
     }
 
     // Une image que la carte vient de dessiner, à sa taille : celle d'un Painter.
-    method sheet(s: Sheet, x: double, y: double) {
+    method sheet(s: Sheet, x: double, y: double) { sheet(s, round(x), round(y), s.width, s.height); }
+    // De même, à une autre taille.
+    method sheet(s: Sheet, x: double, y: double, width: double, height: double) {
         let v = sheets[s] ?? Page { table: Table(card, lookForm, [Given.Picture(s, edge)]) };
         sheets[s] = v;
         v.last = frames;
-        add(v.table, 2, round(x), round(y), s.width, s.height, 0, 0, 1, 1, 0, 0, 0, Color.White);
+        add(v.table, 2, x, y, width, height, 0, 0, 1, 1, 0, 0, 0, Color.White);
     }
 
     private method add(table: Table?, kind: int, a: double, b: double, c: double, d: double, e: double, f: double, g: double, h: double, radius: double, thickness: double,
@@ -361,7 +363,7 @@ class Front {
     method show() {
         if (width == 0 || height == 0) { return; }
         var c = chain ?? renew();
-        if (c.width != width || c.height != height) { c = renew(); }
+        if (c.width != width || c.height != height || c.isUncapped != isUncapped) { c = renew(); }
         var free = c.next(came);
         if (free == null) { c = renew(); free = c.next(came); }
         let i = free ?? return;

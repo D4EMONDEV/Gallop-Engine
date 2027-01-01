@@ -76,7 +76,7 @@ class Files {
         let code = top.atRight(28);
         let scene = area(code.x - 32, top.y, 28, ROW);
         if (ui.tool(scene, Sign.Scene, "Nouvelle scène", false, true)) { ed.newScene(); }
-        if (ui.tool(code, Sign.Code, "Nouveau code", false, true)) { ed.askNewPart(); }
+        if (ui.tool(code, Sign.Code, "Nouveau script", false, true)) { ed.askNewPart(false); }
         let isWide = b.width > 420;
         let now = plain(ui.search("find file", top.atLeft(if (isWide) 230 else b.width - 68), wanted, "Chercher un fichier", s => { wanted = s; }).trim());
         if (isWide) { path(ui, ed.name, area(top.x + 242, top.y, scene.x - top.x - 250, ROW)); }

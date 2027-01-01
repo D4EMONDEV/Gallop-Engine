@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 25 300 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 29 400 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 Depuis le 1er janvier 2027, le but est plus précis : **un vrai moteur de jeu, capable comme Unity et Godot**, et qui éprouve Gallop. Chaque bug et chaque manque du langage trouvé ici est noté dans [journal-gallop.md](journal-gallop.md).
@@ -18,6 +18,7 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `render/` | ce qu'il faut montrer : matières, lampes, ombres, ciel | `render` | fait |
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
 | `ui` | ce qu'un jeu dessine par-dessus la 3D | `ui` | textes, rectangles et images |
+| `settings` | les réglages d'un projet | | fait, sans les langues |
 | `scene`, `template`, `signals`, `links` | le monde, les objets, les composants, les scènes enregistrées, les modèles, ce qui relie les objets | `scene`, `serialization` | fait ; l'écriture des fichiers est dans le paquet `blocks` |
 | `physics`, `vehicle` | chocs, corps, articulations, voitures, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, avec les voitures, sans les articulations |
 | `audio` | ce que l'on entend, et d'où | `audio` | fait, sans échos |
@@ -45,7 +46,7 @@ Choisi le 1er janvier 2027, dans l'esprit de Rocket League. Sa première version
 | 4 | **Une physique de voiture** : roues et suspensions, rebonds et adhérence, un ballon rapide qui ne traverse jamais un mur. Fait le 1er janvier 2027, avec l'exemple `samples/conduite`. **Restent les articulations** : une charnière, une corde. Et à régler dans le jeu : une voiture qui monte sur un mur courbe y perd beaucoup de vitesse | c'est le jeu |
 | 5 | **Les écrans** : menus, boutons, compteurs, chronomètres, qui se posent dans l'éditeur, et la pause. Faits le 1er janvier 2027 : `samples/conduite` se joue en deux minutes, avec un but, un score et un écran de fin. Restent les cases à cocher, les curseurs et les champs à écrire, dont un écran d'options aura besoin | le chronomètre, le score, la pause |
 | 6 | **Les particules**, et les sons qui changent de hauteur. Faits le 1er janvier 2027 : `samples/conduite` a un turbo et ses flammes, des pneus qui fument et crissent, un moteur que l'on entend monter, et un but où le ballon explose. Reste le mélange des mouvements d'un personnage, dont les voitures n'ont pas besoin | le turbo, le moteur, l'explosion d'un but |
-| 7 | **Les réglages du projet**, dans une fenêtre de l'éditeur et un fichier `projet.blocks` : le nom, l'icône et la version du jeu ; la scène de départ ; la taille de la fenêtre et le plein écran ; le nombre d'images par seconde et la synchronisation verticale ; le lissage des bords (aucun, FXAA, TAA), les ombres, le halo ; le pas de la physique et la pesanteur ; le volume ; les langues | aujourd'hui, la scène de départ est écrite dans `main.gp`, et le reste n'est pas réglable |
+| 7 | **Les réglages du projet**, dans une fenêtre de l'éditeur et un fichier `projet.blocks` : le nom, l'icône et la version du jeu ; la scène de départ ; la taille de la fenêtre et le plein écran ; le nombre d'images par seconde et l'attente de l'écran ; le lissage des bords (aucun, FXAA, MSAA), les ombres, le halo, la finesse de la 3D ; les pas de la physique et la pesanteur ; le volume. Faits le 1er janvier 2027, et un jeu peut en changer en jouant. **Reste le TAA** : il mélange chaque image avec la précédente, et le moteur doit d'abord savoir de combien chaque objet a bougé entre les deux, sinon ce qui va vite laisse une traînée. Restent aussi les langues | chaque joueur a son ordinateur, et ses goûts |
 | 8 | **Livrer.** Une archive prête pour Windows et pour Linux, où les scènes sont en binaire ; et le moteur lui-même devient une application, avec un installateur et un écran d'accueil | le donner à quelqu'un |
 
 Viendront ensuite : jouer à deux sur un écran, contre l'ordinateur, puis en ligne ; et la 2D.

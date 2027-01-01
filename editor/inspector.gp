@@ -23,8 +23,8 @@ struct Setting { name: string; title: string; sign: Sign; ink: Ink; go: () => vo
 // Ceux du ciel et du soleil, et ceux de l'objet choisi.
 method(Setting[]) settingsOf(ed: Editor) {
     let all: Setting[] = [];
-    if (ed.chosen().length > 0) {
-        for (let p in ed.chosen().last().all()) {
+    if (ed.edited().length > 0) {
+        for (let p in ed.edited().last().all()) {
             let kind = ed.world.kindOf(p);
             for (let f in ed.guide.fieldsOf(kind)) {
                 if (f.name != "isActive") { all.push(Setting { name: nameOf(f.name, f.owner) ?? spaced(f.name), title: titleOf(kind), sign: signOf(kind), ink: inkOf(kind), go: () => ed.reveal(kind) }); }
@@ -118,7 +118,7 @@ private let SUN = ["sunHeight", "sunTurn", "hasShadows"];          // du ciel, c
 method(string) titleOf(kind: string) { return kindName(kind) ?? spaced(kind); }
 
 // « jumpHeight » devient « Jump height ».
-private method(string) spaced(name: string) {
+method(string) spaced(name: string) {
     var text = "";
     for (let i, c in name) { text += if (i == 0) "${c.toUpper()}" else if (c >= 'A' && c <= 'Z') " ${c.toLower()}" else "${c}"; }
     return text;
@@ -141,19 +141,19 @@ class Inspector {
 
     method draw(ed: Editor, a: Area) {
         let ui = ed.ui;
-        let all = ed.chosen();
+        let all = ed.edited();
         let list = if (all.length == 0) a.aboveBottom(8) else a.aboveBottom(46);
         ui.scroll("inspector", list, tall, (offset, inside) => {
             start = inside.y - offset;
             top = start;
             let b = area(inside.x + 14, 0, inside.width - 24, 0);
-            if (all.length == 0) { sky(ed, b); } else { entity(ed, b, all.last(), all); }
+            if (all.length == 0) { sky(ed, b); } else if (ed.isSceneChosen()) { scene(ed, b, all[0]); } else { entity(ed, b, all.last(), all); }
             tall = top - start + 20;
         });
         if (let at = shownAt) { ui.reveal("inspector", at, 160, list.height); shownAt = null; }
         if (all.length == 0) { return; }
         let plus = area(a.x + 8, a.bottom() - 38, a.width - 16, 30);
-        if (ui.button(plus, Sign.Plus, "Ajouter un composant")) { ed.askPart(plus, k => ed.addPart(k)); }
+        if (ui.button(plus, Sign.Plus, if (ed.isSceneChosen()) "Ajouter un script" else "Ajouter un composant")) { ed.askPart(plus); }
     }
 
     private method(Area) row(a: Area) {
@@ -206,6 +206,16 @@ class Inspector {
         }
         gap(6);
         ed.ui.label(row(a), "Choisis un objet pour le régler.", SMALL, Ink.Faint.color());
+    }
+
+    // --- La scène ---
+
+    // Elle n'est nulle part et n'a pas de nom à elle : il ne se règle que ses scripts.
+    private method scene(ed: Editor, a: Area, e: Entity) {
+        title(ed.ui, a, "Scène", Sign.Scene, Ink.Blue, Ink.Text.color());
+        for (let line in ["Ce qui n'est à aucun objet : les règles de la partie,", "le score, la musique. world().scene() la rend."]) { ed.ui.label(area(a.x, top, a.width, 18), line, SMALL, Ink.Pale.color()); top += 18; }
+        gap(6);
+        for (let rank, p in e.all().copy()) { part(ed, a, e, rank, p, null); }
     }
 
     // --- Un objet ---

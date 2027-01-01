@@ -103,6 +103,7 @@ class Search {
             let key = "${e.name}\n${if (let p = e.parent()) "dans ${p.name}" else "objet"}";
             if (let s = same[key]) { s.push(e); } else { same[key] = [e]; }
         }
+        if (!ed.doc.isTemplate()) { look(Found { name: "Scène", detail: "ses scripts", sign: Sign.Scene, ink: Ink.Blue, go: () => { ed.docks.show(Pane.Things); ed.chooseScene(); } }); }
         for (let key, s in same) {
             let k = lookOf(s[0]);
             let detail = key.substring(s[0].name.length + 1);
@@ -116,9 +117,9 @@ class Search {
                 go: () => { ed.fileList.reveal(f); if (isOpened) { ed.openFile(f); } else { ed.docks.show(Pane.Files); } } });
         }
         for (let s in settingsOf(ed)) { look(Found { name: s.name, detail: "réglage de ${s.title}", sign: s.sign, ink: s.ink, go: s.go }); }
-        if (ed.chosen().length > 0) {
-            for (let k in ed.guide.parts(false) + ed.guide.parts(true)) {
-                look(Found { name: titleOf(k.name), detail: "composant à ajouter à ${ed.chosen().last().name}", sign: Sign.Plus, ink: Ink.Good, go: () => ed.addPart(k.name) });
+        if (ed.edited().length > 0) {
+            for (let k in ed.guide.parts(false) + (if (ed.isSceneChosen()) [] else ed.guide.parts(true))) {
+                look(Found { name: titleOf(k.name), detail: "${if (k.isOurs) "composant" else "script"} à ajouter à ${if (ed.isSceneChosen()) "la scène" else ed.chosen().last().name}", sign: Sign.Plus, ink: Ink.Good, go: () => ed.addPart(k.name) });
             }
         }
         let best = all[0] + all[1] + all[2];

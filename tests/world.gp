@@ -236,7 +236,7 @@ test "une scène qui ne se lit pas dit où, et pourquoi" {
     check(refusal("scene 1\nentity 1 \"A\" {\n  Shape { tiling = Box }\n}").contains("ligne 3, Shape : « tiling »"));
     check(refusal("scene 1\nentity 1 \"A\" { position = 3 }").contains("ligne 2 : « position » est un point"));
     check(refusal("scene 1\nentity \"A\" { }").contains("il manque le numéro"));
-    check(refusal("scene 1\nShape { }").contains("ligne 2 : « Shape » n'est pas un objet"));
+    check(refusal("scene 1\nShape 3 { }").contains("ligne 2 : « Shape » n'est pas un objet"));
     check(refusal("scene 1\nentity 1 \"A\" { Rien { } }").contains("« Rien »"));
     var said = "";
     try { emptyWorld().know<Spin>("entity"); } catch (e: EngineError) { said = e.message; }

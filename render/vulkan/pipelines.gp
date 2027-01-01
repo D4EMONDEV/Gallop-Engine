@@ -6,7 +6,7 @@ import render.vulkan.memory;
 let CORNER_SIZE = 32;                       // un coin : sa place, vers où il regarde, et sa place sur l'image, en nombres de 4 octets
 let ITEM_SIZE = 112;                        // une forme : voir corner.glsl
 let BONES_SIZE = 32;                        // les quatre os qui tirent un coin, puis la force de chacun
-let SAMPLES = VK_SAMPLE_COUNT_4_BIT;        // chaque pixel est calculé en 4 points, pour des bords lisses
+let SAMPLES = 4;                            // en combien de points chaque pixel est d'habitude calculé, pour des bords lisses : 1, 2, 4 ou 8
 
 // `code` est ce que contient un fichier .spv.
 method(Handle) Card.shader(code: int[]) {
@@ -126,8 +126,8 @@ private method(VkPipelineColorBlendAttachmentState) blend() {
 enum Corners { Model, Bones, Nowhere }
 
 // Une façon de dessiner la scène. Pour les ombres, seules les distances comptent, et les shaders le savent par leur constante 0 ; `fragment` ne sert alors
-// qu'à trouver les trous d'une image.
-method(Handle) Card.drawing(vertex: Handle, fragment: Handle?, forms: Handle, from: Corners, isShadow: bool) {
+// qu'à trouver les trous d'une image. `samples` : en combien de points se calcule un pixel de la scène.
+method(Handle) Card.drawing(vertex: Handle, fragment: Handle?, forms: Handle, from: Corners, isShadow: bool, samples: int) {
     let place = stage(VK_SHADER_STAGE_VERTEX_BIT, vertex);
     place.pSpecializationInfo = VkSpecializationInfo { pMapEntries: [VkSpecializationMapEntry { constantID: 0, size: 4 }], pData: [if (isShadow) 1 else 0, 0, 0, 0] };
     let stages = [place];
@@ -154,7 +154,7 @@ method(Handle) Card.drawing(vertex: Handle, fragment: Handle?, forms: Handle, fr
         pInputAssemblyState: VkPipelineInputAssemblyStateCreateInfo { topology: VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST },
         pViewportState: VkPipelineViewportStateCreateInfo { viewportCount: 1, scissorCount: 1 },
         pRasterizationState: VkPipelineRasterizationStateCreateInfo { lineWidth: 1 },
-        pMultisampleState: VkPipelineMultisampleStateCreateInfo { rasterizationSamples: if (isShadow) VK_SAMPLE_COUNT_1_BIT else SAMPLES },
+        pMultisampleState: VkPipelineMultisampleStateCreateInfo { rasterizationSamples: if (isShadow) VK_SAMPLE_COUNT_1_BIT else samples },
         // Pour les ombres, 1 est loin ; pour la scène, c'est 0 : les distances y sont plus précises.
         pDepthStencilState: VkPipelineDepthStencilStateCreateInfo { depthTestEnable: true, depthWriteEnable: true,
             depthCompareOp: if (isShadow) VK_COMPARE_OP_LESS else VK_COMPARE_OP_GREATER, maxDepthBounds: 1 },
@@ -166,7 +166,7 @@ method(Handle) Card.drawing(vertex: Handle, fragment: Handle?, forms: Handle, fr
 
 // Une façon de dessiner des particules : chacune est un carré, que le shader place d'après `size` octets. Sa couleur est déjà multipliée par son opacité : elle
 // peut ainsi cacher ce qui est derrière, s'y ajouter, ou un peu des deux. Ce qui est devant la cache, mais elle ne cache pas les suivantes.
-method(Handle) Card.specks(vertex: Handle, fragment: Handle, forms: Handle, size: int) {
+method(Handle) Card.specks(vertex: Handle, fragment: Handle, forms: Handle, size: int, samples: int) {
     let mixed = blend();
     mixed.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
     return finished(this, VkGraphicsPipelineCreateInfo {
@@ -179,7 +179,7 @@ method(Handle) Card.specks(vertex: Handle, fragment: Handle, forms: Handle, size
         pInputAssemblyState: VkPipelineInputAssemblyStateCreateInfo { topology: VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP },
         pViewportState: VkPipelineViewportStateCreateInfo { viewportCount: 1, scissorCount: 1 },
         pRasterizationState: VkPipelineRasterizationStateCreateInfo { lineWidth: 1 },
-        pMultisampleState: VkPipelineMultisampleStateCreateInfo { rasterizationSamples: SAMPLES },
+        pMultisampleState: VkPipelineMultisampleStateCreateInfo { rasterizationSamples: samples },
         pDepthStencilState: VkPipelineDepthStencilStateCreateInfo { depthTestEnable: true, depthCompareOp: VK_COMPARE_OP_GREATER, maxDepthBounds: 1 },
         pColorBlendState: VkPipelineColorBlendStateCreateInfo { pAttachments: [mixed] },
         pDynamicState: VkPipelineDynamicStateCreateInfo { pDynamicStates: [VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR] },

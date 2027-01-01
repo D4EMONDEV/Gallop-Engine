@@ -51,6 +51,7 @@ class Guide {
     // Retient les composants du moteur.
     method readEngine() {
         read("scene.gp", readFile(inside("../scene.gp"))!, true);
+        read("settings.gp", readFile(inside("../settings.gp"))!, true);
         read("physics.gp", readFile(inside("../physics.gp"))!, true);
         read("vehicle.gp", readFile(inside("../vehicle.gp"))!, true);
         read("audio.gp", readFile(inside("../audio.gp"))!, true);

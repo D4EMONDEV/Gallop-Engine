@@ -22,6 +22,7 @@ import editor.journal;
 import editor.known;
 import editor.look;
 import editor.meter;
+import editor.options;
 import editor.panels;
 import editor.play;
 import editor.project;
@@ -39,8 +40,30 @@ import platform.wire;
 import runtime.aim;
 import runtime.kinds;
 import scene;
+import settings;
 import vehicle;
 import widgets;
+
+let NEW_SCRIPT = "Nouveau script...";
+
+// « règles du jeu » devient ReglesDuJeu : une classe, et un fichier, sans accent ni espace.
+private method(string) classNameOf(text: string) {
+    var name = "";
+    for (let word in text.split(" ")) {
+        var isFirst = true;
+        for (let c in word) {
+            let p = plain("${c}");
+            if (!p.all(x => isLetter(x)) || name == "" && c >= '0' && c <= '9') { continue; }
+            name += if (isFirst || "${c}" != "${c}".toLower()) p.toUpper() else p;
+            isFirst = false;
+        }
+    }
+    return name;
+}
+
+test "un nom de script se lit comme une classe" {
+    check(classNameOf("door") == "Door" && classNameOf("règles du jeu") == "ReglesDuJeu" && classNameOf("GoalKeeper") == "GoalKeeper" && classNameOf("2 niveau 3 !") == "Niveau3");
+}
 
 private let CHECK = 0.5;                    // tous les combien regarder si une source a changé, en secondes
 private let RESCUE = 20;                    // et mettre à l'abri ce qui n'est pas enregistré
@@ -87,6 +110,8 @@ class Editor {
     var discard: (string) => bool = path => moveToTrash(path);                      // et mettre un fichier à la corbeille
     let docks: Docks = Docks { };
     var files: string[] = [];               // ceux du projet
+    var options: ProjectSettings = ProjectSettings { };     // ses réglages : projet.blocks
+    private var optionsText: string? = null;                // tel qu'on l'a lu
     var isPaused: bool = false;
     let faults: Faults = Faults { };        // les erreurs de la dernière construction, ou de la dernière partie
     private let meter: Meter = Meter { };
@@ -134,6 +159,18 @@ class Editor {
         stage.view.files.folder = folder;
         learn();
         known.prepare(w, folder);
+        takeOptions();
+    }
+
+    // Relit projet.blocks : les scènes se montrent comme le jeu les montrera.
+    private method takeOptions() {
+        optionsText = readFile(folder + PROJECT_FILE);
+        try { options = optionsOf(folder); } catch (e: EngineError) { note(e.message, true); }
+        for (let d in docs) { d.world.graphics = options.graphics; }
+    }
+    method keepOptions(s: ProjectSettings) {
+        try { saveProject(folder + PROJECT_FILE, s); } catch (e: EngineError) { note(e.message, true); return; }
+        takeOptions();
     }
 
     // Relit ce que les sources, et le jeu construit, disent des composants.
@@ -164,7 +201,7 @@ class Editor {
     method(bool) isChosen(e: Entity) { return doc.chosen.contains(e.id); }
     method(Entity[]) chosen() {
         let all: Entity[] = [];
-        for (let id in doc.chosen) { if (let e = world.find(id)) { if (!e.isGone) { all.push(e); } } }
+        for (let id in doc.chosen) { if (let e = world.find(id)) { if (!e.isGone && !e.isScene()) { all.push(e); } } }
         return all;
     }
 
@@ -178,12 +215,21 @@ class Editor {
     method choose(e: Entity?, isMore: bool) {
         inspector.isSun = false;
         if (e == null) { if (!isMore) { doc.chosen = []; } return; }
+        if (e.isScene()) { chooseScene(); return; }
+        if (isSceneChosen()) { doc.chosen = []; }               // la scène ne se choisit que seule
         if (!isMore) { doc.chosen = [e.id]; }
         else if (let i = doc.chosen.indexOf(e.id)) { doc.chosen.removeAt(i); }
         else { doc.chosen.push(e.id); }
         things.unfold(e);
     }
     method chooseAll() { doc.chosen = world.all().map(e => e.id); }
+
+    // La scène elle-même, pour ses scripts : ce n'est pas un objet, et rien ne la déplace, ne la copie ni ne l'efface.
+    method chooseScene() { inspector.isSun = false; doc.chosen = [0]; }
+    method(bool) isSceneChosen() { return doc.chosen == [0]; }
+
+    // Ce que montrent les réglages : les objets choisis, ou la scène.
+    method(Entity[]) edited() { return if (isSceneChosen()) [world.scene()] else chosen(); }
 
     // Ni un objet, ni le ciel : le soleil.
     method chooseSun() { doc.chosen = []; inspector.isSun = true; }
@@ -218,7 +264,7 @@ class Editor {
     // Change les objets choisis, sans le retenir : le changement a déjà commencé.
     method nudge(action: () => void) {
         doc.edits++;
-        if (let p = play) { p.change(chosen(), action); } else { action(); }
+        if (let p = play) { p.change(edited(), action); } else { action(); }
     }
 
     // Retient la scène telle qu'elle est : un changement commence.
@@ -483,6 +529,14 @@ class Editor {
         } catch (e: EngineError) { note(e.message, true); }
     }
 
+    // Le nom du jeu, sa première scène, sa fenêtre, ses images.
+    method askOptions() {
+        let box = SettingsBox(this);
+        let wide = min(900, ui.width - 20);
+        let tall = min(700, ui.height - 20);
+        ui.open(area((ui.width - wide) / 2, (ui.height - tall) / 2, wide, tall), true, a => box.draw(this, a));
+    }
+
     // Un exemplaire de cet objet modèle, posé sur ce que l'on montre ; ou toute une scène, dont le sol reste à sa hauteur.
     private method addCopy(file: string, parent: Entity?, at: Vec3?) {
         change("Ajouter « ${baseOf(file)} »", "", () => {
@@ -587,14 +641,14 @@ class Editor {
         doc.chosen = doc.chosen.filter(id => world.find(id) != null);
     }
 
-    // Ajoute ce composant à tous les objets choisis.
-    method addPart(kind: string) { change("Ajouter « ${titleOf(kind)} »", "", () => { for (let e in chosen()) { e.add(newPart(kind)); } }); }
+    // Ajoute ce composant à tous les objets choisis, ou à la scène.
+    method addPart(kind: string) { change("Ajouter « ${titleOf(kind)} »", "", () => { for (let e in edited()) { e.add(newPart(kind)); } }); }
 
     // --- Relier des objets ---
 
     // Fait choisir un objet de la scène : n'importe lequel, ou l'un de ceux qui ont ce composant.
     method askEntity(kind: string, pick: (Entity) => void) {
-        let all = world.all().filter(e => Inspector.isFit(this, e, kind)).map(e => entityFound(e, e.name, () => pick(e)));
+        let all = ((if (kind == "Entity") [] else [world.scene()]) + world.all()).filter(e => Inspector.isFit(this, e, kind)).map(e => entityFound(e, e.name, () => pick(e)));
         if (all.length == 0) { note("Aucun objet de la scène n'a de ${titleOf(kind)}", true); return; }
         bar.pick(this, if (kind == "Entity") "Un objet de la scène" else "Un objet qui a ${titleOf(kind)}", all);
     }
@@ -602,7 +656,7 @@ class Editor {
     // Fait choisir ce qu'un signal demande : une méthode d'un composant de la scène, ou de cet objet seul. `type` : ce que le signal apporte.
     method askAct(type: string, only: Entity?, pick: (string) => void) {
         let all: Found[] = [];
-        for (let e in if (let o = only) [o] else world.all()) {
+        for (let e in if (let o = only) [o] else [world.scene()] + world.all()) {
             let isTold: bool[string] = [];
             for (let p in e.all()) {
                 let kind = world.kindOf(p);
@@ -627,14 +681,15 @@ class Editor {
 
     // --- Demander ---
 
-    // Un composant à ajouter : ceux du jeu d'abord.
-    method askPart(a: Area, pick: (string) => void) {
+    // Un composant à ajouter à ce qui est choisi : d'abord un script, qu'il soit neuf ou déjà dans le jeu, puis ceux du moteur. Ceux qui sont quelque part ne
+    // servent à rien à une scène.
+    method askPart(a: Area) {
         let own = guide.parts(false).map(k => k.name);
         let ours = guide.parts(true).map(k => k.name);
         let flat = ours.filter(k => guide.isOf(k, "Widget"));
-        let all = own + (if (own.length > 0) [""] else []) + ours.filter(k => !flat.contains(k)) + [""] + flat + ["", "Nouveau composant..."];
-        ui.menu(a.x, a.bottom() + 2, a.width, all.map(k => if (k == "" || k.endsWith("...")) k else titleOf(k)), -1, i => {
-            if (all[i].endsWith("...")) { askNewPart(); } else { pick(all[i]); }
+        let all = [NEW_SCRIPT] + own + [""] + (if (isSceneChosen()) ["AudioSource"] else ours.filter(k => !flat.contains(k)) + [""] + flat);
+        ui.menu(a.x, a.bottom() + 2, a.width, all.map(k => Item { name: if (k == "" || k == NEW_SCRIPT) k else titleOf(k), sign: if (k == NEW_SCRIPT) Sign.Plus else null }), i => {
+            if (all[i] == NEW_SCRIPT) { askNewPart(true); } else { addPart(all[i]); }
         });
     }
 
@@ -683,26 +738,46 @@ class Editor {
         ui.focus("ask");
     }
 
-    method askNewPart() {
-        askName("Un nouveau composant : une classe, dans un fichier à elle", "Door, Enemy...", "", "Créer", s => {
-            var name = "";
-            for (let word in s.split(" ")) { for (let i, c in word) { if (isLetter(c)) { name += if (i == 0) c.toUpper() else c; } } }
+    // Un script : une classe de composants que le jeu écrit. `isGiven` : les objets choisis, ou la scène, l'ont aussitôt.
+    method askNewPart(isGiven: bool) {
+        let isForScene = isGiven && isSceneChosen();
+        let to = if (isGiven && !isRunning()) edited().map(e => e.id) else [];
+        let who = if (isForScene) "la scène" else if (to.length == 1) "« ${edited()[0].name} »" else "${to.length} objets";
+        askName(if (to.length > 0) "Un nouveau script, pour ${who}" else "Un nouveau script : une classe, dans un fichier à elle", if (isForScene) "Rules, Score..." else "Door, Enemy...", "", "Créer", s => {
+            let name = classNameOf(s);
             let file = name.toLower() + ".gp";
             if (name == "" || fileExists(folder + file) || guide.kinds[name] != null) { note("« ${s} » existe déjà, ou ne peut pas nommer une classe", true); return; }
-            writeFile(folder + file, """
+            writeFile(folder + file, if (isForScene) """
                 import engine;
 
-                // Ce que fait ce composant : l'éditeur montre ce commentaire.
+                // Ce que fait ce script : l'éditeur montre ce commentaire.
+                class ${name} extends Component {
+                    var duration: double = 60;              // en secondes
+
+                    // Une fois, quand la scène commence.
+                    override method start() {
+                        say("C'est parti !");
+                        after(duration, () => say("Terminé"));
+                    }
+                }
+
+                """ else """
+                import engine;
+
+                // Ce que fait ce script : l'éditeur montre ce commentaire.
                 class ${name} extends Component {
                     var speed: double = 90;                 // en degrés par seconde
 
+                    // À chaque pas du jeu, soixante fois par seconde.
                     override method update(seconds: double) {
                         entity().rotation.y += speed * seconds;
                     }
                 }
 
                 """);
-            note("${file} est prêt. Le jeu se reconstruit dès que tu l'enregistres.", false);
+            learn();
+            if (to.length > 0) { change("Ajouter « ${titleOf(name)} »", "", () => { for (let id in to) { world.find(id)?.add(newPart(name)); } }); }
+            note("${file} est prêt${if (to.length > 0) ", et ${who} ${if (to.length > 1) "l'ont" else "l'a"} déjà" else ""}. Le jeu se reconstruit dès que tu l'enregistres.", false);
             edit(file, 1);
         });
     }
@@ -750,6 +825,14 @@ class Editor {
         stage.isGame = world.every<Camera>().length > 0 || world.every<Widget>().length > 0;
         if (!stage.isGame) { note("Aucun objet n'a de caméra (Camera) : le jeu se voit par la caméra de l'éditeur", false); }
         stage.isInHand = stage.isGame;
+    }
+
+    // Joue comme le fera le joueur : par la première scène du projet.
+    method launchFirst() {
+        let first = options.scene;
+        if (first == "") { note("Ce projet n'a pas de première scène : choisis-la ici", false); askOptions(); return; }
+        openDoc(first);
+        if (doc.path == first) { launch(); }
     }
 
     // Joue en le suivant pas à pas, qu'il y ait des points d'arrêt ou non.
@@ -906,6 +989,7 @@ class Editor {
     private method(Doc) blank(file: string) {
         let w = newWorld(screen.input);
         known.prepare(w, folder);
+        w.graphics = options.graphics;
         return Doc(w, file);
     }
 
@@ -1055,6 +1139,7 @@ class Editor {
         if (clock() < filesAt) { return; }
         filesAt = clock() + CHECK;
         files = filesOf(folder);
+        if (readFile(folder + PROJECT_FILE) != optionsText) { takeOptions(); }
         let now = datesNow();
         if (now == dates) { return; }
         codes.server.moved(sources());
@@ -1234,6 +1319,7 @@ class Editor {
         else if (isModel(f)) { addModel(f, null, null); }
         else if (isSound(f)) { hear(f); }
         else if (f == CONTROLS_FILE) { askControls(); }
+        else if (f == PROJECT_FILE) { askOptions(); }
         else if (isCode(f) || isPlainText(f)) { codes.open(this, f, 0); }
         else { reach(folder + f); }
     }
@@ -1241,6 +1327,7 @@ class Editor {
     // Pose ce fichier là où est la souris, ou sur cet objet : un modèle dans la scène, une image sur une forme, les composants d'un code sur un objet.
     method dropFile(f: string, on: Entity?) {
         let e = on ?? stage.under(this);
+        if (on?.isScene() ?? false) { giveScene(f); return; }
         if (isTemplate(f) || isScene(f) || isModel(f) || isSound(f)) {
             let at = if (on == null) stage.touched(this) else null;
             if (isTemplate(f) || isScene(f)) { addCopy(f, on, at); } else if (isModel(f)) { addModel(f, on, at); } else { addSound(f, on, at); }
@@ -1254,6 +1341,17 @@ class Editor {
             choose(e, false);
             change("Ajouter « ${kinds.join(", ")} »", "", () => { for (let k in kinds) { e.add(newPart(k)); } });
         }
+    }
+
+    // Un fichier que l'on lâche sur la scène elle-même : un script, ou une musique.
+    private method giveScene(f: string) {
+        let kinds = guide.parts(false).filter(k => k.file == f).map(k => k.name);
+        if (!isSound(f) && kinds.length == 0) { note("La scène ne prend que des scripts et des sons", true); return; }
+        chooseScene();
+        change(if (isSound(f)) "Ajouter un son" else "Ajouter « ${kinds.join(", ")} »", "", () => {
+            for (let k in kinds) { world.scene().add(newPart(k)); }
+            if (isSound(f)) { world.scene().add(AudioSource { file: f }); }
+        });
     }
 
     // Ce que l'on peut faire de ce fichier.
@@ -1279,14 +1377,14 @@ class Editor {
     }
     // De même, dans le vide.
     method askFiles(x: double, y: double) {
-        ui.menu(x, y, 200, [Item { name: "Nouvelle scène...", sign: Sign.Scene }, Item { name: "Nouveau code...", sign: Sign.Code }, Item { name: "" }, Item { name: "Ouvrir le dossier", sign: Sign.Folder }],
-            i => { if (i == 0) { newScene(); } else if (i == 1) { askNewPart(); } else { openFolder(); } });
+        ui.menu(x, y, 200, [Item { name: "Nouvelle scène...", sign: Sign.Scene }, Item { name: NEW_SCRIPT, sign: Sign.Code }, Item { name: "" }, Item { name: "Ouvrir le dossier", sign: Sign.Folder }],
+            i => { if (i == 0) { newScene(); } else if (i == 1) { askNewPart(false); } else { openFolder(); } });
     }
 
     // Les scènes, les modèles et les codes qui parlent de ce fichier.
     private method(string[]) usersOf(f: string) {
         let word = if (isCode(f)) "import ${moduleOf(f)};" else "\"${f}\"";
-        return files.filter(o => o != f && o != "components.gp" && (isScene(o) || isTemplate(o) || isCode(o)) && (readFile(folder + o) ?? "").contains(word));
+        return files.filter(o => o != f && o != "components.gp" && (isScene(o) || isTemplate(o) || isCode(o) || o == PROJECT_FILE) && (readFile(folder + o) ?? "").contains(word));
     }
     private static method(string) moduleOf(f: string) { return f.substring(0, f.length - 3).replace("/", "."); }
 
@@ -1310,6 +1408,7 @@ class Editor {
         let new = if (isCode(to)) "import ${moduleOf(to)};" else "\"${to}\"";
         for (let u in users) { writeFile(folder + u, readFile(folder + u)!.replace(word, new)); }
         for (let d in docs) { d.follow(f, to); }
+        takeOptions();
         codes.follow(f, to);
         filesAt = 0;
         fileList.reveal(to);

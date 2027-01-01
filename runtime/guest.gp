@@ -14,6 +14,7 @@ import runtime.link;
 import runtime.play;
 import runtime.view;
 import scene;
+import settings;
 
 class Guest {
     private let world: World;
@@ -32,6 +33,7 @@ class Guest {
         let w = newWorld(input, v.files);
         world = w;
         know(w);
+        w.use(readProject(PROJECT_FILE));
         w.load(scene);
         follower = Follower(w);             // l'éditeur part de la même scène
         w.begin();

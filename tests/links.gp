@@ -396,8 +396,106 @@ test "une scène posée se règle à part, et peut apprendre ses réglages à l'
     let file = readFile(w.folder + "scenes/rue.scene")!;
     check(file.startsWith("scene 1") && file.contains("sunHeight = 5") && file.contains("speed = 9") && !file.contains("rue"));
     check(!w.isDifferent(n) && w.tops()[0].children()[0].get<Door>()!.speed == 9 && w.tops()[0].children()[0].position == vec(0, 0, 4));
-    n.add(Door { });
-    try { w.teach(n); check(false); } catch (e: EngineError) { check(e.message.contains("une scène n'a ni taille ni composants")); }
+    n.scale = vec(2, 2, 2);
+    try { w.teach(n); check(false); } catch (e: EngineError) { check(e.message.contains("une scène n'a pas de taille")); }
+}
+
+// --- Les composants d'une scène ---
+
+// Les règles d'une partie : ce qui n'est à aucun objet.
+class Rules extends Component {
+    var goal: int = 3;
+    var door: Door? = null;
+    var order: string = "";
+    var steps: int = 0;
+    var heard: string = "";
+    override method start() { for (let d in world().every<Door>()) { order += d.entity().name; } door?.opened.connect(() => win()); }
+    override method update(seconds: double) { steps++; }
+    method win() { heard += "gagné "; }
+}
+private method(World) game(folder: string) {
+    let w = house(folder);
+    w.know<Rules>("Rules");
+    w.link<Rules, Door>("door", p => p.door, (p, x) => { p.door = x; });
+    w.act<Rules>("win", p => p.win());
+    return w;
+}
+private let MATCH = """
+    scene 1
+    sky { }
+
+    Rules {
+        goal = 5
+
+        door { entity = 1 }
+    }
+
+    entity 1 "Porte" {
+        Door {
+            pushed {
+                calls = ["0 Rules.win"]
+            }
+        }
+    }
+
+    """;
+
+test "une scène a ses propres composants, qui jouent avant ceux de ses objets et s'enregistrent avec elle" {
+    let w = game("");
+    w.fromText(MATCH);
+    check(w.toText() == MATCH && w.all().length == 1 && w.tops().length == 1 && w.find("Scène") == null);
+    let r = w.scene().get<Rules>()!;
+    check(w.components()[0] == r && w.every<Rules>() == [r] && w.find(0) == w.scene() && r.entity().isScene() && !w.all()[0].isScene());
+    step(w);
+    let d = w.find("Porte")!.get<Door>()!;
+    check(r.goal == 5 && r.steps == 1 && r.order == "Porte" && r.door == d);
+    d.open();                                   // par le code,
+    d.pushed.send(1);                           // et par ce que dit la scène
+    check(r.heard == "gagné gagné ");
+    // Ce qu'un de ses composants ajoute est un objet comme les autres, que personne ne porte.
+    let e = r.entity().addChild("Neuf", vec(1, 0, 0));
+    check(w.all().length == 2 && e.parent() == null && e.pose().place == vec(1, 0, 0));
+    try { r.entity().remove(); check(false); } catch (e: EngineError) { check(e.message.contains("loadScene")); }
+    d.entity().remove();
+    step(w);
+    check(r.door == null && r.isPlaying());
+    // Une autre scène a les siens, ou n'en a pas.
+    w.fromText("scene 1");
+    check(w.scene().all().length == 0 && !r.isThere() && w.components().length == 0);
+}
+
+test "une faute dans une scène se dit, même là où pourrait être un de ses composants" {
+    let w = game("");
+    for (let text in ["scene 1\nentitty 4 \"Porte\" { }", "scene 1\npiece 4 { }"]) {
+        try { w.fromText(text); check(false); } catch (e: EngineError) { check(e.message.contains("n'est pas un objet")); }
+    }
+    try { w.fromText("scene 1\nRulez { }"); check(false); } catch (e: EngineError) { check(e.message.contains("un composant « Rulez » inconnu")); }
+    let folder = createTempFolder()! + "/";
+    writeFile(folder + "a.prefab", "prefab 1\nRules { }\nentity 1 \"A\" { }");
+    try { game(folder).instantiate("a.prefab", vec(0, 0, 0)); check(false); } catch (e: EngineError) { check(e.message.contains("« Rules » n'est pas un objet")); }
+}
+
+test "une scène posée dans une autre y vient avec ses composants" {
+    let folder = createTempFolder()! + "/";
+    createFolder(folder + "scenes");
+    writeFile(folder + "scenes/match.scene", MATCH);
+    let w = game(folder);
+    w.add("Ici", vec(0, 0, 0));
+    let a = w.instantiate("scenes/match.scene", vec(10, 0, 0));
+    check(w.scene().all().length == 0 && a.all().length == 1 && !a.isScene());
+    step(w);
+    let d = a.children()[0].get<Door>()!;
+    let r = a.get<Rules>()!;
+    check(r.goal == 5 && r.door == d);
+    d.pushed.send(1);
+    check(r.heard == "gagné ");
+    r.goal = 8;
+    r.heard = "";
+    r.order = "";
+    r.steps = 0;
+    let n = w.teach(a);
+    let text = readFile(folder + "scenes/match.scene")!;
+    check(text == MATCH.replace("goal = 5", "goal = 8") && !w.isDifferent(n));
 }
 
 test "une scène ne se contient pas elle-même" {

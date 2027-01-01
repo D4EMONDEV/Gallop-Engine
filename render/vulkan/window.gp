@@ -36,6 +36,7 @@ class Chain {
     let format: int;
     let width: int;
     let height: int;
+    let isUncapped: bool;                   // elle n'attend pas l'écran
     let images: int[];
     let views: int[];
     let ready: int[];                       // pour chacune, le signal qu'elle est dessinée
@@ -44,6 +45,7 @@ class Chain {
     // que celle-ci remplace, ou 0.
     constructor(surface: Surface, old: int, width: int, height: int, isUncapped: bool) {
         this.surface = surface;
+        this.isUncapped = isUncapped;
         let d = surface.card.device;
         let can = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(d.card, surface.code);
         let now = can.currentExtent;

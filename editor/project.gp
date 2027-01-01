@@ -10,6 +10,7 @@ import platform.input;
 import platform.system;
 import runtime.kinds;
 import scene;
+import settings;
 
 private let WRITTEN = "// Écrit par Gallop Engine à chaque lancement : inutile de le changer.\n";
 
@@ -56,6 +57,7 @@ method createProject(folder: string) {
     var name = "";
     for (let c in nameOf(folder).toLower()) { name += if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') "${c}" else "-"; }
     let write = (file: string, text: string) => { if (!writeFile(folder + "/" + file, text)) { throw EngineError { message: "impossible d'écrire « ${folder}/${file} »" }; } };
+    saveProject(folder + "/" + PROJECT_FILE, ProjectSettings { name: nameOf(folder), scene: "scenes/depart.scene" });
     write("gallop.toml", "name = \"${name}\"\nversion = \"0.1.0\"\n\n[packages]\nengine = { path = \"${s.engine}\" }\n");
     write(".gitignore", "/${name}\n/main\n/*.exe\n/packages/\n/.engine/\n/captures/\n");
     write("main.gp", """
@@ -63,7 +65,7 @@ method createProject(folder: string) {
         import engine.runtime;
         import components;
 
-        method(int) main(args: string[]) { return runGame("${nameOf(folder)}", "scenes/depart.scene", args, w => know(w)); }
+        method(int) main(args: string[]) { return runGame(args, w => know(w)); }
 
         """);
     write("spin.gp", """
@@ -87,6 +89,18 @@ method createProject(folder: string) {
     // Les paquets du moteur, qui les a déjà : la première construction n'attend pas le registre, et se passe d'Internet.
     if (copyFolder(s.engine + "/packages", folder + "/packages")) { copyFile(s.engine + "/gallop.lock", folder + "/gallop.lock"); }
     if (onWindows()) { copyFile(s.engine + "/SDL3.dll", folder + "/SDL3.dll"); }        // pour lancer ce jeu sans l'éditeur
+}
+
+// Les réglages de ce projet. Un jeu d'avant projet.blocks a son nom et sa première scène dans main.gp : ils sont repris là. `folder` finit par un /.
+method(ProjectSettings) optionsOf(folder: string) {
+    var s = readProject(folder + PROJECT_FILE);
+    let text = readFile(folder + "main.gp") ?? "";
+    let at = text.indexOf("runGame(\"") ?? return s;
+    let words = text.substring(at, text.length).split("\"");
+    if (words.length < 5 || words[2].trim() != ",") { return s; }
+    if (s.name == "") { s.name = words[1]; }
+    if (s.scene == "") { s.scene = words[3]; }
+    return s;
 }
 
 // De quoi commencer : un sol, un cube qui tourne, et un joueur.
@@ -183,5 +197,7 @@ method openIn(ed: Editor) {
     if (ed.hasScene()) { return; }
     let scenes = (listFolder(ed.folder + "scenes") ?? []).filter(f => f.endsWith(".scene"));
     scenes.sort();
-    if (scenes.length > 0) { ed.openDoc("scenes/" + (if (scenes.contains("depart.scene")) "depart.scene" else scenes[0])); }
+    let first = ed.options.scene;
+    if (first != "" && fileExists(ed.folder + first)) { ed.openDoc(first); }
+    else if (scenes.length > 0) { ed.openDoc("scenes/" + scenes[0]); }
 }

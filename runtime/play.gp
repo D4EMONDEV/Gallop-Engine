@@ -6,14 +6,15 @@ import scene;
 import ui;
 import widgets;
 
-let STEP = 1.0 / 60;                        // un pas de jeu n'est jamais plus long, même quand l'ordinateur peine
+let STEP = 1.0 / 60;                        // le pas de jeu habituel : il n'est jamais plus long, même quand l'ordinateur peine
 
 // Fait avancer un monde de ce temps, par petits pas.
 method advance(world: World, seconds: double) {
     world.begin();
+    let most = 1.0 / max(10, min(world.ticksPerSecond, 1000));
     var left = seconds;
     while (left > 1e-9) {
-        let step = min(left, STEP);
+        let step = min(left, most);
         world.update(step);
         left -= step;
         world.input.forget();               // ce que l'on vient d'enfoncer ne compte que pour le premier pas

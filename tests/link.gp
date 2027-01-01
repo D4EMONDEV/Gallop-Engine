@@ -1,4 +1,5 @@
 // Un monde suivi depuis un autre programme : le reflet dit toujours la même chose que lui.
+import audio;
 import core;
 import maths.space;
 import platform.input;
@@ -39,6 +40,28 @@ test "le reflet suit les objets qui arrivent, s'en vont et changent de porteur" 
     w.put(a, w.find("C"), 0);                       // il emporte ceux qu'il porte
     check(same());
     check(there.look(true).isEmpty());
+}
+
+test "le reflet suit aussi les composants de la scène elle-même" {
+    let w = newWorld(Input { });
+    w.add("A", vec(0, 0, 0));
+    w.scene().add(AudioSource { volume: 0.5 });
+    let s = shadowOf(w);
+    let there = Follower(w);
+    let here = Follower(s);
+    let same = () => { here.apply(sent(there.look(true))); return s.toText() == w.toText(); };
+    check(there.look(true).isEmpty() && s.scene().get<AudioSource>()!.volume == 0.5);
+    w.scene().add(AudioSource { pitch: 2 });
+    check(same() && s.scene().all().length == 2);
+    w.scene().replace(0, null);
+    check(same() && s.scene().get<AudioSource>()!.pitch == 2);
+    // Ce que l'éditeur y règle arrive dans le jeu.
+    let before = stateOf(s, s.scene(), true);
+    s.scene().get<AudioSource>()!.pitch = 3;
+    applyChange(w, there.find(0)!, changeOf(before, stateOf(s, s.scene(), true))!);
+    check(w.scene().get<AudioSource>()!.pitch == 3);
+    w.fromText("scene 1");
+    check(same() && s.scene().all().length == 0 && s.all().length == 0);
 }
 
 test "une autre scène remplace tout, même avec les mêmes numéros" {

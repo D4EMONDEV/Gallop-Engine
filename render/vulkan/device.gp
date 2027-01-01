@@ -40,6 +40,7 @@ class Card {
     let canSmooth: bool;                    // une image vue de biais reste nette
     let name: string;
     let largest: int;                       // le plus grand côté d'une image
+    private let counts: int;                // en combien de points elle sait calculer un pixel
     var sends: int = 0;                     // combien de fois elle a reçu des ordres
     private let kinds: VkMemoryType[];
     private let pool: Handle;
@@ -59,6 +60,7 @@ class Card {
         let about = vkGetPhysicalDeviceProperties(best);
         name = about.deviceName;
         largest = about.limits.maxImageDimension2D;
+        counts = about.limits.framebufferColorSampleCounts & about.limits.framebufferDepthSampleCounts & about.limits.sampledImageDepthSampleCounts;
         let can = vkGetPhysicalDeviceFeatures(best);
         can.robustBufferAccess = false;     // surveiller chaque lecture serait plus lent
         canSmooth = can.samplerAnisotropy;
@@ -86,6 +88,13 @@ class Card {
             }
         }
         throw EngineError { message: "la carte graphique n'a pas la mémoire qu'il faut" };
+    }
+
+    // Autant de points par pixel, ou moins si elle ne sait pas : 1, 2, 4 ou 8.
+    method(int) samples(wanted: int) {
+        var n = wanted;
+        while (n > 1 && (counts & n) == 0) { n /= 2; }
+        return max(n, 1);
     }
 
     // Attend qu'elle n'ait plus rien à faire.

@@ -145,12 +145,12 @@ test "demander un nom : créer, ou renoncer" {
         check(r.journal().contains("ne peut pas nommer un fichier") && r.ed.docs.length == 1);
         r.tap("tab Fichiers");
         let file = r.folder + "/door.gp";
-        r.tap("Nouveau code");
+        r.tap("Nouveau script");
         check(r.ed.ui.hasPopup());
         r.type("door");
         r.tap("Annuler");
         check(!r.ed.ui.hasPopup() && !fileExists(file));
-        r.tap("Nouveau code");
+        r.tap("Nouveau script");
         r.type("door");
         r.key(13);
         check(!r.ed.ui.hasPopup() && (readFile(file) ?? "").contains("class Door extends Component"));

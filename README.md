@@ -21,7 +21,7 @@ ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyr
 Ce que l'on a ouvert est au milieu, scènes, modèles et codes, chacun dans son onglet. Des panneaux l'entourent : les objets, les réglages, les fichiers, le journal, les erreurs et les mesures. **On les range comme on veut** : on tire un onglet
 vers un autre côté, on tire un bord pour agrandir, un clic droit sur l'onglet le ferme, et le menu Affichage le rouvre ou remet tout en place. Chaque jeu retrouve les siens comme on les a laissés.
 
-- **Les objets.** De petits signes disent de quoi chacun est fait ; un clic sur l'un d'eux mène à ce composant. Le soleil et le ciel ont leur ligne, en haut.
+- **Les objets.** De petits signes disent de quoi chacun est fait ; un clic sur l'un d'eux mène à ce composant. La scène elle-même, le soleil et le ciel ont leur ligne, en haut.
 - **Les réglages.** Un bloc par composant, avec un curseur quand un nombre a des bornes, et seulement ce qui sert : la rugosité ne se montre pas pour une matière mate. Un champ qui attend un autre objet se choisit dans une liste, ou se tire
   depuis celle des objets ; un signal se branche de même : voir [Relier les objets](#relier-les-objets).
 - **Les fichiers.** Chaque modèle, chaque scène et chaque image se voit tel qu'il est. Un double clic l'ouvre ; tiré dans la scène, un modèle ou une autre scène s'y pose, et une image se colle sur l'objet qu'elle touche. Renommer un fichier corrige les
@@ -59,6 +59,13 @@ Un modèle peut en contenir d'autres, mais pas lui-même. S'il manque, l'exempla
 
 **Une scène se pose dans une autre** de la même façon : une tribune, une maison meublée, un coin de forêt. On la tire depuis les fichiers, autant de fois que l'on veut, et elle se règle, s'ouvre et se met à jour comme un modèle. Son ciel ne
 compte pas : c'est celui de la scène où elle est posée.
+
+### Les réglages du projet
+
+« Projet, Réglages du projet » ouvre une fenêtre où tout est expliqué : le nom du jeu, son icône et sa version, **la scène par laquelle il commence**, la taille de sa fenêtre et le plein écran, le lissage des bords (aucun, FXAA, MSAA 2x, 4x ou 8x),
+les ombres, le halo, la finesse de la 3D, l'attente de l'écran et le nombre d'images par seconde, la pesanteur, les pas de la physique et le volume. La scène ouverte les montre aussitôt. Tout est dans `projet.blocks`, à côté de `main.gp`.
+
+« Projet, Jouer depuis la première scène » joue comme le fera le joueur ; F5 joue la scène que l'on a devant soi.
 
 ### Jouer
 
@@ -135,7 +142,7 @@ class Spin extends Component {
 `import engine;` donne tout ce dont un jeu se sert : le monde, les composants, les murs et le joueur, les touches, de quoi écrire à l'écran, et du paquet [`maths`](https://gallop-packages.darklash.fr/maths), les vecteurs, les rotations,
 le mouvement et le bruit. Un nom déjà pris par le jeu reste joignable : `engine.Shape`.
 
-C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, avec son commentaire pour explication, et l'enregistre dans la scène. Il écrit pour cela `components.gp`, à ne pas changer.
+C'est tout : « Nouveau script... », dans le panneau d'un objet, écrit ce fichier et le donne aussitôt à cet objet. L'éditeur trouve la classe, montre `speed` parmi les réglages, avec son commentaire pour explication, et l'enregistre dans la scène. Il écrit pour cela `components.gp`, à ne pas changer.
 
 | Composant | |
 |---|---|
@@ -158,7 +165,61 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().instantiate("objets/piece.prefab", place)` pose un exemplaire d'un modèle,
 `world().loadScene("scenes/niveau 2.scene")` passe à une autre scène, `world().restart()` recommence celle-ci, `world().quit()` ferme le jeu, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
 
-`gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
+`gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse, et le chemin d'une scène commence par elle.
+
+### Qui vient de Godot ou de Unity
+
+| Godot | Unity | Gallop Engine |
+|---|---|---|
+| un nœud | un GameObject | un **objet**, `Entity` : un nom, une place, et ce qu'il porte |
+| le type d'un nœud, et son script | des composants | des **composants**, autant que l'on veut par objet : ceux du moteur, et ceux du jeu |
+| un script sur la racine d'une scène | un objet vide, « GameManager » | un composant sur **la scène elle-même** |
+| une scène dans une scène | un prefab | un **modèle** (`.prefab`), ou une scène dans une autre |
+| un signal | un `UnityEvent` | un **signal**, `Signal`, branché dans l'éditeur ou par `connect` |
+| `@export` | un champ `public` | un champ ordinaire, `var` : il se règle tout seul dans l'éditeur |
+| `_ready`, `_process` | `Start`, `Update` | `start`, `update` |
+| `project.godot` | Project Settings | `projet.blocks` |
+
+### Un script pour toute la scène
+
+Les règles d'une partie, sa musique ou son chronomètre ne sont à aucun objet en particulier. Un clic sur la ligne « Scène », en haut de la liste, puis « Ajouter un script » : le composant est alors à la scène elle-même. Il se règle, envoie et reçoit
+des signaux comme les autres ; il commence avant eux, et s'en va avec la scène.
+
+```gallop
+import engine;
+
+// Les règles de la partie.
+class Rules extends Component {
+    var goal: int = 5;                      // de 1 à 20 : combien de buts pour gagner
+    let won: Signal = Signal { };
+    private var count: int = 0;
+
+    method score() {
+        count++;
+        if (count == goal) { won.send(); }
+    }
+}
+```
+
+De n'importe où, `world().scene().get<Rules>()` le retrouve. Dans une scène posée dans une autre, il est porté par l'objet qui la tient.
+
+### Un écran d'options
+
+Le jeu commence avec les réglages du projet, et peut en changer en jouant. L'image suivante les suit :
+
+```gallop
+import engine;
+
+class Options extends Component {
+    method light() {
+        world().graphics.antialiasing = Antialiasing.FXAA;
+        world().graphics.shadows = ShadowQuality.Low;
+        world().graphics.maxFps = 60;
+    }
+    method fill(isFull: bool) { world().window.isFullscreen = isFull; }
+    method loud(volume: double) { world().volume = volume; }
+}
+```
 
 ### Relier les objets
 
@@ -235,6 +296,7 @@ copy 33 "objets/boite.prefab" {
 
 - **Seul ce que vous avez réglé est écrit.** Le reste suit la classe du composant : si vous y changez une valeur de départ, tous les objets qui ne l'ont pas réglée à part la suivent.
 - **Un exemplaire d'un modèle** (`copy`) ne dit que ce qu'il a de différent : `change` pour un composant du modèle, `piece` pour un objet qu'il porte. Une scène posée dans une autre s'écrit pareil : `copy 5 "scenes/tribune.scene"`.
+- **Les composants de la scène** sont à côté de son ciel, hors de tout objet : `Rules { goal = 3 }`.
 - **Un objet se désigne par son numéro** : `door { entity = 12 }`, et un signal garde ce qu'il appelle : `opened { calls = ["4 Alarm.ring"] }`. Une copie et un exemplaire d'un modèle désignent leurs propres objets.
 - **Une faute se dit**, avec sa ligne : « ligne 12, Shape : « tiling » devrait être un double ».
 - Une `//` commence un commentaire, que l'éditeur ne garde pas quand il enregistre.
@@ -476,6 +538,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
 | `ui.gp` | ce qu'un jeu dessine lui-même par-dessus la 3D |
+| `settings.gp` | les réglages d'un projet : `projet.blocks` |
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
 | `signals.gp`, `links.gp` | les signaux ; ce que le monde sait de chaque classe, et les objets qui se désignent par leur numéro |
 | `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
@@ -484,7 +547,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `particles.gp` | le feu, la fumée, les étincelles : quand et d'où elles partent ; leur dessin est dans `shaders/specks.vert` |
 | `widgets.gp`, `widgets/` | les écrans d'un jeu : textes, boutons, menus, compteurs ; leur place, et ce que leur font la souris, le clavier et la manette (`desk.gp`) |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), les particules toutes prêtes (`effects.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), les particules toutes prêtes (`effects.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`) et les réglages du projet (`options.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse, et refaire les images de l'éditeur que montre cette page (`photos.gp`) |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -493,7 +556,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 296 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 312 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

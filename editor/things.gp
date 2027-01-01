@@ -45,17 +45,21 @@ class Things {
         if (now == "") { for (let e in ed.world.tops()) { gather(e, 0, rows); } }
         else { for (let e in ed.world.all()) { if (e.name.toLower().contains(now)) { rows.push(Row { entity: e, depth: 0 }); } } }
         dropAt = null;
-        ui.scroll("objects", area(a.x + 6, a.y + 34, a.width - 10, a.height - 40), (rows.length + 2) * ROW + 30, (offset, b) => {
+        let hasScene = !ed.doc.isTemplate();
+        let fixed = if (hasScene) 3 else 2;
+        ui.scroll("objects", area(a.x + 6, a.y + 34, a.width - 10, a.height - 40), (rows.length + fixed) * ROW + 30, (offset, b) => {
             let first = area(b.x, b.y - offset, b.width, ROW);
-            let isAlone = ed.chosen().length == 0;
-            if (sky(ui, first, "Soleil", Sign.Sun, Ink.Yellow, isAlone && ed.isSunChosen())) { ed.chooseSun(); }
-            if (sky(ui, area(b.x, first.y + ROW, b.width, ROW), "Ciel", Sign.Sky, Ink.Sky, isAlone && !ed.isSunChosen())) { ed.choose(null, false); }
+            let isAlone = ed.edited().length == 0;
+            if (hasScene) { scene(ed, first); }
+            let sun = area(b.x, first.y + (fixed - 2) * ROW, b.width, ROW);
+            if (sky(ui, sun, "Soleil", Sign.Sun, Ink.Yellow, isAlone && ed.isSunChosen())) { ed.chooseSun(); }
+            if (sky(ui, area(b.x, sun.y + ROW, b.width, ROW), "Ciel", Sign.Sky, Ink.Sky, isAlone && !ed.isSunChosen())) { ed.choose(null, false); }
             for (let i, r in rows) {
-                let place = area(b.x, first.y + (i + 2) * ROW, b.width, ROW);
+                let place = area(b.x, first.y + (i + fixed) * ROW, b.width, ROW);
                 if (place.bottom() < b.y || place.y > b.bottom()) { continue; }
                 row(ed, r, place);
             }
-            let end = first.y + (rows.length + 2) * ROW;
+            let end = first.y + (rows.length + fixed) * ROW;
             let rest = area(b.x, end, b.width, max(30, b.bottom() - end));
             if (ui.wasClicked(rest)) { ed.choose(null, false); }
             if (ui.wasRightClicked(rest)) { ed.askObject(ui.x, ui.y, null); }
@@ -115,6 +119,35 @@ class Things {
         return ui.wasClicked(a);
     }
 
+    // La scène elle-même, qui a ses scripts. On peut aussi y lâcher un fichier de code.
+    private static method scene(ed: Editor, a: Area) {
+        let ui = ed.ui;
+        ui.put("the scene", a);
+        ground(ui, a, ed.isSceneChosen());
+        ui.sign(Sign.Scene, a.x + 21, a.y + 4, 17, Ink.Blue.color());
+        let e = ed.world.scene();
+        let end = signs(ed, e, Sign.Scene, a, ed.isSceneChosen()) ?? return;
+        ui.label(area(a.x + 45, a.y, end - a.x - 34, a.height), "Scène", NORMAL, Ink.Text.color());
+        if (ui.wasClicked(a)) { ed.chooseScene(); }
+        if (let f = Files.carried(ui)) {
+            if (a.has(ui.x, ui.y)) { ui.frame(a, Ink.Blue.color(), 6); if (ui.wasDropped()) { ed.dropFile(f, e); } }
+        }
+    }
+
+    // À droite d'une ligne, ce dont l'objet est fait en plus. Rend où ils commencent, ou null si l'on vient de cliquer sur l'un d'eux.
+    private static method(double?) signs(ed: Editor, e: Entity, main: Sign, a: Area, isOn: bool) {
+        let ui = ed.ui;
+        var end = a.right() - 24;
+        for (let m in marksOf(ed, e, main)) {
+            let spot = area(end - 3, a.y + 3, 19, 19);
+            ui.put("sign ${m.kinds[0]} ${e.name}", spot);
+            ui.explain(spot, if (m.sign == Sign.Template) openName(e.template) else if (m.sign == Sign.Code) "Ouvrir son code" else "Régler : ${m.kinds.map(k => titleOf(k).toLower()).join(", ")}");
+            if (ui.mark(spot, m.sign, 13, (if (isOn) Ink.Pale else Ink.Faint).color())) { follow(ed, e, m, spot); return null; }
+            end -= 19;
+        }
+        return end;
+    }
+
     private method row(ed: Editor, r: Row, a: Area) {
         let ui = ed.ui;
         let e = r.entity;
@@ -130,15 +163,7 @@ class Things {
         }
         let look = lookOf(e);
         ui.sign(look.sign, at + 15, a.y + 4, 17, look.ink.color());
-        // À droite, ce dont il est fait en plus.
-        var end = a.right() - 24;
-        for (let m in marksOf(ed, e, look.sign)) {
-            let spot = area(end - 3, a.y + 3, 19, 19);
-            ui.put("sign ${m.kinds[0]} ${e.name}", spot);
-            ui.explain(spot, if (m.sign == Sign.Template) openName(e.template) else if (m.sign == Sign.Code) "Ouvrir son code" else "Régler : ${m.kinds.map(k => titleOf(k).toLower()).join(", ")}");
-            if (ui.mark(spot, m.sign, 13, (if (isMine) Ink.Pale else Ink.Faint).color())) { follow(ed, e, m, spot); return; }
-            end -= 19;
-        }
+        let end = signs(ed, e, look.sign, a, isMine) ?? return;
         let words = area(at + 39, a.y, end - at - 28, a.height - 1);
         if (renaming == e.id || isNaming && isMine) {
             ui.field("rename", area(words.x - 6, a.y + 1, a.right() - words.x + 2, a.height - 3), e.name, "", s => ed.change("Renommer", "", () => { e.name = s; }));
@@ -189,7 +214,7 @@ class Things {
     // Un clic sur un signe va à ce qu'il montre : le modèle, le code, ou le réglage.
     private static method follow(ed: Editor, e: Entity, m: Mark, spot: Area) {
         if (m.sign == Sign.Template) { ed.openDoc(e.template); return; }
-        if (!ed.isChosen(e)) { ed.choose(e, false); }
+        if (e.isScene()) { ed.chooseScene(); } else if (!ed.isChosen(e)) { ed.choose(e, false); }
         if (m.sign != Sign.Code) { ed.reveal(m.kinds[0]); return; }
         let go = (kind: string) => { if (let k = ed.guide.kinds[kind]) { ed.edit(ed.folder + k.file, k.line); } };
         if (m.kinds.length == 1) { go(m.kinds[0]); return; }
@@ -222,6 +247,7 @@ method(string) openName(file: string) { return if (isScene(file)) "Ouvrir la sc�
 struct Look { sign: Sign; ink: Ink; }
 method(Look) lookOf(e: Entity) {
     if (e.lost != null) { return Look { sign: Sign.Warning, ink: Ink.Bad }; }
+    if (e.isScene()) { return Look { sign: Sign.Scene, ink: Ink.Blue }; }
     if (e.get<CharacterController>() != null) { return Look { sign: Sign.Player, ink: Ink.Good }; }
     if (e.get<VehicleController>() != null) { return Look { sign: Sign.Steer, ink: Ink.Good }; }
     if (e.get<WheelCollider>() != null) { return Look { sign: Sign.Wheel, ink: Ink.Steel }; }

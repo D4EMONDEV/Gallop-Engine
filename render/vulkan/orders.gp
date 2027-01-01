@@ -109,24 +109,24 @@ class Orders {
 
     // --- Dessiner ---
 
-    // Commence la scène sur ce fond. `colors` a plusieurs points par pixel, et `to` reçoit leur moyenne. `isNext` continue le dessin d'avant, et `isLast` dit
+    // Commence la scène sur ce fond. `colors` a plusieurs points par pixel, et `to` reçoit leur moyenne ; ou c'est la même image. `isNext` continue le dessin d'avant, et `isLast` dit
     // que rien ne suivra.
     method begin(colors: Sheet, to: Sheet, depths: Sheet, back: double[], isNext: bool, isLast: bool) {
         let start = if (isNext) VK_ATTACHMENT_LOAD_OP_LOAD else VK_ATTACHMENT_LOAD_OP_CLEAR;
         let finish = if (isLast) VK_ATTACHMENT_STORE_OP_DONT_CARE else VK_ATTACHMENT_STORE_OP_STORE;
-        beginOn(depths.width, depths.height, VkRenderingAttachmentInfo {
-            imageView: colors.view, imageLayout: DRAWN, resolveMode: VK_RESOLVE_MODE_AVERAGE_BIT, resolveImageView: to.view, resolveImageLayout: DRAWN,
-            loadOp: start, storeOp: finish, clearValue: colored(back)
-        }, VkRenderingAttachmentInfo { imageView: depths.view, imageLayout: MEASURED, loadOp: start, storeOp: finish, clearValue: far(0) });
+        beginOn(depths.width, depths.height, painted(colors, to, start, finish, back), VkRenderingAttachmentInfo { imageView: depths.view, imageLayout: MEASURED, loadOp: start, storeOp: finish, clearValue: far(0) });
         hides(true);
+    }
+
+    private static method(VkRenderingAttachmentInfo) painted(colors: Sheet, to: Sheet, start: int, finish: int, back: double[]) {
+        if (colors == to) { return VkRenderingAttachmentInfo { imageView: to.view, imageLayout: DRAWN, loadOp: start, storeOp: VK_ATTACHMENT_STORE_OP_STORE, clearValue: colored(back) }; }
+        return VkRenderingAttachmentInfo { imageView: colors.view, imageLayout: DRAWN, resolveMode: VK_RESOLVE_MODE_AVERAGE_BIT, resolveImageView: to.view, resolveImageLayout: DRAWN,
+            loadOp: start, storeOp: finish, clearValue: colored(back) };
     }
 
     // Continue par des particules : elles ne changent plus les distances, et peuvent les regarder.
     method beginSpecks(colors: Sheet, to: Sheet, depths: Sheet, isLast: bool) {
-        beginOn(depths.width, depths.height, VkRenderingAttachmentInfo {
-            imageView: colors.view, imageLayout: DRAWN, resolveMode: VK_RESOLVE_MODE_AVERAGE_BIT, resolveImageView: to.view, resolveImageLayout: DRAWN,
-            loadOp: VK_ATTACHMENT_LOAD_OP_LOAD, storeOp: if (isLast) VK_ATTACHMENT_STORE_OP_DONT_CARE else VK_ATTACHMENT_STORE_OP_STORE
-        }, VkRenderingAttachmentInfo { imageView: depths.view, imageLayout: KNOWN, loadOp: VK_ATTACHMENT_LOAD_OP_LOAD, storeOp: VK_ATTACHMENT_STORE_OP_NONE });
+        beginOn(depths.width, depths.height, painted(colors, to, VK_ATTACHMENT_LOAD_OP_LOAD, if (isLast) VK_ATTACHMENT_STORE_OP_DONT_CARE else VK_ATTACHMENT_STORE_OP_STORE, [0.0; 4]), VkRenderingAttachmentInfo { imageView: depths.view, imageLayout: KNOWN, loadOp: VK_ATTACHMENT_LOAD_OP_LOAD, storeOp: VK_ATTACHMENT_STORE_OP_NONE });
     }
 
     // Commence à noter les distances que voit une lumière, dans ce coin de l'image.

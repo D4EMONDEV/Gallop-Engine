@@ -1,0 +1,65 @@
+// Les bords de l'image finie, adoucis là où elle passe d'un coup d'une clarté à une autre : FXAA, d'après l'idée de Timothy Lottes. On suit chaque bord des
+// deux côtés jusqu'à son bout, et l'on regarde l'image un peu de travers, d'autant plus que le bout est près.
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D seen;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D smoothed;
+
+const float LEAST = 0.0312;                     // un écart de clarté plus petit ne se voit pas,
+const float SHARE = 0.125;                      // ni, là où c'est clair, une plus petite part de cette clarté
+const float SPECK = 0.75;                       // de combien s'adoucit un point seul, trop petit pour avoir un bord
+const float STEPS[12] = float[](1, 1, 1, 1, 1, 1.5, 2, 2, 2, 2, 4, 8);         // de combien avancer le long d'un bord
+
+float lightOf(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+float light(vec2 at) { return lightOf(textureLod(seen, at, 0).rgb); }
+
+vec4 smoothly(ivec2 p, ivec2 size) {
+    vec2 pixel = 1.0 / vec2(size);
+    vec2 at = (vec2(p) + 0.5) * pixel;
+    vec4 color = texelFetch(seen, p, 0);
+    float m = lightOf(color.rgb);
+    float s = light(at + vec2(0, 1) * pixel), n = light(at - vec2(0, 1) * pixel), e = light(at + vec2(1, 0) * pixel), w = light(at - vec2(1, 0) * pixel);
+    float low = min(m, min(min(s, n), min(e, w))), high = max(m, max(max(s, n), max(e, w)));
+    float range = high - low;
+    if (range < max(LEAST, high * SHARE)) { return color; }
+
+    float se = light(at + pixel), nw = light(at - pixel), ne = light(at + vec2(1, -1) * pixel), sw = light(at + vec2(-1, 1) * pixel);
+    float across = abs(nw + sw - 2 * w) + 2 * abs(n + s - 2 * m) + abs(ne + se - 2 * e);
+    float down = abs(nw + ne - 2 * n) + 2 * abs(w + e - 2 * m) + abs(sw + se - 2 * s);
+    bool isFlat = across >= down;               // le bord va de gauche à droite
+
+    // De quel côté du pixel passe le bord.
+    float one = isFlat ? n : w, two = isFlat ? s : e;
+    float fall1 = abs(one - m), fall2 = abs(two - m);
+    vec2 side = isFlat ? vec2(0, pixel.y) : vec2(pixel.x, 0);
+    if (fall1 >= fall2) { side = -side; }
+    float middle = 0.5 * ((fall1 >= fall2 ? one : two) + m);
+    float enough = 0.25 * max(fall1, fall2);
+
+    // Jusqu'où il va, d'un côté et de l'autre.
+    vec2 along = isFlat ? vec2(pixel.x, 0) : vec2(0, pixel.y);
+    vec2 start = at + side * 0.5;
+    vec2 back = start, front = start;
+    float end1 = 0, end2 = 0;
+    bool isEnd1 = false, isEnd2 = false;
+    for (int i = 0; i < 12 && !(isEnd1 && isEnd2); i++) {
+        if (!isEnd1) { back -= along * STEPS[i]; end1 = light(back) - middle; isEnd1 = abs(end1) >= enough; }
+        if (!isEnd2) { front += along * STEPS[i]; end2 = light(front) - middle; isEnd2 = abs(end2) >= enough; }
+    }
+    float far1 = isFlat ? at.x - back.x : at.y - back.y, far2 = isFlat ? front.x - at.x : front.y - at.y;
+    bool isFirst = far1 < far2;
+    float push = 0.5 - min(far1, far2) / (far1 + far2);
+    if (((isFirst ? end1 : end2) < 0) == (m < middle)) { push = 0; }               // au bout, c'est l'autre côté qui dépasse
+
+    // Un point seul, ou un trait très fin.
+    float around = (2 * (n + s + e + w) + nw + ne + sw + se) / 12;
+    float alone = smoothstep(0, 1, clamp(abs(around - m) / range, 0, 1));
+    return textureLod(seen, at + side * max(push, alone * alone * SPECK), 0);
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = textureSize(seen, 0);
+    if (p.x >= size.x || p.y >= size.y) { return; }
+    imageStore(smoothed, p, smoothly(p, size));
+}

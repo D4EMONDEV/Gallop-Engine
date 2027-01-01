@@ -98,11 +98,13 @@ class Bar {
                 add(Item { name: "Tout choisir", keys: "Ctrl A" }, () => ed.chooseAll());
             }
             2 => {
-                add(Item { name: "Nouveau composant...", sign: Sign.Code }, () => ed.askNewPart());
+                add(Item { name: NEW_SCRIPT, sign: Sign.Code }, () => ed.askNewPart(false));
                 line();
                 add(Item { name: if (isStill) "Jouer" else "Arrêter", sign: if (isStill) Sign.Play else Sign.Stop, keys: "F5" }, () => { if (ed.isRunning()) { ed.stop(); } else { ed.launch(); } });
+                add(Item { name: "Jouer depuis la première scène", isActive: isStill }, () => ed.launchFirst());
                 add(Item { name: "Jouer pas à pas", sign: Sign.Next, isActive: isStill }, () => ed.launchSteps());
                 add(Item { name: "Jouer sans le son", isOn: ed.isMuted }, () => { ed.isMuted = !ed.isMuted; });
+                add(Item { name: "Réglages du projet...", sign: Sign.Scene }, () => ed.askOptions());
                 add(Item { name: "Commandes du jeu...", sign: Sign.Pad }, () => ed.askControls());
                 add(Item { name: "Reconstruire", isActive: !ed.isBuilding() }, () => ed.build());
                 line();

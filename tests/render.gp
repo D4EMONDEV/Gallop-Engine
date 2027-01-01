@@ -8,6 +8,7 @@ import platform.screen;
 import render.frame;
 import render.front;
 import render.vulkan.painter;
+import render.vulkan.pipelines;
 
 private let SIDE = 100;
 
@@ -18,11 +19,11 @@ private class Studio {
     private let painter: Painter;
     private let path: string = createTempFolder()! + "/vue.png";
 
-    constructor() {
+    constructor(samples: int) {
         let s = screen;
         let f = Front(instance => s.surface(instance));
         front = f;
-        painter = Painter(f.card);
+        painter = Painter(f.card, samples);
     }
 
     method(Canvas) see(action: (Frame) => void) {
@@ -47,8 +48,42 @@ private method(bool) isNear(a: Color, b: Color, gap: int) { return abs(a.red() -
 private method(bool) isNear(a: Color, b: Color) { return isNear(a, b, 2); }
 private method(int) light(c: Color) { return c.red() + c.green() + c.blue(); }
 
+test "les bords se lissent en plusieurs points par pixel, ou par FXAA" {
+    // Un carré penché, blanc sur noir : combien de pixels ne sont ni l'un ni l'autre ?
+    let grays = (samples: int, isSmoothed: bool) => {
+        let c = Studio(samples).see(f => {
+            f.isSmoothed = isSmoothed;
+            f.add(cubeModel(), posed(vec(0, 0, 0), vec(0, 0, 20), vec(2, 2, 2)), Color.White).glow(1);
+        });
+        check(isNear(c.colorAt(50, 50), Color.White) && isNear(c.colorAt(3, 3), Color.Black));
+        var count = 0;
+        for (let y in 0..<SIDE) { for (let x in 0..<SIDE) { let l = light(c.colorAt(x, y)); if (l > 30 && l < 735) { count++; } } }
+        return count;
+    };
+    check(grays(1, false) == 0);
+    check(grays(1, true) > 60);
+    check(grays(2, false) > 40);
+    check(grays(4, false) > 80);
+    check(grays(8, false) > 80);
+}
+
+test "l'ombre du soleil tombe au même endroit, qu'elle soit simple ou fine" {
+    let s = Studio(SAMPLES);
+    for (let side in [1024, 2048, 4096, 1024]) {
+        let c = s.see(f => {
+            f.shadowSide = side;
+            f.sun = vec(0, 1, 0.0001);
+            f.camera = Viewpoint { position: vec(0, 5, 0.01), pitch: -90, fieldOfView: 50 };
+            f.add(cubeModel(), at(0, -0.5, 0, 20, 1, 20), Color.White);
+            f.add(cubeModel(), at(0, 8, 0, 1.5, 0.2, 1.5), Color.Red);          // au-dessus de la caméra : seule son ombre se voit
+        });
+        check(light(c.colorAt(50, 50)) < light(c.colorAt(5, 5)) - 100);
+        check(isNear(c.colorAt(20, 50), c.colorAt(5, 5), 12));
+    }
+}
+
 test "une forme est à sa place, et ce qui est devant cache ce qui est derrière" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let c = s.see(f => { box(f, 0, 0, 0, 2, Color.Red).glow(1); });
     check(isNear(c.colorAt(50, 50), Color.Red) && isNear(c.colorAt(5, 5), Color.Black));
     for (let isFirst in [true, false]) {
@@ -62,7 +97,7 @@ test "une forme est à sa place, et ce qui est devant cache ce qui est derrière
 }
 
 test "chaque forme se dessine, et tourne" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let filled = (m: ModelData, turn: Vec3) => {
         let c = s.see(f => { f.add(m, posed(Vec3 { }, turn, vec(2, 2, 2)), Color.White).glow(1); });
         return c.pixels().filter(p => p & 0xFF > 128).length;
@@ -76,7 +111,7 @@ test "chaque forme se dessine, et tourne" {
 }
 
 test "une forme fait de l'ombre, sauf si elle brille" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let under = (isLit: bool, hasShadows: bool) => light(s.see(f => {
         f.camera = Viewpoint { position: vec(0, 6, 0.01), pitch: -89.9, fieldOfView: 50 };
         f.sun = vec(1, 1, 0);
@@ -90,7 +125,7 @@ test "une forme fait de l'ombre, sauf si elle brille" {
 }
 
 test "une image se colle dans le bon sens, se répète, et se change" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let i = Canvas(4, 4);
     i.clear(Color.Blue);
     i.rect(0, 0, 2, 2, Color.Red);
@@ -102,7 +137,7 @@ test "une image se colle dans le bon sens, se répète, et se change" {
 }
 
 test "on voit à travers, du plus loin au plus près" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let c = s.see(f => {
         box(f, 0, 0, 1, 1, rgb(255, 0, 0, 128)).glow(1);
         box(f, 0, 0, -1, 2, rgb(0, 255, 0, 128)).glow(1);
@@ -113,7 +148,7 @@ test "on voit à travers, du plus loin au plus près" {
 }
 
 test "le ciel, et le brouillard" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let sky = (height: double) => s.see(f => { f.hasSky = true; f.halo = 0.5; f.sun = vec(0, height, -1); });
     let noon = sky(2).colorAt(50, 5);
     check(noon.blue() > noon.red() + 30);
@@ -125,7 +160,7 @@ test "le ciel, et le brouillard" {
 }
 
 test "une image entoure la scène, et le métal la reflète" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let around = Canvas(64, 32);
     around.clear(rgb(0, 0, 255));
     around.rect(16, 0, 32, 32, rgb(0, 200, 0));             // devant nous ; ce qui est derrière est bleu
@@ -138,7 +173,7 @@ test "une image entoure la scène, et le métal la reflète" {
 }
 
 test "le verre montre ce qui est derrière, teinté" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let c = s.see(f => {
         f.sun = vec(0, 1, 0);
         f.add(sheetModel(), posed(vec(0, 0, -1), vec(90, 0, 0), vec(6, 1, 6)), Color.White).glow(1);
@@ -149,7 +184,7 @@ test "le verre montre ce qui est derrière, teinté" {
 }
 
 test "une lampe éclaire ce qui est près d'elle, de sa couleur" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let see = (isOn: bool) => s.see(f => {
         f.ambient = 0;
         f.sun = vec(0, 0, -1);
@@ -163,7 +198,7 @@ test "une lampe éclaire ce qui est près d'elle, de sa couleur" {
 }
 
 test "un projecteur n'éclaire que devant lui, et une lampe, pas plus loin que sa portée" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let see = (l: FrameLight) => s.see(f => {
         f.ambient = 0;
         f.sun = vec(0, 0, -1);
@@ -178,7 +213,7 @@ test "un projecteur n'éclaire que devant lui, et une lampe, pas plus loin que s
 }
 
 test "des centaines de lampes éclairent chacune sa place" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let c = s.see(f => {
         f.ambient = 0;
         f.sun = vec(0, 0, -1);
@@ -197,7 +232,7 @@ test "des centaines de lampes éclairent chacune sa place" {
 }
 
 test "une lampe et un projecteur font de l'ombre, sauf si on ne veut pas" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     // Une plaque cache le milieu du mur.
     let see = (l: FrameLight) => s.see(f => {
         f.camera = Viewpoint { position: vec(0, 3, 4), pitch: -37, fieldOfView: 50 };
@@ -219,7 +254,7 @@ test "une lampe et un projecteur font de l'ombre, sauf si on ne veut pas" {
 }
 
 test "une grande scène a des ombres de près comme de loin, même faites par ce que l'on ne voit pas" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     for (let far in [3.0, 12.0, 40.0, 90.0]) {
         // Le même mur et la même plaque, de plus en plus loin et de plus en plus grands : l'image ne change pas.
         let k = far / 5;
@@ -235,7 +270,7 @@ test "une grande scène a des ombres de près comme de loin, même faites par ce
 }
 
 test "ce qui est tout petit se dessine à sa place et de sa couleur" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let c = s.see(f => {
         for (let i in 0..<100) { f.add(ballModel(), at(-1.8 + i % 10 * 0.4, -1.8 + i / 10 * 0.4, 0, 0.3, 0.3, 0.3), if (i % 2 == 0) Color.Red else Color.Blue).glow(1); }
         f.add(ballModel(), at(0, 0, 60, 1, 1, 1), Color.Green);             // derrière nous
@@ -247,7 +282,7 @@ test "ce qui est tout petit se dessine à sa place et de sa couleur" {
 }
 
 test "l'exposition, et ce qui éblouit" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let at = (exposure: double) => s.see(f => { f.exposure = exposure; box(f, 0, 0, 0, 2, rgb(120, 60, 0)).glow(1); }).colorAt(50, 50);
     check(isNear(at(1), rgb(120, 60, 0)));
     check(isNear(at(0.5), rgb(88, 44, 0)));             // deux fois moins de lumière, et non un nombre deux fois plus petit
@@ -257,7 +292,7 @@ test "l'exposition, et ce qui éblouit" {
 }
 
 test "une image trouée fait une ombre trouée" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let i = Canvas(8, 8);
     i.rect(0, 0, 4, 8, Color.White);
     i.isSmooth = false;
@@ -271,7 +306,7 @@ test "une image trouée fait une ombre trouée" {
 }
 
 test "un personnage prend la pose de ses mouvements" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let r = loadModel(inside("files/robot.glb"));
     check(r.animations() == ["Idle", "Walk", "Run", "Jump", "Wave"]);
     check(r.duration("Walk") == 1 && abs(r.duration("Run") - 0.6) < 0.0001 && abs(r.height - 1.85) < 0.01);
@@ -284,7 +319,7 @@ test "un personnage prend la pose de ses mouvements" {
 }
 
 test "un objet étiré, porté par un objet tourné, se penche comme il faut" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let parent = posed(Vec3 { }, vec(0, 0, 45), vec(3, 0.5, 1));
     let c = s.see(f => { f.add(cubeModel(), parent.of(posed(Vec3 { }, vec(0, 0, 45), vec(1, 1, 1))), Color.White).glow(1); });
     // Un losange, dont les deux pointes les plus éloignées sont en bas à gauche et en haut à droite.
@@ -299,7 +334,7 @@ private method(Cloud) speck(form: Speck, size: double, color: Color) {
 }
 
 test "une particule est à sa place, douce au bord, et ce qui est devant la cache" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     for (let form in [Speck.Soft, Speck.Smoke, Speck.Square]) {
         let c = s.see(f => { f.clouds.push(speck(form, 2, Color.Red)); });
         check(c.colorAt(50, 50).red() > 60 && c.colorAt(50, 50).blue() < 60 && isNear(c.colorAt(8, 50), Color.Black));
@@ -314,7 +349,7 @@ test "une particule est à sa place, douce au bord, et ce qui est devant la cach
 }
 
 test "une particule avance, tombe, et disparaît à son heure" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let where = (action: (Cloud) => void) => {
         let c = s.see(f => { let p = speck(Speck.Soft, 0.5, Color.White); action(p); f.clouds.push(p); });
         var x = 0.0;
@@ -335,7 +370,7 @@ test "une particule avance, tombe, et disparaît à son heure" {
 }
 
 test "une fumée prend la lumière de la scène et reste sombre à l'ombre, une flamme brille dans le noir" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let seen = (emission: double, action: (Frame) => void) => light(s.see(f => {
         f.ambient = 0;
         f.sun = vec(0, 1, 0);
@@ -362,7 +397,7 @@ test "une fumée prend la lumière de la scène et reste sombre à l'ombre, une 
 }
 
 test "une image remplace la forme des particules" {
-    let s = Studio();
+    let s = Studio(SAMPLES);
     let c = Canvas(8, 8);
     c.clear(Color.Green);
     let green = s.see(f => { let p = speck(Speck.Soft, 2, Color.White); p.picture = c; f.clouds.push(p); });

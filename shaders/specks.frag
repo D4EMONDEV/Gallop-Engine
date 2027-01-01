@@ -4,7 +4,12 @@
 #include "specks.glsl"
 layout(set = 0, binding = 2) uniform sampler2D around;
 layout(set = 1, binding = 0) uniform sampler2D picture;
+// Le même shader sert à une image calculée en plusieurs points par pixel, et à une image qui n'en a qu'un : voir prepare.sh.
+#ifdef ALONE
+layout(set = 1, binding = 1) uniform sampler2D depths;
+#else
 layout(set = 1, binding = 1) uniform sampler2DMS depths;
+#endif
 
 layout(location = 0) in vec2 spot;
 layout(location = 1) in vec2 onPicture;
