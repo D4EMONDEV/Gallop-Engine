@@ -1,0 +1,18 @@
+# Écrit par gallop, qui le met à jour lui-même : les paquets exacts de ce projet.
+# Gardez-le dans git, pour que tout le monde ait les mêmes.
+
+[blocks]
+version = "1.0.0"
+sha256 = "8e75eed8441d7eb5300c72273bf7042d6035c9ca7cdf59b5be2b758e3ff7efc2"
+
+[maths]
+version = "1.1.0"
+sha256 = "c9be1768b0e8cf313cea748386a7847451d48f868c32b8b9c15a2235dae6f884"
+
+[native]
+version = "1.2.1"
+sha256 = "02df31d93720746ccca6fad66a31bcd8e61b631e3e51529b5a01f235944db80e"
+
+[zip]
+version = "1.1.0"
+sha256 = "78a542d43ff2e857ce881e977613dfc6fc824e00120be078287e9c50b0522539"

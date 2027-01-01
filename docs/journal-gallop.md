@@ -177,6 +177,14 @@ Les lignes 10, 13, 14, 19, 20, 27, 28 et 85 touchent à l'écriture du langage :
 |---|---|---|
 | 92 | un type qui n'existe pas est expliqué par une méthode du même nom | `let x: byte = 3;`, et dans un autre fichier `private method(int) byte(x: double)` : « Je ne connais pas le type « byte ». Pourquoi : ce nom est « private » dans b.gp ». Ce n'est pas un type : enlever `private` n'y changerait rien | ne pas suivre le conseil ; ici, `int[]` |
 
+### Trouvé en faisant le stade
+
+| | | |
+|---|---|---|
+| 93 | `inside("police.ttf")` retourne voir le disque à chaque appel | 19 µs, même la millième fois : Gallop vérifie que le fichier sorti de l'exécutable est toujours là, et de la même taille. C'est écrit dans la documentation, mais pas ce que cela coûte. L'éditeur l'appelait trois fois pour chaque mot affiché : 13 ms par image, au lieu de 0,8 | garder le chemin dans un champ, et ne l'appeler qu'une fois |
+| 94 | un champ de `struct` nommé `in` donne une erreur juste, puis d'autres qui n'ont rien à voir | `struct Level { in: double; high: double; }` : « « in » est un mot de Gallop », ce qui suffit. Mais là où l'on s'en sert, `let l = Level { in: 1, high: 2 };`, il ajoute « Je ne comprends pas ce que tu déclares ici », et parle de `class` et d'`enum` | corriger la première, et relancer |
+| 95 | un autre exemple des lignes 79 et 80 : une constante `private` heurte un nom du moteur | `private let BACK = 2.5;` dans un fichier du jeu : `BACK` est aussi une commande du moteur, que le jeu n'a jamais demandée | l'appeler autrement |
+
 ## Ce qui marche bien
 
 - **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.

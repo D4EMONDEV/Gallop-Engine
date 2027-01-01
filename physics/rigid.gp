@@ -601,6 +601,8 @@ class Rigid implements Forces {
         for (let r in rollers) { if (r.age == age) { links.push(r); } }
         let middle = clock();
         solver.solve(moving, held, links, time, world.gravity);
+        for (let q in busy) { if (!q.isTouching && hasHit(q)) { q.isTouching = true; tell(q, true); } }
+        for (let m in moving) { m.pull = Vec3 { }; }            // à redemander à chaque pas : une conduite que l'on éteint ne plaque plus rien
         searching += middle - start;
         solving += clock() - middle;
         touches = held.length;
@@ -623,6 +625,13 @@ class Rigid implements Forces {
                 if (c.b.speedAt(s.place).minus(c.a.speedAt(s.place)).dot(c.way) < -CALM) { return true; }
             }
         }
+        return false;
+    }
+
+    // Se sont-ils cognés pendant ce pas ? Un choc rapide peut y commencer et y finir : au début et à la fin, ils sont loin l'un de l'autre.
+    private method(bool) hasHit(q: Pair) {
+        if (!q.a.mass.isFree() && !q.b.mass.isFree() || q.a.mass.isAsleep || q.b.mass.isAsleep) { return false; }
+        for (let c in q.contacts) { for (let i in 0..<c.count) { if (c.spots[i].most > 0) { return true; } } }
         return false;
     }
 

@@ -83,6 +83,7 @@ class Ui {
     private var heldY: double = 0;
     private var hasDragged: bool = false;
     private let signs: Stroke[][Sign] = [];
+    private let faces: string[Face] = [];
     private let logo: Image = loadImage(inside("logo.png"));
     var places: Area[string]? = null;       // où est chaque élément, par son nom : pour les essais
     private var heldValue: double = 0;      // le nombre que l'on fait glisser, avant tout arrondi
@@ -199,20 +200,26 @@ class Ui {
     method text(x: double, y: double, text: string, size: double, color: Color) { this.text(x, y, text, size, color, Face.Plain); }
     // Face.Code a des lettres toutes aussi larges : pour du code, ou un message de Gallop dans son cadre.
     method text(x: double, y: double, text: string, size: double, color: Color, face: Face) {
-        front.font(face.file());
+        front.font(fileOf(face));
         front.text(round(x * scale), round(y * scale), text, size * scale, color);
         front.font(null);
     }
+    // Où est cette police. inside() retourne voir le disque à chaque appel : pour chaque mot de l'éditeur, c'est trop.
+    private method(string) fileOf(face: Face) {
+        let file = faces[face] ?? face.file();
+        faces[face] = file;
+        return file;
+    }
     method(double) textWidth(text: string, size: double) { return textWidth(text, size, Face.Plain); }
     method(double) textWidth(text: string, size: double, face: Face) {
-        front.font(face.file());
+        front.font(fileOf(face));
         let w = front.textWidth(text, size * scale) / scale;
         front.font(null);
         return w;
     }
     method(double) textHeight(size: double) { return textHeight(size, Face.Plain); }
     method(double) textHeight(size: double, face: Face) {
-        front.font(face.file());
+        front.font(fileOf(face));
         let h = front.textHeight(size * scale) / scale;
         front.font(null);
         return h;

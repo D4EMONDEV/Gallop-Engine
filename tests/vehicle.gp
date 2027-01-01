@@ -174,6 +174,36 @@ test "elle tient garée sur une pente" {
     }
 }
 
+test "plaquée, elle roule sur un mur et au plafond ; lente, éteinte ou sans rien qui la plaque, elle retombe" {
+    // Combien de temps elle y reste, en deux secondes, lancée à cette vitesse.
+    let held = (turn: double, downforce: double, speed: double, isOn: bool) => {
+        let w = newWorld(Input { });
+        slab(w, vec(0, 0, 0).minus(if (turn == 180) vec(0, -0.5, 0) else vec(0.5, 0, 0)), if (turn == 180) vec(400, 1, 400) else vec(1, 400, 400), vec(0, 0, 0));
+        let e = car(w, vec(0, 0, 0));
+        e.rotation = vec(0, 0, turn);
+        let d = drive(e);
+        d.downforce = downforce;
+        d.isActive = isOn;
+        d.throttle = if (speed > 5) 1 else 0;
+        body(e).velocity = vec(0, 0, -speed);
+        var steps = 0;
+        for (let i in 1..120) { w.update(1.0 / 60); if (d.wheels().any(r => r.isGrounded())) { steps++; } }
+        return steps / 60.0;
+    };
+    for (let turn in [-90.0, 180]) {
+        check(held(turn, 25, 20, true) > 1.95);
+        check(held(turn, 0, 20, true) < 0.5);
+        check(held(turn, 25, 20, false) < 0.5);
+    }
+    check(held(180, 25, 1, true) < 0.5);                    // trop lente, elle se décroche du plafond ; le long d'un mur, elle glisse jusqu'en bas
+    // Sur ses roues, à plat, elle reste à sa hauteur, et s'endort comme une autre.
+    let w = ground();
+    let e = car(w, vec(0, 0, 0));
+    drive(e).downforce = 25;
+    pass(w, 3);
+    check(e.position.length() < 0.005 && awake(w) == 0);
+}
+
 test "éteindre la conduite gare la voiture, et une roue éteinte reprend sa place" {
     let w = ground();
     let e = car(w, vec(0, 0, 0));

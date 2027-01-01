@@ -50,7 +50,7 @@ private method(string?) nameOf(name: string, owner: string) {
         "file" => "Fichier"; "animation" => "Mouvement"; "center" => "Décalé de"; "height" => "Hauteur"; "pitch" => if (owner == "AudioSource") "Ton" else "Tête levée";
         "fieldOfView" => "Vue, en degrés"; "body" => "Corps"; "speed" => "Vitesse"; "run" => "Course"; "jump" => "Saut"; "gravity", "gravityScale" => "Pesanteur";
         "sensitivity" => "Souris"; "isReal" => "Vrai ciel"; "sunHeight" => "Hauteur du soleil"; "sunTurn" => "Côté du soleil";
-        "hasShadows" => "Ombres"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
+        "hasShadows" => "Ombres"; "hasShadow" => "Fait de l'ombre"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
         "spotAngle" => "Faisceau"; "range" => "Portée"; "shape" => "Contour"; "friction" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
         "drag" => "Frein de l'air"; "freezeRotation" => "Ne tourne pas"; "velocity" => "Vitesse"; "angularVelocity" => "Tourne à";
         "entered" => "Quand on entre"; "exited" => "Quand on sort"; "volume" => "Volume"; "dopplerLevel" => "Effet de passage"; "centerOfMass" => "Poids décalé de"; "isDriven" => "Motrice"; "isSteering" => "Directrice"; "radius" => "Rayon";
@@ -392,7 +392,7 @@ class Inspector {
         }
         if (kind != "Shape") { return false; }
         let matter = data["material"].text() ?? "";
-        return name == "roughness" && !(matter is "Polished" or "Metal" or "Glass") || name == "emission" && matter != "Light" || name == "tiling" && data["texture"].text() == "";
+        return name == "roughness" && !(matter is "Polished" or "Metal" or "Glass") || name == "emission" && matter != "Light" || name == "hasShadow" && matter is "Light" or "Glass" || name == "tiling" && data["texture"].text() == "";
     }
 
     // Neuf places : les coins, les bords et le milieu. Un clic y met l'élément.

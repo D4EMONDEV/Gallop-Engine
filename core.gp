@@ -13,9 +13,13 @@ struct Viewpoint {
     yaw: double = 0;                        // tourné vers la gauche
     pitch: double = 0;                      // la tête levée
     fieldOfView: double = 60;               // ce que l'on voit de haut en bas
+    roll: double = 0;                       // la tête penchée vers l'épaule gauche
 
     method(Vec3) front() { return facing(yaw, pitch); }
-    method(Vec3) right() { return facing(yaw - 90, 0); }
+    method(Vec3) right() {
+        let level = facing(yaw - 90, 0);
+        return if (roll == 0) level else level.times(cos(radians(roll))).plus(level.cross(front()).times(sin(radians(roll))));
+    }
     method(Vec3) up() { return right().cross(front()); }
 
     // Où ce point se voit dans une image de cette taille : x, y, puis à quelle distance ; null s'il est derrière nous.

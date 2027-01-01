@@ -1,0 +1,448 @@
+scene 1
+
+sky {
+    sunHeight = 58
+    sunTurn = 210
+    ambient = 0.5
+    halo = 0.6
+}
+
+Match {
+    explosion = "objets/but.prefab"
+
+    ball { entity = 20 }
+    car { entity = 21 }
+    timer { entity = 66 }
+}
+
+entity 1 "Stade" {
+    Model { file = "modeles/murs.glb" }
+    Collider { }
+
+    entity 2 "Montants" {
+        Model {
+            file = "modeles/montants.glb"
+            hasShadow = false
+        }
+    }
+
+    entity 3 "Gradins" {
+        Model { file = "modeles/gradins.glb" }
+    }
+
+    entity 4 "Herbe" {
+        Model { file = "modeles/sol.glb" }
+    }
+
+    entity 5 "Sol" {
+        position = 0, -0.5, 0
+        scale = 100, 1, 140
+
+        Collider { }
+    }
+
+    entity 6 "Plafond" {
+        position = 0, 20.5, 0
+        scale = 100, 1, 130
+
+        Collider { }
+    }
+
+    entity 7 "Dehors" {
+        position = 0, -0.8, 0
+        scale = 400, 1, 400
+
+        Shape {
+            color = #39414F
+            roughness = 0.95
+        }
+    }
+}
+
+entity 10 "But orange" {
+    position = 0, 0, -60
+
+    entity 11 "Ligne" {
+        position = 0, 3.5, -5.5
+        scale = 20, 7, 5
+
+        Trigger { }
+
+        Goal {
+            ball { entity = 20 }
+
+            scored {
+                calls = ["67 Counter.add"]
+            }
+        }
+    }
+
+    entity 12 "Lumière" {
+        position = 0, 5.5, -4
+
+        Light {
+            color = #FF8C3C
+            intensity = 60
+            range = 22
+            hasShadows = false
+        }
+    }
+}
+
+entity 13 "But bleu" {
+    position = 0, 0, 60
+
+    entity 14 "Ligne" {
+        position = 0, 3.5, 5.5
+        scale = 20, 7, 5
+
+        Trigger { }
+
+        Goal {
+            ball { entity = 20 }
+
+            scored {
+                calls = ["69 Counter.add"]
+            }
+        }
+    }
+
+    entity 15 "Lumière" {
+        position = 0, 5.5, 4
+
+        Light {
+            color = #5096FF
+            intensity = 60
+            range = 22
+            hasShadows = false
+        }
+    }
+}
+
+entity 20 "Ballon" {
+    position = 0, 1.5, 0
+    scale = 3, 3, 3
+
+    Shape {
+        form = Sphere
+        color = #F4F6FA
+        material = Polished
+        roughness = 0.35
+        hasGrid = true
+    }
+
+    RigidBody {
+        friction = 0.35
+        bounce = 0.62
+        mass = 30
+        drag = 0.03
+    }
+
+    Ball {
+        car { entity = 21 }
+    }
+    Thud { file = "sons/choc.ogg" }
+}
+
+copy 21 "objets/voiture.prefab" {
+    name = Voiture
+    position = 0, 0, 40
+    ids = "2:102 3:103 4:104 5:105 6:106 7:107 9:109 10:110 11:111 12:112 13:113 14:114 15:115 16:116 17:117 18:118 19:119 20:120 26:126 27:127 29:129 30:130"
+}
+
+entity 29 "Repère du ballon" {
+    position = 0, 0.03, 0
+    scale = 3, 1, 3
+
+    Shape {
+        form = Plane
+        texture = "images/repere.png"
+        material = Light
+        emission = 1
+    }
+
+    GroundMark {
+        target { entity = 20 }
+    }
+}
+
+entity 30 "Caméra" {
+    position = 0, 2.5, 46
+
+    Camera { }
+
+    ChaseCamera {
+        car { entity = 21 }
+        ball { entity = 20 }
+    }
+}
+
+entity 65 "Tableau" {
+    Panel {
+        anchor = Top
+        y = 14
+        width = 420
+        height = 68
+        color = #12161EC8
+        layout = Row
+        gap = 44
+        padding = 8
+    }
+
+    entity 67 "Nos buts" {
+        Counter {
+            size = 42
+            color = #78AAFF
+        }
+    }
+
+    entity 66 "Temps" {
+        Timer {
+            seconds = 180
+            size = 38
+
+            finished {
+                calls = ["86 Result.keep", "70 Menu.open"]
+            }
+        }
+    }
+
+    entity 69 "Leurs buts" {
+        Counter {
+            size = 42
+            color = #FFA050
+        }
+    }
+}
+
+entity 68 "Vitesse" {
+    Counter {
+        anchor = BottomRight
+        x = -24
+        y = -18
+        size = 40
+        suffix = " km/h"
+    }
+
+    Speedometer {
+        car { entity = 21 }
+    }
+}
+
+entity 80 "Jauge du turbo" {
+    ProgressBar {
+        anchor = BottomRight
+        x = -24
+        y = -78
+        width = 220
+        height = 14
+        color = #FF9632
+    }
+
+    TurboGauge {
+        turbo { entity = 21 }
+    }
+}
+
+entity 73 "Menu de pause" {
+    Menu {
+        width = 400
+        height = 410
+        layout = Column
+        gap = 14
+    }
+
+    entity 74 "Titre" {
+        Label {
+            size = 44
+            text = Pause
+        }
+    }
+
+    entity 75 "Reprendre" {
+        Button {
+            width = 300
+            height = 56
+            text = Reprendre
+            action = CloseMenu
+        }
+    }
+
+    entity 76 "Recommencer" {
+        Button {
+            width = 300
+            height = 56
+            text = Recommencer
+            action = Restart
+        }
+    }
+
+    entity 95 "Options" {
+        Button {
+            width = 300
+            height = 56
+            text = Options
+
+            clicked {
+                calls = ["87 Menu.open"]
+            }
+        }
+    }
+
+    entity 77 "Quitter" {
+        Button {
+            width = 300
+            height = 56
+            text = Quitter
+            action = Quit
+        }
+    }
+}
+
+entity 70 "Fin" {
+    Menu {
+        width = 460
+        height = 430
+        layout = Column
+        gap = 14
+        control = ""
+    }
+
+    entity 71 "Titre" {
+        Label {
+            size = 40
+            text = "Temps écoulé !"
+        }
+    }
+
+    entity 72 "Score" {
+        Label {
+            size = 56
+            text = "0 - 0"
+        }
+    }
+
+    entity 86 "Record" {
+        Counter {
+            size = 24
+            color = #C8D0DC
+            prefix = "Record de buts : "
+        }
+
+        Result {
+            ours { entity = 67 }
+            theirs { entity = 69 }
+            score { entity = 72 }
+            news { entity = 71 }
+        }
+    }
+
+    entity 78 "Rejouer" {
+        Button {
+            width = 300
+            height = 56
+            text = Rejouer
+            action = Restart
+        }
+    }
+
+    entity 79 "Quitter" {
+        Button {
+            width = 300
+            height = 56
+            text = Quitter
+            action = Quit
+        }
+    }
+}
+
+entity 87 "Écran d'options" {
+    Menu {
+        width = 640
+        height = 560
+        color = #12161E
+        layout = Column
+        gap = 14
+        control = ""
+    }
+
+    entity 88 "Titre" {
+        Label {
+            size = 44
+            text = Options
+        }
+    }
+
+    entity 89 "Volume" {
+        Slider {
+            width = 560
+            height = 44
+            text = Volume
+            setting = Volume
+        }
+    }
+
+    entity 96 "Recul de la caméra" {
+        Slider {
+            width = 560
+            height = 44
+            text = "Recul de la caméra"
+            keepAs = "caméra"
+            value = 5.5
+            minValue = 3
+            maxValue = 12
+            step = 0.5
+            isPercent = false
+            suffix = "m"
+
+            changed {
+                calls = ["30 ChaseCamera.moveBack"]
+            }
+        }
+    }
+
+    entity 90 "Plein écran" {
+        CheckBox {
+            width = 560
+            height = 44
+            text = "Plein écran"
+            setting = Fullscreen
+        }
+    }
+
+    entity 91 "Lissage des bords" {
+        Dropdown {
+            width = 560
+            height = 44
+            text = "Lissage des bords"
+            setting = Antialiasing
+        }
+    }
+
+    entity 92 "Ombres" {
+        Dropdown {
+            width = 560
+            height = 44
+            text = Ombres
+            setting = Shadows
+        }
+    }
+
+    entity 93 "Images par seconde" {
+        Dropdown {
+            width = 560
+            height = 44
+            text = "Images par seconde"
+            setting = MaxFps
+        }
+    }
+
+    entity 94 "Retour" {
+        Button {
+            width = 300
+            height = 56
+            text = Retour
+            action = CloseMenu
+        }
+    }
+}

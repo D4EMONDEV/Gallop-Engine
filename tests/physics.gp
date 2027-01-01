@@ -291,6 +291,22 @@ test "un objet sait qui le touche, une seule fois, et qui s'en va" {
     check(floor.heard == ["+Caisse", "-Caisse"]);
 }
 
+test "un choc si rapide qu'il tient dans un seul pas s'entend aussi" {
+    for (let speed in [10.0, 20, 36, 60]) {
+        let w = ground();
+        let ball = formed(w, Form.Sphere, vec(0, 1.5, 0), vec(3, 3, 3));
+        ball.get<RigidBody>()!.bounce = 0.6;
+        let ear = ball.add(Ear { });
+        let e = crate(w, vec(0, 0.5, 4), vec(1, 1, 2));
+        let other = e.add(Ear { });
+        pass(w, 0.1);
+        e.get<RigidBody>()!.velocity = vec(0, 0, -speed);
+        pass(w, 2);
+        check(ear.heard.filter(s => s == "+Caisse").length == 1 && ear.heard.contains("-Caisse"));
+        check(other.heard.contains("+${ball.name}") && ball.position.z < -1);
+    }
+}
+
 test "un marcheur entre dans une zone, et touche ce qu'il pousse" {
     let w = ground();
     let zone = w.add("Zone", vec(0, 1, -2));

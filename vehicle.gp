@@ -59,6 +59,7 @@ private let SAFE = 0.95;                    // la part de ce que tient un pneu d
 private let GEARS = 5;                      // combien de vitesses a sa boîte
 private let IDLE = 0.15;                    // ce que tourne un moteur qui attend, par rapport à son plus vite
 private let REV = 7.0;                      // il change de régime en un septième de seconde à peu près
+private let HOLDING = 0.25;                 // à quelle part de sa vitesse elle est tout à fait plaquée : plus lente, elle glisse du mur et retombe
 private let HANDS = 0.15;                   // ce qu'il faut pour tourner le volant à fond, en secondes
 
 // Le volant, les pédales et le moteur. Au clavier : ZQSD ou les flèches, et Espace pour le frein à main ; à la manette, les gâchettes et le manche gauche.
@@ -68,6 +69,7 @@ class VehicleController extends Component {
     var acceleration: double = 9;           // ce qu'elle gagne en une seconde, en mètres par seconde
     var braking: double = 12;               // et ce qu'elle perd en freinant, si les pneus tiennent
     var steerAngle: double = 35;            // de 0 à 60 : de combien ses roues se braquent, en degrés ; moins quand elle va vite
+    var downforce: double = 0;              // de 0 à 60 : ce qui la plaque contre ce sur quoi elle roule, en mètres par seconde à chaque seconde ; 25 pour rouler sur les murs et au plafond
     var hasTractionControl: bool = true;    // empêche ses roues de patiner et de se bloquer ; sans lui, elle dérape plus
     var usesInput: bool = true;             // le joueur la conduit ; sinon, le jeu règle throttle, steering et handbrake
     var throttle: double = 0;               // de -1 à 1 : accélérer, ou freiner puis reculer
@@ -117,7 +119,11 @@ class VehicleController extends Component {
         let isBraking = gas * speed < 0 && abs(speed) > 1;
         let isResting = gas == 0 && abs(speed) < HOLD;
 
-        let limit = if (handbrake) steerAngle else steerLimit(all, speed);
+        // Ce qui la plaque vient de sa vitesse, et de ses roues qui touchent : en l'air, plus rien ne la tient.
+        let hold = max(0, downforce) * min(1, mass.speedAt(mass.place).length() / max(0.1, maxSpeed * HOLDING)) * all.filter(w => w.isGrounded()).length / all.length;
+        mass.pull = entity().pose().up.unit().times(-hold);
+
+        let limit = if (handbrake) steerAngle else steerLimit(all, speed, hold);
         let want = max(-1, min(1, steering));
         wheelTurn += max(-seconds / HANDS, min(seconds / HANDS, want - wheelTurn));
 
@@ -149,7 +155,7 @@ class VehicleController extends Component {
     }
 
     // De combien braquer, au plus : au-delà de ce que les pneus peuvent suivre à cette vitesse, ils ne feraient que glisser.
-    private method(double) steerLimit(all: WheelCollider[], speed: double) {
+    private method(double) steerLimit(all: WheelCollider[], speed: double, hold: double) {
         var front = -1e300;
         var back = 1e300;
         var grip = 0.0;
@@ -160,7 +166,7 @@ class VehicleController extends Component {
             back = min(back, z);
             grip += sqrt(w.friction * 0.6) / all.length;            // sur un sol ordinaire
         }
-        let turn = degrees(atan2((front - back) * grip * max(1, world().gravity), max(1e-6, speed * speed)));
+        let turn = degrees(atan2((front - back) * grip * max(1, world().gravity + hold), max(1e-6, speed * speed)));
         return min(steerAngle, turn + EXTRA);
     }
 }

@@ -65,9 +65,9 @@ class Solver {
 
     private method fall(m: Mass, h: double, gravity: double) {
         let slow = 1 / (1 + h * m.drag);
-        m.vx *= slow;
-        m.vy = (m.vy - gravity * m.gravity * h) * slow;
-        m.vz *= slow;
+        m.vx = (m.vx + m.pull.x * h) * slow;
+        m.vy = (m.vy + (m.pull.y - gravity * m.gravity) * h) * slow;
+        m.vz = (m.vz + m.pull.z * h) * slow;
         m.wx *= slow; m.wy *= slow; m.wz *= slow;
         let speed = m.vx * m.vx + m.vy * m.vy + m.vz * m.vz;
         if (speed > FASTEST * FASTEST) { let k = FASTEST / sqrt(speed); m.vx *= k; m.vy *= k; m.vz *= k; }

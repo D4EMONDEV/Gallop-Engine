@@ -12,7 +12,7 @@ cd Gallop-Engine
 gallop run
 ```
 
-ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- samples/premiere-salle` ouvre un exemple, et `samples/chamboule-tout` et `samples/conduite` en sont deux autres.
+ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- samples/premiere-salle` ouvre un exemple ; `samples/chamboule-tout`, `samples/conduite` et `samples/stade` en sont trois autres.
 
 ![Un stand de fête dans l'éditeur : une balle vient de renverser une pile de boîtes](docs/images/chamboule-tout.png)
 
@@ -342,7 +342,7 @@ class Mine extends Component {
 }
 ```
 
-- **`touched(other)` et `left(other)`** disent à chacun des deux qui le touche, une fois au début et une fois à la fin. Il faut que l'un des deux bouge.
+- **`touched(other)` et `left(other)`** disent à chacun des deux qui le touche, une fois au début et une fois à la fin. Il faut que l'un des deux bouge. Même un choc trop rapide pour durer une image s'entend.
 - **`world().raycast(place, way)`** rend le premier objet que rencontre un rayon, en quel point et à quelle distance ; **`world().near(place, 4)`**, ceux qui tombent ou qui arrêtent, à moins de quatre mètres.
 - **`body.push(way)`** lui ajoute de la vitesse, et `body.push(way, at)` le frappe à un endroit : il tourne aussi. `velocity`, `angularVelocity`, `mass`, `bounce`, `friction` se règlent dans l'éditeur ou pendant le jeu.
 - **Ce que le jeu déplace** emmène ce qu'il porte et pousse ce qu'il touche : un ascenseur, une porte, un tapis roulant.
@@ -381,10 +381,29 @@ class CarEffects extends Component {
 ```
 
 - **`VehicleController`** : `maxSpeed`, `acceleration`, `braking`, `steerAngle`. Sans `hasTractionControl`, les roues patinent et se bloquent. Sans `usesInput`, c'est le jeu qui conduit, par `throttle`, `steering` et `handbrake`.
+- **`downforce`**, dans le `VehicleController`, la plaque contre ce sur quoi elle roule : avec 25, elle monte aux murs et passe au plafond. Elle n'y tient que lancée, à partir du quart de sa vitesse : plus lente, elle retombe. Il lui faut des
+  courbes assez larges, des suspensions un peu raides, et des murs dont le `bounce` est à 0. `samples/stade` montre tous ces réglages.
 - **`WheelCollider`** : ce que la suspension a de course, de raideur et d'amorti, et ce que le pneu accroche. Une roue dit si elle touche (`isGrounded()`), sur quoi (`ground()`), ce qu'elle porte (`load()`) et de combien elle glisse (`slip()`).
 - **`engineSpeed()`** dit de 0 à 1 à quel régime tourne le moteur, et `gear()` la vitesse que la boîte a passée. Il monte, retombe à chaque vitesse, et remonte : il n'y a plus qu'à le donner à la hauteur d'un son.
 - **`centerOfMass`**, dans le `RigidBody`, descend le poids de la voiture : plus il est bas, moins elle se renverse.
 - **Une voiture garée** ne glisse pas, même sur une pente de 30 degrés, et s'endort comme le reste.
+
+#### Le stade, un vrai jeu
+
+![La voiture grimpe au mur du stade à 103 kilomètres à l'heure, et la caméra garde le ballon en vue](docs/images/stade.png)
+
+`samples/stade` est une première partie dans l'esprit de Rocket League, seul à l'entraînement : trois minutes, une voiture, un ballon, deux buts, et un stade où l'on roule partout, murs et plafond compris.
+
+| | Clavier et souris | Manette |
+|---|---|---|
+| Rouler, freiner, tourner | ZQSD ou les flèches | gâchettes et manche gauche |
+| Turbo | Majuscule ou clic gauche | B |
+| Frein à main | Espace | X |
+| Regarder le ballon, ou devant soi | C | Y |
+| Recommencer, pause | R, Échap | Back, Start |
+
+Son code tient en quatre fichiers courts : `voiture.gp`, `ballon.gp`, `camera.gp` et `partie.gp`. Le stade lui-même est bâti par un programme, `batir.gp` : changez-y une mesure, puis `gallop run batir.gp` dans ce dossier refait ses modèles,
+qui servent aussi aux chocs. C'est un bon point de départ pour un autre terrain.
 
 ### Les particules
 
@@ -589,8 +608,10 @@ Les sons placés dans la scène coûtent 0,2 ms par image pour 10 à la fois, 0,
 
 Un écran de 100 éléments ajoute 0,1 ms par image, et de 1 000, 0,6 ms, sur ce même PC plus rapide.
 
-Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
-benchmarks/editor.gp` refait ces mesures. Un code prend 4 ms par image, et 5 ms quand on y tape, qu'il ait 50 lignes ou 10 000 : c'est `benchmarks/code.gp`.
+Le stade de `samples/stade`, 28 000 triangles avec ses ombres et ses lampes, prend 1 ms par image, toujours sur ce PC plus rapide.
+
+Dans l'éditeur, en 1440 × 860 et sur ce même PC, un jeu neuf se montre en 1 ms par image, avec 1 000 formes en 1,2 ms, et avec 5 000 en 2 ms ; en jouant, 2,4, 2,5 et 3,5 ms. Quand un jeu prend plus de temps, l'éditeur garde le sien : il
+montre l'image d'avant en attendant la suivante. `gallop run benchmarks/editor.gp` refait ces mesures. Un code prend 0,8 ms par image, et 1 ms quand on y tape, qu'il ait 50 lignes ou 10 000 : c'est `benchmarks/code.gp`.
 
 Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lui faut 1,1 s, et 1,7 s pour l'éditeur.
 
@@ -626,7 +647,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), et les archives du paquet [`zip`](https://gallop-packages.darklash.fr/zip), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 353 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 358 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

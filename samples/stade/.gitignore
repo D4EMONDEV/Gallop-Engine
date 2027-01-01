@@ -1,0 +1,7 @@
+/stade
+/main
+/*.exe
+/packages/
+/.engine/
+/captures/
+/export/

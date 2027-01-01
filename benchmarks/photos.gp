@@ -70,6 +70,21 @@ private method burst() {
     });
 }
 
+// La voiture du stade grimpe au mur au turbo, et la caméra garde le ballon en vue.
+private method stadium() {
+    sample("stade", r => {
+        r.named("Ballon").position = vec(12, 6, -14);
+        r.named("Voiture").position = vec(24, 0, -10);
+        r.named("Voiture").rotation = vec(0, -65, 0);
+        r.ed.choose(r.named("Voiture"), false);
+        r.launch();
+        r.step(i => i.setKey(int('w'), 26, true, false));
+        r.step(i => i.setKey(0x400000E1, 225, true, false));
+        wait(r, () => r.ed.chosen()[0].worldPosition().y > 7, "la voiture ne monte pas au mur");
+        save(r, "stade");
+    });
+}
+
 // Le menu de pause de « conduite », que l'on pose et règle par-dessus ce que voit le joueur.
 private method screens() {
     sample("conduite", r => {
@@ -155,6 +170,7 @@ method main(args: string[]) {
     if (wants("signaux")) { signals(); }
     if (wants("voiture")) { drive(); }
     if (wants("particules")) { burst(); }
+    if (wants("stade")) { stadium(); }
     if (wants("ecrans")) { screens(); }
     if (wants("options")) { choices(); }
     if (wants("export")) { ship(); }

@@ -1321,6 +1321,7 @@ class Shape extends Component {
     var hasGrid: bool = false;              // des lignes tous les mètres, pour voir les tailles
     var texture: string = "";               // une image collée dessus : images/herbe.png
     var tiling: double = 1;                 // combien de fois elle se répète
+    var hasShadow: bool = true;             // elle fait de l'ombre : à éteindre pour de fines barres, qui rayeraient le sol
 }
 
 // Un modèle fait avec Blender ou un autre logiciel : .glb, .gltf ou .obj.
@@ -1328,6 +1329,7 @@ class Model extends Component {
     var file: string = "";                  // modeles/robot.glb
     var animation: string = "";             // le mouvement qu'il fait, s'il est animé : Walk
     var speed: double = 1;                  // à quelle vitesse
+    var hasShadow: bool = true;             // il fait de l'ombre
     private var time: double = 0;
 
     override method update(seconds: double) { time += seconds * speed; }
@@ -1358,7 +1360,12 @@ class Camera extends Component {
 
     // Ce qu'il voit, selon où est l'objet et de quel côté il est tourné.
     method(Viewpoint) view() {
-        let b = entity().pose().back.unit();
-        return Viewpoint { position: position(), yaw: degrees(atan2(b.x, b.z)), pitch: max(-89.9, min(89.9, degrees(asin(max(-1, min(1, -b.y)))) + pitch)), fieldOfView: fieldOfView };
+        let p = entity().pose();
+        let b = p.back.unit();
+        let level = Viewpoint { position: position(), yaw: degrees(atan2(b.x, b.z)), pitch: degrees(asin(max(-1, min(1, -b.y)))), fieldOfView: fieldOfView };
+        // Un objet penché sur le côté penche aussi ce que l'on voit.
+        let up = p.up.unit();
+        let roll = degrees(atan2(-up.dot(level.right()), up.dot(level.up())));
+        return level with { pitch: max(-89.9, min(89.9, level.pitch + pitch)), roll: if (abs(roll) < 0.01) 0 else roll };
     }
 }

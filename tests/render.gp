@@ -110,18 +110,22 @@ test "chaque forme se dessine, et tourne" {
     check(filled(sheetModel(), Vec3 { }) == 0 && filled(sheetModel(), vec(90, 0, 0)) is 1650..1900);
 }
 
-test "une forme fait de l'ombre, sauf si elle brille" {
+test "une forme fait de l'ombre, sauf si elle brille ou si on ne veut pas" {
     let s = Studio(SAMPLES);
-    let under = (isLit: bool, hasShadows: bool) => light(s.see(f => {
+    let seen = (isLit: bool, hasShadows: bool, hasShadow: bool) => light(s.see(f => {
         f.camera = Viewpoint { position: vec(0, 6, 0.01), pitch: -89.9, fieldOfView: 50 };
         f.sun = vec(1, 1, 0);
         f.hasShadows = hasShadows;
         f.add(cubeModel(), at(0, -0.5, 0, 6, 1, 6), Color.White);
         let b = box(f, 1.5, 1.5, 0, 1, Color.White);
         if (!isLit) { b.glow(1); }
+        b.hasShadow = hasShadow;
+        box(f, -1.5, 1.5, 0, 1, Color.White);
     }).colorAt(50, 50));
+    let under = (isLit: bool, hasShadows: bool) => seen(isLit, hasShadows, true);
     check(under(true, true) < under(false, true) - 100);
     check(abs(under(false, true) - under(true, false)) < 6);
+    check(abs(seen(true, true, false) - under(true, false)) < 6);           // ni si on ne veut pas de la sienne
 }
 
 test "une image se colle dans le bon sens, se répète, et se change" {

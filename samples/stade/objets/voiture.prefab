@@ -1,0 +1,347 @@
+prefab 1
+
+entity 1 "Voiture" {
+    RigidBody {
+        shape = Box
+        size = 1, 0.3, 1.9
+        center = 0, 0.39, 0
+        mass = 180
+        centerOfMass = 0, -0.12, 0
+        friction = 0.1
+    }
+
+    VehicleController {
+        maxSpeed = 23
+        acceleration = 16
+        braking = 28
+        steerAngle = 32
+        downforce = 25
+    }
+
+    Turbo {
+        flames { entity = 18 }
+        sound { entity = 18 }
+    }
+    Upright { }
+
+    entity 2 "Caisse" {
+        position = 0, 0.36, 0
+        scale = 0.96, 0.18, 1.86
+
+        Shape {
+            color = #2F6BFF
+            material = Polished
+        }
+    }
+
+    entity 3 "Capot" {
+        position = 0, 0.47, -0.5
+        rotation = -4, 0, 0
+        scale = 0.8, 0.07, 0.78
+
+        Shape {
+            color = #2F6BFF
+            material = Polished
+        }
+    }
+
+    entity 4 "Habitacle" {
+        position = 0, 0.56, 0.16
+        scale = 0.68, 0.22, 0.86
+
+        Shape {
+            color = #14171E
+            material = Polished
+        }
+        Collider { }
+    }
+
+    entity 5 "Toit" {
+        position = 0, 0.68, 0.18
+        scale = 0.6, 0.03, 0.62
+
+        Shape {
+            color = #2F6BFF
+            material = Polished
+        }
+    }
+
+    entity 6 "Roue avant gauche" {
+        position = -0.46, 0.2, -0.65
+        rotation = 0, 0, 90
+        scale = 0.4, 0.2, 0.4
+
+        Shape {
+            form = Cylinder
+            color = #1A1B1F
+            roughness = 0.8
+        }
+        WheelCollider {
+            stiffness = 6
+            damping = 1
+            suspensionDistance = 0.12
+            friction = 2.5
+            isSteering = true
+        }
+
+        entity 26 "Jante" {
+            position = 0, 0, 0
+            scale = 0.62, 1.04, 0.62
+
+            Shape {
+                form = Cylinder
+                color = #C8D2E0
+                material = Metal
+            }
+        }
+    }
+
+    entity 7 "Roue avant droite" {
+        position = 0.46, 0.2, -0.65
+        rotation = 0, 0, 90
+        scale = 0.4, 0.2, 0.4
+
+        Shape {
+            form = Cylinder
+            color = #1A1B1F
+            roughness = 0.8
+        }
+        WheelCollider {
+            stiffness = 6
+            damping = 1
+            suspensionDistance = 0.12
+            friction = 2.5
+            isSteering = true
+        }
+
+        entity 27 "Jante" {
+            position = 0, 0, 0
+            scale = 0.62, 1.04, 0.62
+
+            Shape {
+                form = Cylinder
+                color = #C8D2E0
+                material = Metal
+            }
+        }
+    }
+
+    entity 9 "Roue arrière gauche" {
+        position = -0.46, 0.2, 0.65
+        rotation = 0, 0, 90
+        scale = 0.4, 0.2, 0.4
+
+        Shape {
+            form = Cylinder
+            color = #1A1B1F
+            roughness = 0.8
+        }
+        WheelCollider {
+            stiffness = 6
+            damping = 1
+            suspensionDistance = 0.12
+            friction = 2.5
+        }
+
+        entity 29 "Jante" {
+            position = 0, 0, 0
+            scale = 0.62, 1.04, 0.62
+
+            Shape {
+                form = Cylinder
+                color = #C8D2E0
+                material = Metal
+            }
+        }
+    }
+
+    entity 10 "Roue arrière droite" {
+        position = 0.46, 0.2, 0.65
+        rotation = 0, 0, 90
+        scale = 0.4, 0.2, 0.4
+
+        Shape {
+            form = Cylinder
+            color = #1A1B1F
+            roughness = 0.8
+        }
+        WheelCollider {
+            stiffness = 6
+            damping = 1
+            suspensionDistance = 0.12
+            friction = 2.5
+        }
+
+        entity 30 "Jante" {
+            position = 0, 0, 0
+            scale = 0.62, 1.04, 0.62
+
+            Shape {
+                form = Cylinder
+                color = #C8D2E0
+                material = Metal
+            }
+        }
+    }
+
+    entity 13 "Aileron" {
+        position = 0, 0.68, 0.86
+        scale = 0.92, 0.03, 0.2
+
+        Shape {
+            color = #E8ECF4
+            material = Polished
+        }
+    }
+
+    entity 14 "Pied gauche" {
+        position = -0.34, 0.57, 0.86
+        scale = 0.04, 0.2, 0.12
+
+        Shape {
+            color = #E8ECF4
+            material = Polished
+        }
+    }
+
+    entity 15 "Pied droit" {
+        position = 0.34, 0.57, 0.86
+        scale = 0.04, 0.2, 0.12
+
+        Shape {
+            color = #E8ECF4
+            material = Polished
+        }
+    }
+
+    entity 16 "Phares" {
+        position = 0, 0.4, -0.93
+        scale = 0.8, 0.06, 0.03
+
+        Shape {
+            color = #DCEBFF
+            material = Light
+            emission = 3
+        }
+    }
+
+    entity 17 "Feux" {
+        position = 0, 0.4, 0.93
+        scale = 0.8, 0.06, 0.03
+
+        Shape {
+            color = #FF3030
+            material = Light
+            emission = 2.5
+        }
+    }
+
+    entity 18 "Turbo" {
+        position = 0, 0.38, 0.98
+        rotation = 90, 0, 0
+
+        ParticleSystem {
+            form = Smoke
+            rate = 45
+            isOn = false
+            lifetime = 0.9
+            speed = 3
+            spread = 8
+            area = 0.5, 0, 0.05
+            size = 0.16
+            endSize = 0.7
+            color = #FFB46E78
+            endColor = #C8C8C800
+            emission = 0
+            drag = 1.5
+            turbulence = 0.2
+        }
+
+        AudioSource {
+            file = "sons/turbo.ogg"
+            volume = 0.8
+            range = 60
+            isOn = false
+        }
+
+        entity 19 "Flamme gauche" {
+            position = -0.24, 0, 0
+
+            ParticleSystem {
+                rate = 160
+                isOn = false
+                lifetime = 0.2
+                speed = 9
+                spread = 4
+                size = 0.2
+                endSize = 0.06
+                color = #78C8FF
+                endColor = #FF5A0000
+                emission = 3
+                inheritVelocity = 1
+            }
+        }
+
+        entity 20 "Flamme droite" {
+            position = 0.24, 0, 0
+
+            ParticleSystem {
+                rate = 160
+                isOn = false
+                lifetime = 0.2
+                speed = 9
+                spread = 4
+                size = 0.2
+                endSize = 0.06
+                color = #78C8FF
+                endColor = #FF5A0000
+                emission = 3
+                inheritVelocity = 1
+            }
+        }
+    }
+
+    entity 11 "Moteur" {
+        position = 0, 0.4, 0.5
+
+        AudioSource {
+            file = "sons/moteur.ogg"
+            volume = 0.3
+            range = 60
+        }
+
+        EngineSound {
+            car { entity = 1 }
+        }
+    }
+
+    entity 12 "Pneus" {
+        ParticleSystem {
+            form = Smoke
+            rate = 0
+            isOn = false
+            lifetime = 1.4
+            speed = 0.8
+            spread = 70
+            size = 0.2
+            endSize = 1
+            color = #E6E6E6A0
+            endColor = #F0F0F000
+            emission = 0
+            drag = 1
+            turbulence = 0.3
+            spin = 30
+            randomness = 0.6
+        }
+
+        AudioSource {
+            file = "sons/pneus.ogg"
+            volume = 0
+            range = 60
+        }
+
+        Skid {
+            car { entity = 1 }
+        }
+    }
+}

@@ -30,6 +30,7 @@ class Mass {
 
     var gravity: double = 1;
     var drag: double = 0;
+    var pull: Vec3 = Vec3 { };              // ce qui la tire en plus de la pesanteur, en mètres par seconde à chaque seconde : l'air qui plaque une voiture
     var thin: double = 0;                   // du centre au bord le plus proche : de quoi savoir si elle peut traverser un mur en un pas
     var wide: double = 0;                   // et au plus loin
     var path: double = 0;                   // tout ce qu'elle a parcouru, à son bord : de quoi savoir si l'on doit y regarder de nouveau

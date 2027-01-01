@@ -493,7 +493,7 @@ class Painter {
         let isLit = item.isLit && part.isLit;
         let paint = paintOf(item.paint, bone >= 0);
         let mesh = meshOf(item.model);
-        let key = mesh.id << 40 | dress.id << 20 | paint.id << 8 | min(number, 127) << 1 | (if (isLit) 1 else 0);
+        let key = (if (item.hasShadow) 0 else 1 << 62) | mesh.id << 40 | dress.id << 20 | paint.id << 8 | min(number, 127) << 1 | (if (isLit) 1 else 0);
         var b = groups[key];
         if (b == null || b.firsts[0] != part.first) {
             // On ne voit pas à travers un verre comme à travers une vitre teintée : il cache, et montre lui-même ce qui est derrière.
@@ -507,7 +507,7 @@ class Painter {
                 corners.push(if (n > 0) n else corners.last());
             }
             let one = Batch { mesh: mesh, dress: dress, paint: paint, firsts: firsts, corners: corners, values: sixteen(item.paint?.values ?? []),
-                hides: hides, shades: !isClear && isLit };
+                hides: hides, shades: !isClear && isLit && item.hasShadow };
             groups[key] = one;
             order.push(one);
             b = one;

@@ -59,6 +59,7 @@ class Item {
     var tiles: double = 1;                  // et répétée autant de fois de chaque côté
     var isLit: bool = true;                 // sinon il garde sa couleur partout, sans lumière ni ombre,
     var light: double = 1;                  // et brille avec cette force
+    var hasShadow: bool = true;             // il fait de l'ombre, s'il ne brille pas
     var metallic: double = 0;               // de 0 à 1
     var rough: double = -1;                 // de 0, un miroir, à 1, tout mat ; -1 pour une matière ordinaire
     var glassy: double = -1;                // en verre : à quel point il est dépoli ; -1 s'il ne l'est pas
@@ -75,6 +76,7 @@ class Item {
         tiles = 1;
         isLit = true;
         light = 1;
+        hasShadow = true;
         metallic = 0;
         rough = -1;
         glassy = -1;

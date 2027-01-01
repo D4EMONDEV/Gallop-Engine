@@ -86,6 +86,7 @@ class View {
         }
         if (shape.texture != "") { i.picture = files.image(shape.texture); }
         i.tiles = shape.tiling;
+        i.hasShadow = shape.hasShadow;
         if (shape.hasGrid) { i.paint = grid; }
     }
 
@@ -93,6 +94,7 @@ class View {
         if (figure.file == "") { return; }
         let m = files.model(figure.file) ?? return;
         let i = f.add(m, e.pose(), Color.White);
+        i.hasShadow = figure.hasShadow;
         if (m.animations().contains(figure.animation)) { i.play(figure.animation, figure.moment()); }
     }
 }

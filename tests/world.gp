@@ -393,3 +393,18 @@ test "changer de scène oublie ce qui attendait" {
     w.update(1);
     check(c.told == "");
 }
+
+test "une caméra penchée penche ce que l'on voit, où qu'elle regarde" {
+    let w = newWorld(Input { });
+    let e = w.add("Caméra", vec(0, 2, 0));
+    let c = e.add(Camera { });
+    let isNear = (a: Vec3, b: Vec3) => a.distance(b) < 1e-6;
+    for (let turn in [vec(0, 0, 0), vec(0, 0, 30), vec(0, 0, 90), vec(0, 0, 180), vec(20, 50, -40), vec(-60, 200, 135)]) {
+        e.rotation = turn;
+        let v = c.view();
+        let p = e.pose();
+        check(isNear(v.front(), p.back.unit().times(-1)) && isNear(v.up(), p.up.unit()) && isNear(v.right(), p.right.unit()));
+    }
+    e.rotation = vec(20, 50, 0);
+    check(c.view().roll == 0);
+}

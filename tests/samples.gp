@@ -2,6 +2,7 @@
 import asset.sound;
 import links;
 import maths.space;
+import physics;
 import platform.input;
 import scene;
 import tests.robot;
@@ -106,7 +107,40 @@ test "le joueur règle la caméra de l'exemple dans ses options, et la retrouve 
     });
 }
 
+test "dans le stade, la voiture monte au mur, passe au plafond, et redescend de l'autre côté" {
+    sample("stade", r => {
+        r.named("Ballon").position = vec(0, 1.5, 40);
+        r.named("Voiture").position = vec(18, 0, 12);
+        r.named("Voiture").rotation = vec(0, -90, 0);
+        r.ed.choose(r.named("Voiture"), false);
+        let at = () => r.ed.chosen()[0].worldPosition();
+        check(r.launch());
+        r.step(i => i.setKey(int('w'), 26, true, false));
+        check(r.until(() => at().y > 9 && at().x > 44.5));
+        check(r.until(() => at().y > 19.5 && at().x < 30));
+        check(r.until(() => at().y < 9 && at().x < -44.5) && r.journal() == "");
+    });
+}
+
+test "chaque but du stade compte pour l'autre camp, puis l'on remet en jeu" {
+    for (let end in [-1.0, 1.0]) {
+        sample("stade", r => {
+            r.named("Ballon").position = vec(3, 3, end * 54);
+            r.named("Ballon").get<RigidBody>()!.velocity = vec(0, 0, end * 25);
+            r.named("Voiture").position = vec(20, 0, 20);
+            r.ed.choose(r.named(if (end < 0) "Nos buts" else "Leurs buts"), false);
+            check(r.launch() && r.until(() => r.ed.chosen()[0].get<Counter>()!.value == 1));
+            r.ed.choose(r.named("Ballon"), false);
+            check(r.until(() => !r.ed.chosen()[0].get<Shape>()!.isActive));
+            check(r.until(() => r.ed.chosen()[0].get<Shape>()!.isActive && r.ed.chosen()[0].worldPosition().distance(vec(3, 3, end * 54)) < 2));
+            r.ed.choose(r.named(if (end < 0) "Leurs buts" else "Nos buts"), false);
+            r.follow(3);
+            check(r.ed.chosen()[0].get<Counter>()!.value == 0 && r.journal() == "");
+        });
+    }
+}
+
 test "les sons des exemples se lisent tous" {
     for (let f in ["boite", "gagne", "lancer", "orgue"]) { check(readSound("samples/chamboule-tout/sons/${f}.ogg", true).strip(0)!.size > 1000); }
-    for (let f in ["choc", "explosion", "moteur", "pneus", "turbo"]) { check(readSound("samples/conduite/sons/${f}.ogg", true).strip(0)!.size > 1000); }
+    for (let s in ["conduite", "stade"]) { for (let f in ["choc", "explosion", "moteur", "pneus", "turbo"]) { check(readSound("samples/${s}/sons/${f}.ogg", true).strip(0)!.size > 1000); } }
 }
