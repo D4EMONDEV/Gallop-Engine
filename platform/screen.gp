@@ -33,7 +33,9 @@ class Screen {
     destructor() {
         for (let p in pads.values()) { SDL_CloseGamepad(p); }
         SDL_DestroyWindow(window);
-        SDL_Quit();
+        // Ce qu'elle a ouvert, et rien d'autre : SDL_Quit() emporterait aussi les sons, qui s'en vont parfois après elle.
+        SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
 
     // Où la carte graphique peut dessiner : une « surface » de Vulkan, que celui qui la demande devra rendre.

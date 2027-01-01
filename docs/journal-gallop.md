@@ -124,7 +124,9 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 68 | deux tâches ne peuvent pas travailler sur les mêmes objets | chacune reçoit une copie de ce qu'on lui donne : c'est ce qui rend une tâche sûre. Mais la physique, où des centaines de chocs se calculent chacun de leur côté, ne peut donc pas se partager entre les cœurs : recopier le monde à chaque pas coûterait plus que le calcul |
 | 69 | une struct ne se change pas sur place quand elle vient d'un `let` | `let size = skin.size; size.y = 0;` demande un `var`. C'est voulu, et le message le dit ; seulement noté parce que je m'y suis pris trois fois |
 | 71 | le paquet `native` ne donnait ni `SDL_free`, ni `SDL_filesystem.h` | un son lu par `SDL_LoadWAV` se rend par `SDL_free`, que `platform/sound.gp` a d'abord déclaré lui-même. Ce qui écrit le paquet sautait « system.h », et « filesystem.h » finit pareil : onze fonctions manquaient — **corrigé** dans `native` 1.2.1 |
-| 72 | tuer `gallop run` ne tuait pas le programme qu'il avait lancé | un essai arrêté par `timeout` laissait un jeu tourner, caché, jusqu'au redémarrage. Sous Linux, il s'arrête maintenant avec `gallop` — **corrigé** |
+| 72 | tuer `gallop run` ne tuait pas le programme qu'il avait lancé | un essai arrêté par `timeout` laissait un jeu tourner, caché, jusqu'au redémarrage. Il s'arrête maintenant avec `gallop`, sous Linux puis sous Windows — **corrigé** |
+| 73 | `gallop run` ne trouvait pas la DLL d'un paquet | `SDL3.dll` est à côté du moteur, et un jeu ne la trouvait pas, sauf si une autre traînait dans PATH. Un paquet peut maintenant apporter la sienne — **corrigé** |
+| 74 | sous Windows, un programme à la mémoire abîmée s'arrêtait sans un mot | `gallop run` rendait 116. C'est ainsi que s'est montré le défaut du son à la fermeture ; il a fallu une image mémoire et `cdb` pour le trouver. Gallop dit maintenant pourquoi — **corrigé** |
 
 ### Messages d'erreur qui pourraient aider davantage
 

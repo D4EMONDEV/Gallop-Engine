@@ -209,7 +209,7 @@ Il lit les `.wav` et les `.ogg`. Le lecteur de `.ogg` est écrit en Gallop, comm
 Tout se fait pareil, sans rien installer de plus : `SDL3.dll`, dont le moteur se sert, est ici, et chaque nouveau jeu en reçoit une copie.
 
 Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images, ses modèles, ses sons et `commandes.json`, dans le même dossier. Le jeu d'exemple y dessine exactement la même
-image. Tout cela a été essayé sous Wine, pas encore sur un vrai Windows.
+image. Essayé le 1er janvier 2027 sur un vrai Windows 11, avec une GeForce RTX 5070 Ti : tous les essais passent, et le chamboule-tout demande moins d'une milliseconde par image.
 
 ## La lumière
 
@@ -290,7 +290,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 205 essais, en deux minutes et vingt secondes : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 206 essais, en deux minutes et vingt secondes : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

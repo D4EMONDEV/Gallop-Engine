@@ -130,6 +130,7 @@ dans un seul composant qui les tient toutes. Le reste du jeu n'a pas à le savoi
 Fait le 31 décembre 2026, avant tout le reste : Gallop appelle les DLL, le paquet `native` donne leurs noms, et le moteur garde dans un seul fichier, `platform/system.gp`, ce qui change d'un système à l'autre. Sous Wine, les essais passent
 tous, l'éditeur crée un jeu, le construit, le reconstruit quand une source change, et continue quand le jeu s'arrête sur une faute ; le jeu d'exemple donne la même image que sous Linux, au pixel près.
 
-Il reste à l'essayer sur un vrai Windows, avec une vraie carte graphique : Wine dessine ici avec le processeur, à 6 images par seconde, et ne dit donc rien de la vitesse.
+Essayé le 1er janvier 2027 sur un vrai Windows 11, avec une GeForce RTX 5070 Ti : les 206 essais passent, le chamboule-tout est fluide et s'entend, et une image de 1280 × 720 demande 0,92 ms. Ce PC a montré un défaut du moteur, corrigé :
+quitter un jeu pendant qu'un son jouait l'arrêtait sur une faute, parce que fermer la fenêtre fermait tout SDL, sons compris.
 
 Il n'y a pas d'équivalent de `managed/` : Devex a C# pour écrire un jeu sans refaire le moteur. Ici, le jeu et le moteur sont dans le même langage, et tout se reconstruit en moins d'une seconde.

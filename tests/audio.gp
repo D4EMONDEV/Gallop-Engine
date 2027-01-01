@@ -9,6 +9,7 @@ import native.sdl;
 import platform.input;
 import platform.sound;
 import platform.system;
+import runtime;
 import runtime.kinds;
 import runtime.play;
 import scene;
@@ -200,6 +201,24 @@ test "dix pièces prises d'un coup ne font pas dix fois plus de bruit" {
     let r = Room();
     for (let i in 1..10) { r.world.playSound("note.wav"); }
     check(r.mixer.count() == 3);
+}
+
+// Un jeu entier, que l'on quitte au milieu d'un son. Sa fenêtre disparaît avant son monde : elle ne doit pas emporter les sons, que le monde rend ensuite.
+private method(int) leaveWhileItRings() {
+    let folder = createTempFolder()!;
+    let recorder = Recorder(folder);
+    writeTone(folder + "/note.wav", 0.2, 500);
+    let g = Game("Essai", 64, 64, true);
+    g.view.files.folder = folder + "/";
+    let mixer = if (g.world.sounds is Mixer(m)) m else Mixer(g.view.files);
+    mixer.isMuted = false;                              // une fenêtre cachée se tait, d'habitude
+    g.world.add("Musique", vec(0, 0, 0)).add(Speaker { file: "note.wav", reach: 0 });
+    g.world.playSound("note.wav");
+    for (let i in 1..3) { advance(g.world, 0.01); }
+    return mixer.count();
+}
+test "quitter un jeu pendant qu'un son s'entend ne casse rien" {
+    for (let i in 1..3) { check(leaveWhileItRings() == 2); }
 }
 
 test "un fichier de sons qui manque se dit une fois, et le jeu continue" {
