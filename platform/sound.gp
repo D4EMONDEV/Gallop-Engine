@@ -4,7 +4,6 @@ import native;
 import native.sdl;
 
 extern "libc.so.6" or "ucrtbase.dll" { private method memcpy(to: int, from: int16[], size: int); }
-extern "libSDL3.so.0" or "SDL3.dll" { private method SDL_free(place: int64); }
 
 let FRAME = 4;                              // un échantillon : deux voies de 16 bits
 private let AHEAD = 0.5;                    // ce que chacun a toujours d'avance, en secondes : un jeu qui s'arrête moins longtemps ne s'entend pas

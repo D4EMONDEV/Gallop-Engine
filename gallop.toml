@@ -5,4 +5,4 @@ shows = ["core", "scene", "physics", "audio", "ui", "platform.controls", "platfo
 
 [packages]
 maths = "1.1.0"
-native = "1.2.0"
+native = "1.2.1"

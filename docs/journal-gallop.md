@@ -60,10 +60,10 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | | Ce qui manque | Pour le moteur | Contournement |
 |---|---|---|---|
 | 2 | `Window` ne laisse pas la carte graphique dessiner directement dedans : l'image de `scene` repasse par le processeur | 9 ms par image vide en 1280 × 720, 25,7 en 4K, sur 16 permises | **réglé** dans les paquets : `scene.front` dessine directement (5 ms, panneaux compris), `panels` ouvre la fenêtre |
-| 3 | pas de manette | aucun jeu à la manette | SDL3 par `extern` : l'appel répond, pas essayé avec une vraie manette |
+| 3 | pas de manette | aucun jeu à la manette | **réglé** dans le moteur : SDL3, par le paquet `native`, et des commandes qui ont un nom (`platform/controls.gp`) |
 | 4 | pas de souris capturée, et `mouseX` s'arrête au bord | pas de vue à la première personne | **réglé** dans le paquet `panels` : `screen.hold(true)` |
 | 5 | `Key` ne connaît une touche que par sa lettre, pas par sa place, et confond le pavé numérique avec les chiffres | ZQSD et WASD demandent deux réglages | **réglé** dans le paquet `panels` : `Spot.Forward` |
-| 6 | sons : `.wav` seulement, volume fixé au départ, ni gauche/droite, ni hauteur | musique lourde, pas de son placé dans l'espace | un mélangeur à écrire dans le moteur |
+| 6 | sons : `.wav` seulement, volume fixé au départ, ni gauche/droite, ni hauteur | musique lourde, pas de son placé dans l'espace | **réglé** dans le moteur : `audio.gp`, et un lecteur de `.ogg` écrit en Gallop |
 | 7 | `fromJson` refuse un tableau d'objets de plusieurs classes (`Part[]`) | c'est la forme même d'une scène sauvée | ranger `{ kind, data }`, et donner au monde une fonction par classe : `world.know<Spin>("Spin")`, que l'éditeur écrit lui-même |
 | 8 | un programme ne peut pas demander la liste des champs d'une classe, ni les cas d'un enum | un éditeur qui montre les réglages d'un objet | l'éditeur lit les sources du jeu (`guide.gp`, 150 lignes). Il y gagne les commentaires, qu'il montre en explication |
 | 9 | une tâche reçoit toujours une copie | partager la physique entre les cœurs à chaque image : 1 ms pour envoyer 100 000 struct, 2 ms pour 100 000 objets, avant tout calcul | garder les tâches pour charger des fichiers ; gros calculs sur la carte |
@@ -101,7 +101,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 42 | `indexOf` et `startsWith` partent toujours du début | pour lire un fichier, il faut couper le texte, donc le recopier |
 | 43 | `char` ne sait pas s'il est une lettre ou un chiffre | `c >= 'a' && c <= 'z' \|\| ...`, réécrit dans chaque lecteur de fichier |
 | 44 | un très gros paquet ralentit chaque construction | les 34 000 lignes de `native.vulkan` sont relues à chaque fois : l'éditeur se construit en 0,95 s, contre 0,7 avant, et y prend 218 Mo au lieu de 134 |
-| 45 | un constructeur ne peut pas en appeler un autre de la même classe | `constructor(a: int) { this(a, false); }` : le message parle d'un objet pas encore complet, et d'une valeur qui n'est pas une fonction. Une seule forme a été gardée |
+| 45 | un constructeur ne peut pas en appeler un autre de la même classe | `constructor(a: int) { this(a, false); }` donnait trois erreurs sans rapport. Gallop le dit maintenant, et propose une méthode `static` — message **corrigé** |
 | 46 | `gallop publish` ne disait pas pourquoi un paquet restait sur l'ordinateur | sans fichier d'entrée du même nom, `native` n'allait pas au registre, et rien ne l'expliquait — **corrigé** |
 | 47 | `gallop test`, dans un projet, donnait 0 aux champs `static` de certains fichiers | ceux que le premier fichier du projet n'importait pas : le test s'arrêtait sur une mémoire interdite. Trouvé en essayant `native` — **corrigé** |
 | 48 | on ne peut pas ranger l'adresse d'une méthode dans une struct du C | Vulkan l'attend dans `pfnUserCallback`. `native` 1.1.0 l'obtient par un détour : `PFN_vkDebugUtilsMessengerCallbackEXT(hear)` |
@@ -110,7 +110,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 52 | une fonction du C garde son nom dans le programme | celle que `native` cache et celle qu'il montre ne diffèrent parfois que par ce qu'elles rendent, comme `SDL_GetJoystickGUID` : il ajoute à la première un nombre que SDL ne regarde pas |
 | 53 | un programme pour les deux systèmes ne peut pas appeler une fonction qui n'existe que sous l'un | tout ce qu'il appelle est cherché au départ. `native` passe donc par des fonctions que les deux ont, comme `memcpy` au lieu de `mempcpy`. Pour la mémoire partagée, qui n'a rien de commun d'un système à l'autre, `extern find { ... }` suffit : une fonction n'y est cherchée qu'au premier appel — **réglé** ainsi dans `platform/shared.gp` |
 | 54 | on ne peut pas demander à un objet quelle est sa classe exacte | le monde garde une liste par sorte de composant ; il a fallu une interface cachée et une classe générique par liste, et essayer chaque composant avec chacune |
-| 55 | `gallop debug --editor` n'attend qu'à une adresse que Gallop ne sait pas ouvrir | c'est une prise de fichier, faite pour VS Code. L'éditeur de code du moteur ne peut donc pas encore s'y joindre |
+| 55 | `gallop debug --editor` n'attend qu'à une adresse que Gallop ne sait pas ouvrir | c'est une prise de fichier, faite pour VS Code. L'éditeur de code du moteur ne peut donc pas encore s'y joindre — **corrigé**, voir 66 |
 | 56 | une variable qui s'appelle `new` ne peut pas être suivie de `is` | `let new = ...; if (new is Object) { }` : « « new » est de trop : le nom de la classe suffit. Solution : écris « is(...) » ». Gallop croit lire la création d'un objet d'une classe `is` ; partout ailleurs, `new` est un nom comme un autre — **corrigé** |
 | 57 | `x ?? exit(0)` est refusé | « Cet appel ne renvoie aucune valeur. » `?? return`, `?? continue` et `?? throw` passent, alors que `exit` ne revient pas non plus ; il faut un `if` — **corrigé** |
 | 60 | copier un tableau de struct ne copie pas les tableaux qui sont dans ces struct | `docks.copy()` : deux éditeurs partageaient la liste des panneaux de chaque côté, et fermer un panneau dans l'un le fermait dans l'autre. Rien ne le laisse voir ; il faut `docks.map(d => d with { panels: d.panels.copy() })` |
@@ -123,7 +123,8 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 67 | le débogueur n'appelle aucune méthode | `entity().turn.y` ne se lit pas ; l'éditeur le traduit donc en `owner.turn.y`, un champ qu'il connaît. Une méthode qui ne fait que rendre un champ pourrait se lire d'elle-même |
 | 68 | deux tâches ne peuvent pas travailler sur les mêmes objets | chacune reçoit une copie de ce qu'on lui donne : c'est ce qui rend une tâche sûre. Mais la physique, où des centaines de chocs se calculent chacun de leur côté, ne peut donc pas se partager entre les cœurs : recopier le monde à chaque pas coûterait plus que le calcul |
 | 69 | une struct ne se change pas sur place quand elle vient d'un `let` | `let size = skin.size; size.y = 0;` demande un `var`. C'est voulu, et le message le dit ; seulement noté parce que je m'y suis pris trois fois |
-| 71 | le paquet `native` ne donnait ni `SDL_free`, ni `SDL_filesystem.h` | un son lu par `SDL_LoadWAV` se rend par `SDL_free`, que `platform/sound.gp` déclare donc lui-même. Ce qui écrit le paquet sautait « system.h », et « filesystem.h » finit pareil : onze fonctions manquaient — **corrigé** dans `native` 1.2.1, qui reste à publier |
+| 71 | le paquet `native` ne donnait ni `SDL_free`, ni `SDL_filesystem.h` | un son lu par `SDL_LoadWAV` se rend par `SDL_free`, que `platform/sound.gp` a d'abord déclaré lui-même. Ce qui écrit le paquet sautait « system.h », et « filesystem.h » finit pareil : onze fonctions manquaient — **corrigé** dans `native` 1.2.1 |
+| 72 | tuer `gallop run` ne tuait pas le programme qu'il avait lancé | un essai arrêté par `timeout` laissait un jeu tourner, caché, jusqu'au redémarrage. Sous Linux, il s'arrête maintenant avec `gallop` — **corrigé** |
 
 ### Messages d'erreur qui pourraient aider davantage
 
