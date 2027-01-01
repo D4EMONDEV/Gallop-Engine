@@ -1,6 +1,8 @@
 // Ce que les sources d'un jeu disent de ses composants : leurs champs, leurs types, et les commentaires écrits à côté. L'éditeur les montre à qui
 // règle un objet, et n'a donc rien d'autre à apprendre d'un nouveau composant.
 
+let SHIPPED = "export/";                    // dans un projet, le dossier des jeux livrés
+
 class FieldInfo {
     let name: string;
     let type: string;
@@ -184,11 +186,11 @@ class Guide {
     }
 }
 
-// Les fichiers d'un projet, à partir de son dossier, sans ce qui est caché, ses paquets, ni ce qui sert à Windows.
+// Les fichiers d'un projet, à partir de son dossier, sans ce qui est caché, ses paquets, les jeux livrés, ni ce qui sert à Windows.
 method(string[]) filesOf(folder: string) {
     let from = if (folder.endsWith("/")) folder else folder + "/";
     return (listAllFiles(from) ?? []).map(f => if (f.startsWith(from)) f.substring(from.length, f.length) else f)
-        .filter(f => !f.startsWith("packages/") && !f.startsWith(".") && !f.contains("/.") && !f.endsWith(".dll") && !f.endsWith(".exe"));
+        .filter(f => !f.startsWith("packages/") && !f.startsWith(SHIPPED) && !f.startsWith(".") && !f.contains("/.") && !f.endsWith(".dll") && !f.endsWith(".exe"));
 }
 
 // Une classe écrite sur une seule ligne, comme si elle l'était sur plusieurs.

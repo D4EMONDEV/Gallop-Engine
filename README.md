@@ -459,11 +459,34 @@ aigu en arrivant et plus grave en s'éloignant ; `dopplerLevel` règle de combie
 
 Il lit les `.wav` et les `.ogg`. Le lecteur de `.ogg` est écrit en Gallop, comme le reste : une minute se décode en 0,1 s, au fur et à mesure.
 
+## Donner son jeu
+
+« Projet, Exporter le jeu... » prépare un dossier à donner. Celui qui le reçoit le range où il veut et lance le programme : il n'a rien à installer.
+
+![La fenêtre « Exporter le jeu » : le nom, l'icône et la première scène, l'archive, et ce qui a été fait](docs/images/export.png)
+
+```
+export/Conduite 1.0.zip             le même dossier, à envoyer
+export/Conduite/Conduite.exe        le jeu, avec son icône, son nom et sa version : ceux des réglages du projet
+export/Conduite/SDL3.dll            sous Windows
+export/Conduite/data/               ses scènes, ses modèles, ses images, ses sons, et tout autre fichier du projet
+```
+
+Son code n'y est pas, et les scènes et les modèles sont en binaire, presque deux fois plus courts que leur texte. L'export lance ensuite le jeu une fois, sans le montrer, et dit s'il démarre et s'il lui manque un fichier. Chez le joueur, un jeu qui ne peut
+pas commencer le dit dans une petite fenêtre.
+
+- **Les chemins ne changent pas.** Le jeu livré se place dans `data/` en partant : `world().loadScene("scenes/fin.scene")`, `readFile("textes/aide.txt")` et `writeFile("partie.blocks", ...)` marchent comme dans le projet, d'où qu'on le lance.
+- **Exporter de nouveau** refait `data/` en entier : une partie enregistrée en essayant le jeu livré disparaît.
+- **Windows se méfie d'un programme qui n'est pas signé** : il peut dire « Windows a protégé votre ordinateur ». Il faut cliquer sur « Informations complémentaires », puis sur « Exécuter quand même ». Une signature s'achète.
+- **Chaque système fait le jeu pour lui** : sous Windows, pour Windows ; sous Linux, pour Linux. Là, ce n'est pas encore essayé.
+
+Sans ouvrir de fenêtre : `gallop run -- --export ~/Jeux/labyrinthe`, depuis le dossier du moteur.
+
 ## Sous Windows
 
 Tout se fait pareil, sans rien installer de plus : `SDL3.dll`, dont le moteur se sert, est ici, et chaque nouveau jeu en reçoit une copie.
 
-Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images, ses modèles, ses sons et `commandes.blocks`, dans le même dossier. Le jeu d'exemple y dessine exactement la même
+Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, et tous ses fichiers dans un dossier `data`. Le jeu d'exemple y dessine exactement la même
 image. Essayé le 1er janvier 2027 sur un vrai Windows 11, avec une GeForce RTX 5070 Ti : tous les essais passent, et le chamboule-tout demande moins d'une milliseconde par image.
 
 ## La lumière
@@ -532,9 +555,9 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | | |
 |---|---|
 | `core.gp` | vecteurs, angles, places, caméra |
-| `platform/` | la fenêtre, le clavier, la souris, les manettes et le son, par SDL3 ; les commandes d'un jeu (`controls.gp`) ; un autre programme à qui parler (`partner.gp`), et de la mémoire à partager avec lui (`shared.gp`) ; ce qui change d'un système à l'autre (`system.gp`) |
+| `platform/` | la fenêtre, le clavier, la souris, les manettes et le son, par SDL3 ; les commandes d'un jeu (`controls.gp`) ; un autre programme à qui parler (`partner.gp`), et de la mémoire à partager avec lui (`shared.gp`) ; ce qui change d'un système à l'autre (`system.gp`), et où un jeu livré trouve ses fichiers (`shipped.gp`) |
 | `animation/` | les os et les mouvements d'un personnage |
-| `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples ; les sons, `.wav` et `.ogg` (`vorbis.gp`) |
+| `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples ; les sons, `.wav` et `.ogg` (`vorbis.gp`) ; les scènes en binaire d'un jeu livré (`packed.gp`) |
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
 | `ui.gp` | ce qu'un jeu dessine lui-même par-dessus la 3D |
@@ -547,16 +570,16 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `particles.gp` | le feu, la fumée, les étincelles : quand et d'où elles partent ; leur dessin est dans `shaders/specks.vert` |
 | `widgets.gp`, `widgets/` | les écrans d'un jeu : textes, boutons, menus, compteurs ; leur place, et ce que leur font la souris, le clavier et la manette (`desk.gp`) |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), les particules toutes prêtes (`effects.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`) et les réglages du projet (`options.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), les particules toutes prêtes (`effects.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`) et les réglages du projet (`options.gp`), le jeu que l'on donne (`export.gp`, sa fenêtre `shipping.gp`, son icône et son nom `stamp.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse, et refaire les images de l'éditeur que montre cette page (`photos.gp`) |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
 | `editor/fonts/` | Inter et JetBrains Mono, libres sous la licence SIL OFL, jointe |
 | `shaders/`, `samples/`, `tests/`, `docs/` | |
 
-Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
+Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), et les archives du paquet [`zip`](https://gallop-packages.darklash.fr/zip), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 312 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 325 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

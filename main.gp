@@ -3,7 +3,9 @@
 //     gallop run                          les derniers jeux, et de quoi en commencer un
 //     gallop run -- ~/Jeux/labyrinthe     ouvre celui-ci dans l'éditeur
 //     gallop run -- --new ~/Jeux/labyrinthe
+//     gallop run -- --export ~/Jeux/labyrinthe    le prépare pour ses joueurs, sans ouvrir de fenêtre
 import core;
+import editor.export;
 import editor.look;
 import editor.panels;
 import editor.project;
@@ -14,17 +16,26 @@ import runtime;
 
 method(int) main(args: string[]) { return guarded(() => {
     if (args.length == 2 && args[0] == "--new") { createProject(args[1]); return launch(fullPath(args[1])!); }
-    if (args.length == 1 && !args[0].startsWith("-")) {
-        let folder = fullPath(args[0]) ?? throw EngineError { message: "le dossier « ${args[0]} » n'existe pas" };
-        if (!isProject(folder)) { throw EngineError { message: "« ${folder} » n'est pas un jeu : son gallop.toml ne se sert pas du paquet engine" }; }
-        return launch(folder);
+    if (args.length == 1 && !args[0].startsWith("-")) { return launch(projectAt(args[0])); }
+    if (args.length == 2 && args[0] == "--export") {
+        let e = exportGame(slashed(projectAt(args[1])) + "/", true);
+        println(e.folder);
+        println(e.archive);
+        if (e.said != "") { eprintln(e.said); }
+        return 0;
     }
     if (args.length == 2 && args[0] == "--photo") { Welcome(true).photo(args[1]); return 0; }
-    if (args.length > 0) { eprintln("gallop-engine [dossier du jeu] | --new dossier"); return 1; }
+    if (args.length > 0) { eprintln("gallop-engine [dossier du jeu] | --new dossier | --export dossier"); return 1; }
     writeSettings(readSettings());
     let folder = Welcome(false).run() ?? return 0;
     return launch(folder);
 }); }
+
+private method(string) projectAt(path: string) {
+    let folder = fullPath(path) ?? throw EngineError { message: "le dossier « ${path} » n'existe pas" };
+    if (!isProject(folder)) { throw EngineError { message: "« ${folder} » n'est pas un jeu : son gallop.toml ne se sert pas du paquet engine" }; }
+    return folder;
+}
 
 // La première fenêtre : les jeux que l'on a ouverts, et de quoi en commencer un.
 private class Welcome {

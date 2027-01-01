@@ -13,6 +13,7 @@ import editor.controls;
 import editor.doc;
 import editor.docks;
 import editor.effects;
+import editor.export;
 import editor.faults;
 import editor.files;
 import editor.guide;
@@ -27,6 +28,7 @@ import editor.panels;
 import editor.play;
 import editor.project;
 import editor.search;
+import editor.shipping;
 import editor.stage;
 import editor.steps;
 import editor.things;
@@ -128,6 +130,7 @@ class Editor {
     private var filesAt: double = 0;        // quand les relire
     private var dates: string = "";         // celles des sources
     private var building: Task<int>? = null;
+    private var exporting: Task<Shipment>? = null;
     private var isBuilt: bool = false;      // le jeu construit est celui des sources d'aujourd'hui
     private var isWaiting: bool = false;    // on veut jouer dès qu'il le sera,
     private var wantsSteps: bool = false;   // et pas à pas, même sans point d'arrêt
@@ -535,6 +538,28 @@ class Editor {
         let wide = min(900, ui.width - 20);
         let tall = min(700, ui.height - 20);
         ui.open(area((ui.width - wide) / 2, (ui.height - tall) / 2, wide, tall), true, a => box.draw(this, a));
+    }
+
+    // Le jeu prêt à donner. On livre ce que l'on a écrit : ce qui a changé s'enregistre d'abord.
+    method askExport() {
+        unlessLost(docs, codes.pages, () => {
+            let box = ExportBox(this);
+            let wide = min(620, ui.width - 20);
+            let tall = min(430, ui.height - 20);
+            ui.open(area((ui.width - wide) / 2, (ui.height - tall) / 2, wide, tall), true, a => box.draw(this, a));
+        });
+    }
+    // Le prépare à côté, pendant que la fenêtre se dessine. Rien d'autre ne construit ce jeu d'ici là.
+    method export(isZipped: bool) {
+        let here = folder;
+        exporting = start(() => tryExport(here, isZipped));
+    }
+    method(Shipment?) exported() {
+        let e = exporting ?? return null;
+        if (!e.isDone()) { return null; }
+        exporting = null;
+        filesAt = 0;
+        return e.wait();
     }
 
     // Un exemplaire de cet objet modèle, posé sur ce que l'on montre ; ou toute une scène, dont le sol reste à sa hauteur.
@@ -1136,7 +1161,7 @@ class Editor {
             if (isWaiting) { launch(); } else if (hasNews) { note(if (isRunning()) "Le jeu est prêt : relance-le pour voir ce qui a changé" else "Le jeu est prêt", false); }
             return;
         }
-        if (clock() < filesAt) { return; }
+        if (clock() < filesAt || exporting != null) { return; }
         filesAt = clock() + CHECK;
         files = filesOf(folder);
         if (readFile(folder + PROJECT_FILE) != optionsText) { takeOptions(); }

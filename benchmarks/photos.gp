@@ -79,6 +79,19 @@ private method screens() {
     });
 }
 
+// Le jeu « conduite », que l'on vient de livrer.
+private method ship() {
+    sample("conduite", r => {
+        wait(r, () => !r.ed.isBuilding(), "la construction");
+        r.tap("Projet");
+        r.tap("menu Exporter le jeu...");
+        r.tap("Exporter");
+        wait(r, () => r.sees("Recommencer"), "le jeu livré");
+        r.go(5, 400);
+        save(r, "export");
+    });
+}
+
 private method fault() {
     sample("premiere-salle", r => {
         writeFile(r.folder + "/distances.gp", "import engine;\n\nmethod(double) between(a: Entity, b: Entity) { return a.worldPosition().distance(b.worldPosition()); }\n");
@@ -115,6 +128,7 @@ method main(args: string[]) {
     if (wants("voiture")) { drive(); }
     if (wants("particules")) { burst(); }
     if (wants("ecrans")) { screens(); }
+    if (wants("export")) { ship(); }
     if (wants("code")) { fault(); }
     if (wants("steps")) { steps(); }
 }

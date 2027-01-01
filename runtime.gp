@@ -15,6 +15,8 @@ import native.vulkan;
 import platform.controls;
 import platform.input;
 import platform.screen;
+import platform.shipped;
+import platform.system;
 import render.front;
 import render.vulkan.device;
 import runtime.guest;
@@ -142,36 +144,49 @@ method(int) runGame(args: string[], know: (World) => void) { return runGame("", 
 // De même. `title` et `scene` servent si projet.blocks ne les dit pas.
 method(int) runGame(title: string, scene: string, args: string[], know: (World) => void) {
     let option = if (args.length > 0) args[0] else "";
-    return guarded(() => {
-        if (option == "--parts") { println(partsOf(know)); return 0; }
-        if (option == "--editor" && args.length > 1) { Guest(args[1], know).run(); return 0; }
+    let isPlayed = option == "" || option.endsWith(".scene");
+    var isShipped = false;
+    var name = title;
+    let problem = problemOf(() => {
+        if (option == "--parts") { println(partsOf(know)); return; }
+        if (option == "--editor" && args.length > 1) { Guest(args[1], know).run(); return; }
+        // Un jeu livré a ses fichiers à côté de lui : voir platform/shipped.gp.
+        let photo = wholePath(if (args.length > 1) args[1] else "photo.png");
+        let data = programFolder() + DATA;
+        if (fileExists(data + PROJECT_FILE)) { isShipped = enter(data); }
         let p = readProject(PROJECT_FILE);
-        let isPlayed = option == "" || option.endsWith(".scene");
-        let name = if (p.name != "") p.name else if (title != "") title else "Sans nom";
+        name = if (p.name != "") p.name else if (title != "") title else "Sans nom";
         let first = if (option.endsWith(".scene")) option else if (p.scene != "") p.scene else scene;
         if (first == "") { throw EngineError { message: "ce jeu n'a pas de première scène : choisis-la dans l'éditeur, par « Projet, Réglages du projet »" }; }
         let g = Game(name, max(p.window.width, 64), max(p.window.height, 64), !isPlayed);
         know(g.world);
         g.use(p);
         g.world.load(first);
-        if (isPlayed) { g.run(); return complaints(g); }
         match (option) {
-            "--photo" => { advance(g.world, 0.5); g.photo(if (args.length > 1) args[1] else "photo.png"); }
+            "--photo" => { advance(g.world, 0.5); g.photo(photo); }
             "--mesure" => println("${g.cardName()} : ${g.measure(200)} ms par image");
-            else => { eprintln("Je ne connais que --photo, --mesure et le chemin d'une scène."); return 1; }
+            else => { if (!isPlayed) { throw EngineError { message: "je ne connais que --photo, --mesure et le chemin d'une scène" }; } g.run(); }
         }
-        return complaints(g);
+        for (let p in g.view.files.problems) { eprintln(p); }
     });
+    if (problem == null) { return 0; }
+    eprintln(problem);
+    if (isShipped && isPlayed) { complain(name, problem); }
+    return 1;
 }
-private method(int) complaints(g: Game) {
-    for (let p in g.view.files.problems) { eprintln(p); }
-    return 0;
+private method(string) wholePath(path: string) { return if (isWholePath(path)) path else "${fullPath(".") ?? "."}/${path}"; }
+
+// Fait cela, et rend ce qui l'en a empêché ; null si tout va bien.
+private method(string?) problemOf(action: () => void) {
+    try { action(); return null; }
+    catch (e: EngineError) { return e.message; }
+    catch (e: VulkanError) { return reasonOf(e); }
 }
 
 // Fait cela, ou dit ce qui l'en empêche : un code de fin pour main.
 method(int) guarded(action: () => int) {
-    try { return action(); }
-    catch (e: EngineError) { eprintln(e.message); }
-    catch (e: VulkanError) { eprintln(reasonOf(e)); }
-    return 1;
+    var code = 1;
+    let problem = problemOf(() => { code = action(); });
+    if (problem != null) { eprintln(problem); }
+    return code;
 }

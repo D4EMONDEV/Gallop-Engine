@@ -8,7 +8,7 @@ import platform.system;
 extern "libc.so.6" or "ucrtbase.dll" { private method memcpy(to: int, from: int, size: int); }
 
 // Les fonctions qui suivent n'existent que sous l'un des deux systèmes : elles ne sont donc cherchées qu'au premier appel.
-private method(int) findSystem(name: string) {
+method(int) findSystem(name: string) {
     for (let library in if (onWindows()) ["kernel32.dll"] else ["libc.so.6", "librt.so.1"]) {
         let l = SDL_LoadObject(library);
         let f = if (l == 0) 0 else SDL_LoadFunction(l, name);

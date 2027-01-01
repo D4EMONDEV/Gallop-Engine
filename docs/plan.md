@@ -47,7 +47,7 @@ Choisi le 1er janvier 2027, dans l'esprit de Rocket League. Sa première version
 | 5 | **Les écrans** : menus, boutons, compteurs, chronomètres, qui se posent dans l'éditeur, et la pause. Faits le 1er janvier 2027 : `samples/conduite` se joue en deux minutes, avec un but, un score et un écran de fin. Restent les cases à cocher, les curseurs et les champs à écrire, dont un écran d'options aura besoin | le chronomètre, le score, la pause |
 | 6 | **Les particules**, et les sons qui changent de hauteur. Faits le 1er janvier 2027 : `samples/conduite` a un turbo et ses flammes, des pneus qui fument et crissent, un moteur que l'on entend monter, et un but où le ballon explose. Reste le mélange des mouvements d'un personnage, dont les voitures n'ont pas besoin | le turbo, le moteur, l'explosion d'un but |
 | 7 | **Les réglages du projet**, dans une fenêtre de l'éditeur et un fichier `projet.blocks` : le nom, l'icône et la version du jeu ; la scène de départ ; la taille de la fenêtre et le plein écran ; le nombre d'images par seconde et l'attente de l'écran ; le lissage des bords (aucun, FXAA, MSAA), les ombres, le halo, la finesse de la 3D ; les pas de la physique et la pesanteur ; le volume. Faits le 1er janvier 2027, et un jeu peut en changer en jouant. **Reste le TAA** : il mélange chaque image avec la précédente, et le moteur doit d'abord savoir de combien chaque objet a bougé entre les deux, sinon ce qui va vite laisse une traînée. Restent aussi les langues | chaque joueur a son ordinateur, et ses goûts |
-| 8 | **Livrer.** Une archive prête pour Windows et pour Linux, où les scènes sont en binaire ; et le moteur lui-même devient une application, avec un installateur et un écran d'accueil | le donner à quelqu'un |
+| 8 | **Livrer.** Un dossier et une archive, où les scènes sont en binaire, avec l'icône et le nom du jeu : faits le 1er janvier 2027 pour Windows ; pour Linux, c'est écrit, mais pas essayé. **Reste le moteur lui-même**, qui doit devenir une application, avec un installateur et un écran d'accueil ; et un endroit à part pour les parties d'un joueur, qu'une nouvelle version du jeu ne remplace pas | le donner à quelqu'un |
 
 Viendront ensuite : jouer à deux sur un écran, contre l'ordinateur, puis en ligne ; et la 2D.
 
@@ -64,7 +64,7 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
 5. **Animation, sons, particules.** Les sons sont faits le 1er janvier 2027 : placés dans l'espace, `.wav` et `.ogg`, celui-ci lu en Gallop. Le feu et la fumée aussi, le même jour. Il reste à mélanger des animations.
 6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat. Les menus d'un jeu sont faits.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
-8. **Livrer un jeu.** Une archive prête pour Linux, et une pour Windows.
+8. **Livrer un jeu.** Fait le 1er janvier 2027 pour Windows : « Projet, Exporter le jeu... ». Pour Linux, il reste à l'essayer.
 
 ## L'éditeur que l'on veut
 

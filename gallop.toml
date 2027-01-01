@@ -7,3 +7,4 @@ shows = ["core", "settings", "scene", "signals", "physics", "vehicle", "audio", 
 blocks = "1.0.0"
 maths = "1.1.0"
 native = "1.2.1"
+zip = "1.1.0"

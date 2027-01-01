@@ -13,6 +13,7 @@
 //     let coin = world.add("Pièce", vec(0, 1, -3));
 //     coin.add(Shape { form: Form.Ball, color: Color.Gold });
 //     coin.add(Spin { speed: 180 });
+import asset.packed;
 import blocks;
 import core;
 import links;
@@ -912,9 +913,10 @@ class World {
     }
 
     // Remplace tout ce que contient ce monde par cette scène.
-    method fromText(text: string) {
+    method fromText(text: string) { take(() => parseBlocks(text)); }
+    private method take(read: () => Block) {
         try {
-            let doc = openedText(text, "scene");
+            let doc = checked(read(), "scene");
             let sky = if (let b = doc.first("sky")) fromJson<Sky>(b.data()) else Sky { };
             fill(sky, doc.blocks.filter(b => isPart(b)), doc.blocks.filter(b => isObject(b)));
         } catch (e: BlocksError) {
@@ -1132,7 +1134,7 @@ class World {
         var all = [Block { kind: "prefab", id: VERSION }, root];
         if (isSceneFile(path)) {
             // Son ciel n'a pas changé : il n'est pas dans ce monde.
-            let sky = openedText(readFile(folder + path) ?? "", "scene").first("sky") ?? Block { kind: "sky" };
+            let sky = checked(parseBlocks(readFile(folder + path) ?? ""), "scene").first("sky") ?? Block { kind: "sky" };
             all = [Block { kind: "scene", id: VERSION }, sky] + root.blocks;
         }
         if (!writeFile(folder + path, Block { blocks: all }.text())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
@@ -1166,9 +1168,9 @@ class World {
     private method(Template) opened(path: string) {
         if (opening.contains(path)) { throw EngineError { message: "« ${path} » se contient lui-même" }; }
         let w = workshop(opening + [path]);
-        let text = readFile(folder + path) ?? throw EngineError { message: "${if (isSceneFile(path)) "la scène" else "le modèle"} « ${path} » manque" };
         try {
-            var all = openedText(text, if (isSceneFile(path)) "scene" else "prefab").blocks.filter(b => isObject(b) || isPart(b));
+            let doc = readBlocks(folder + path) ?? throw EngineError { message: "${if (isSceneFile(path)) "la scène" else "le modèle"} « ${path} » manque" };
+            var all = checked(doc, if (isSceneFile(path)) "scene" else "prefab").blocks.filter(b => isObject(b) || isPart(b));
             // Une scène n'a pas de premier objet : celui-ci porte tous les siens, et a les composants qui sont à elle.
             if (isSceneFile(path)) { all = [Block { kind: "entity", id: 0, name: path.substring((path.lastIndexOf("/") ?? -1) + 1, path.lastIndexOf(".")!), blocks: all }]; }
             if (all.length != 1) { throw BlocksError { message: "un modèle est un seul objet, qui porte les autres", line: 0 }; }
@@ -1180,8 +1182,7 @@ class World {
     }
 
     // Ce que contient ce fichier, si c'en est bien un de cette sorte, et que ce moteur-ci sait le lire.
-    private static method(Block) openedText(text: string, kind: string) {
-        let doc = parseBlocks(text);
+    private static method(Block) checked(doc: Block, kind: string) {
         let version = (doc.first(kind) ?? throw BlocksError { message: "il doit commencer par « ${kind} ${VERSION} »", line: 0 }).id ?? 0;
         if (version > VERSION) { throw BlocksError { message: "elle a été faite par un moteur plus récent", line: 0 }; }
         for (let b in doc.blocks) {
@@ -1245,7 +1246,7 @@ class World {
 
     method save(path: string) { if (!writeFile(path, toText())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; } }
     method load(path: string) {
-        fromText(readFile(path) ?? throw EngineError { message: "impossible de lire « ${path} »" });
+        take(() => { return readBlocks(path) ?? throw EngineError { message: "impossible de lire « ${path} »" }; });
         here = path;
         isPaused = false;
         showsMouse = false;

@@ -18,6 +18,16 @@ method openAt(path: string, line: int) {
     if ((runProgram(if (onWindows()) "code.cmd" else "code", ["-g", "${path}:${line}"]) ?? 1) != 0) { open(path); }
 }
 
+// Ce texte comme Windows l'écrit : des nombres de 16 bits, deux pour une lettre rare.
+method(int[]) utf16(text: string) {
+    let all: int[] = [];
+    for (let c in text) {
+        let n = int(c);
+        if (n < 0x10000) { all.push(n); } else { all.push(0xD800 + (n - 0x10000 >> 10)); all.push(0xDC00 + (n - 0x10000 & 0x3FF)); }
+    }
+    return all;
+}
+
 // --- Un jeu, construit dans son dossier .engine ---
 
 let PARTS_FILE = ".engine/parts.blocks";   // ce que contient un composant neuf de chaque classe du jeu
@@ -39,10 +49,27 @@ method(int) buildGame(folder: string) {
     return if (moveFile(folder + "/.engine/parts.new", folder + "/" + PARTS_FILE)) 0 else 1;
 }
 
+// Lance ce programme d'un jeu livré juste le temps d'en garder une image, et rend ce qu'il a dit ; null s'il s'est arrêté sur une faute. Ce qu'il dit
+// alors, et l'image, sont dans .engine : said.txt et photo.png.
+method(string?) tryGame(folder: string, program: string) {
+    let said = folder + "/.engine/said.txt";
+    let photo = folder + "/.engine/photo.png";
+    deleteFile(photo);
+    writeFile(said, "");
+    let code = shell(folder, "try", "${plain(program)} --photo ${plain(photo)} > .engine/said.txt 2>&1",
+        "\"${program}\" --photo \"${photo}\"".replace("/", "\\").replace("%", "%%") + " > .engine\\said.txt 2>&1");     // un seul % y annonce une variable
+    return if (code == 0 && fileExists(photo)) readFile(said) ?? "" else null;
+}
+
+// Ce texte tel quel dans une ligne de Linux, quoi qu'il contienne : un nom de jeu ne doit rien y lancer.
+private method(string) plain(text: string) { return "'" + text.replace("'", "'\\''") + "'"; }
+
+test "un nom ne lance rien dans un terminal de Linux" { check(plain("l'été $(rm a) `b`") == "'l'\\''été $(rm a) `b`'"); }
+
 // Des lignes du terminal, lancées dans ce dossier. Windows les veut dans un fichier.
 private method(int) shell(folder: string, name: string, linux: string, windows: string) {
     if (!onWindows()) { return runProgram("sh", ["-c", "cd \"$1\" || exit 1\n" + linux, "sh", folder]) ?? 1; }
     let file = "${folder}/.engine/${name}.cmd";
-    writeFile(file, "@echo off\ncd /d \"%~dp0..\"\n${windows}\nexit /b %ERRORLEVEL%\n".replace("\n", "\r\n"));
+    writeFile(file, "@echo off\nchcp 65001 >nul\ncd /d \"%~dp0..\"\n${windows}\nexit /b %ERRORLEVEL%\n".replace("\n", "\r\n"));
     return runProgram(file, []) ?? 1;
 }

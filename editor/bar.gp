@@ -106,6 +106,7 @@ class Bar {
                 add(Item { name: "Jouer sans le son", isOn: ed.isMuted }, () => { ed.isMuted = !ed.isMuted; });
                 add(Item { name: "Réglages du projet...", sign: Sign.Scene }, () => ed.askOptions());
                 add(Item { name: "Commandes du jeu...", sign: Sign.Pad }, () => ed.askControls());
+                add(Item { name: "Exporter le jeu..." }, () => ed.askExport());
                 add(Item { name: "Reconstruire", isActive: !ed.isBuilding() }, () => ed.build());
                 line();
                 add(Item { name: "Ouvrir le dossier", sign: Sign.Folder }, () => ed.openFolder());

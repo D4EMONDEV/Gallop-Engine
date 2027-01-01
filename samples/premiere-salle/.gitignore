@@ -1,5 +1,7 @@
 /premiere-salle
 /main
+/*.exe
 /packages/
 /.engine/
 /captures/
+/export/

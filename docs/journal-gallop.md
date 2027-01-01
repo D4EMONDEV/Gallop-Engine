@@ -163,6 +163,14 @@ Les lignes 10, 13, 14, 19, 20, 27, 28 et 85 touchent à l'écriture du langage :
 |---|---|---|
 | 88 | **un bug** : toute commande lancée depuis un sous-dossier d'un projet arrête le compilateur | un projet avec `gallop.toml`, et `un/a.gp` : `cd un`, puis `gallop check a.gp`. « Erreur, compiler/modules.gp:82 : « substring(0, -2) » sort du texte, qui a 1 caractère ». Deux dossiers plus bas, c'est la ligne 70. Le chemin du fichier, `a.gp`, ne commence pas par celui du projet, `../`, et on lui en retire pourtant la longueur | lancer depuis le dossier du projet : `gallop check un/a.gp` |
 
+### Trouvé en livrant un jeu
+
+| | | |
+|---|---|---|
+| 89 | un tableau constant ne se compare pas à un tableau | `private let MARK = [0, 71, 69, 49];`, puis `readBytes(path, 0, 4)! != MARK` : « « != » ne s'applique pas à un « int[] » et un « int[4] » ». Écrit sur place, `!= [0, 71, 69, 49]` marche | `!= MARK.copy()` |
+| 90 | un programme ne sait pas où il est, et ne peut pas changer de dossier | un jeu livré doit trouver ses fichiers à côté de lui, même lancé d'un raccourci | `SDL_GetBasePath()`, et `chdir` ou `SetCurrentDirectoryW` par `extern` |
+| 91 | `gallop build` ne sait donner à un programme de Windows ni icône, ni nom, ni version | tout programme fait en Gallop a l'icône vide de Windows, et rien dans ses propriétés | `editor/stamp.gp` les ajoute au `.exe` fini, en 200 lignes de Gallop |
+
 ## Ce qui marche bien
 
 - **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.

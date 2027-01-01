@@ -24,6 +24,7 @@ private method(string[]) faults(file: string, text: string) {
             continue;
         }
         if (module is "maths" or "blocks") { continue; }     // des calculs et des fichiers, dont tous se servent
+        if (module == "zip") { if (!file.startsWith("editor/")) { found.push("${file} se sert de ${name}"); } continue; }    // un jeu livré n'en emporte rien
         if ((rankOf(module) ?? ORDER.length) > own) { found.push("${file} se sert de ${name}, qui vient après"); }
         if (file == "render/frame.gp" && name.startsWith("render.")) { found.push("${file} ne doit rien savoir du dessin"); }
     }
@@ -43,5 +44,6 @@ test "chaque dossier ne se sert que de ceux d'avant" {
 test "une entorse à cet ordre se voit" {
     check(faults("physics.gp", "import scene;\nimport editor.panels;\n") == ["physics.gp se sert de editor.panels, qui vient après"]);
     check(faults("scene.gp", "import native.vulkan;\n") == ["scene.gp se sert de native.vulkan"]);
+    check(faults("runtime.gp", "import zip;\n") == ["runtime.gp se sert de zip"] && faults("editor/export.gp", "import zip;\n") == []);
     check(faults("divers/x.gp", "") == ["divers/x.gp n'est dans aucun dossier connu"]);
 }

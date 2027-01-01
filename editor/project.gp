@@ -59,7 +59,7 @@ method createProject(folder: string) {
     let write = (file: string, text: string) => { if (!writeFile(folder + "/" + file, text)) { throw EngineError { message: "impossible d'écrire « ${folder}/${file} »" }; } };
     saveProject(folder + "/" + PROJECT_FILE, ProjectSettings { name: nameOf(folder), scene: "scenes/depart.scene" });
     write("gallop.toml", "name = \"${name}\"\nversion = \"0.1.0\"\n\n[packages]\nengine = { path = \"${s.engine}\" }\n");
-    write(".gitignore", "/${name}\n/main\n/*.exe\n/packages/\n/.engine/\n/captures/\n");
+    write(".gitignore", "/${name}\n/main\n/*.exe\n/packages/\n/.engine/\n/captures/\n/export/\n");
     write("main.gp", """
         // Le jeu, sans l'éditeur : « gallop run » le lance, « gallop build » en fait un programme.
         import engine.runtime;
