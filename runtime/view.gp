@@ -4,6 +4,7 @@ import asset.model;
 import asset.shapes;
 import core;
 import maths.space;
+import particles;
 import render.frame;
 import render.front;
 import render.vulkan.painter;
@@ -42,6 +43,10 @@ class View {
             if (!l.isPlaying()) { continue; }
             f.lights.push(FrameLight { place: l.entity().worldPosition(), power: l.intensity, color: l.color, reach: l.range, way: l.way(), beam: l.spotAngle, hasShadows: l.hasShadows });
         }
+        // Les plus lointaines d'abord.
+        let flying = world.group<ParticleSystem>().filter(p => p.isPlaying());
+        flying.sortDownBy(p => p.entity().worldPosition().minus(camera.position).dot(camera.front()));
+        for (let p in flying) { f.clouds.push(p.shape(files)); }
         if (isEditing) {
             let size = 300;
             let i = f.add(sheet, posed(vec(camera.position.x, 0.002, camera.position.z), Vec3 { }, vec(size, 1, size)), rgb(255, 255, 255, 254));

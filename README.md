@@ -149,6 +149,7 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | `Trigger` | un endroit qui n'arrête rien, mais sait qui y entre et qui en sort |
 | `Camera` | la caméra |
 | `AudioSource` | un son que l'on entend de là : une rivière, une radio, la musique |
+| `ParticleSystem` | du feu, de la fumée, des étincelles, de la pluie, une explosion |
 | `CharacterController` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
 | `Label`, `Counter`, `Timer` | à l'écran : un texte, un score, un chronomètre |
 | `Button`, `Menu`, `Panel` | à l'écran : un bouton, un menu qui met le jeu en pause, un panneau qui range ce qu'il porte |
@@ -199,6 +200,7 @@ ci-dessus n'a alors plus besoin ni de `door`, ni de `start`.
 | `opened.disconnect(this)` | ne plus écouter. Un composant qui s'en va le fait tout seul |
 | `Trigger` | `entered` et `exited` apportent l'objet qui entre ou qui sort |
 | `AudioSource` | sait `play` et `stop` : une porte fait sonner une cloche sans une ligne de code |
+| `ParticleSystem` | sait `play`, `stop` et `emit`, et envoie `finished` quand la dernière particule a disparu |
 
 ### Les scènes
 
@@ -277,18 +279,21 @@ La physique est écrite en Gallop, dans `physics/`, sans aucune bibliothèque. I
 ![Une voiture qui s'envole d'un tremplin, dans l'éditeur, à 80 kilomètres à l'heure](docs/images/voiture.png)
 
 Une voiture est un `RigidBody` qui porte des objets munis d'un `WheelCollider`. Chacun se place là où la roue se tient quand la voiture est posée ; le moteur la fait ensuite monter, descendre, tourner et braquer. Il en faut quatre pour une
-voiture, mais trois ou six marchent aussi. `samples/conduite` a un tremplin, un pont, des bosses, et un gros ballon à pousser dans un but.
+voiture, mais trois ou six marchent aussi. `samples/conduite` a un tremplin, un pont, des bosses, un turbo, et un gros ballon à pousser dans un but.
 
 ```gallop
 import engine;
 
-// Un turbo, et la fumée des pneus.
-class Turbo extends Component {
+// Le bruit du moteur, et la fumée des pneus.
+class CarEffects extends Component {
+    var motor: AudioSource? = null;
+    var smoke: ParticleSystem? = null;
+
     override method update(seconds: double) {
         let car = entity().get<VehicleController>() ?? return;
-        car.maxSpeed = if (input().isDown("Courir")) 50 else 30;
+        motor?.pitch = 0.5 + 1.7 * car.engineSpeed();
         for (let wheel in car.wheels()) {
-            if (wheel.slip() > 3) { say("ça fume sous ${wheel.entity().name}"); }
+            if (wheel.slip() > 3) { smoke?.emit(1, wheel.entity().worldPosition()); }
         }
     }
 }
@@ -296,8 +301,36 @@ class Turbo extends Component {
 
 - **`VehicleController`** : `maxSpeed`, `acceleration`, `braking`, `steerAngle`. Sans `hasTractionControl`, les roues patinent et se bloquent. Sans `usesInput`, c'est le jeu qui conduit, par `throttle`, `steering` et `handbrake`.
 - **`WheelCollider`** : ce que la suspension a de course, de raideur et d'amorti, et ce que le pneu accroche. Une roue dit si elle touche (`isGrounded()`), sur quoi (`ground()`), ce qu'elle porte (`load()`) et de combien elle glisse (`slip()`).
+- **`engineSpeed()`** dit de 0 à 1 à quel régime tourne le moteur, et `gear()` la vitesse que la boîte a passée. Il monte, retombe à chaque vitesse, et remonte : il n'y a plus qu'à le donner à la hauteur d'un son.
 - **`centerOfMass`**, dans le `RigidBody`, descend le poids de la voiture : plus il est bas, moins elle se renverse.
 - **Une voiture garée** ne glisse pas, même sur une pente de 30 degrés, et s'endort comme le reste.
+
+### Les particules
+
+« + », « Particules... » pose un feu, une fumée, des étincelles, une explosion, des confettis, de la pluie ou de la neige. **Ils brûlent tout de suite dans la scène**, et suivent chaque réglage pendant qu'on le tire. Ce qui ne part qu'une fois,
+comme une explosion, se montre quand on le choisit, et recommence.
+
+![Un but dans l'exemple « conduite » : le ballon explose, la voiture est repoussée](docs/images/particules.png)
+
+```gallop
+import engine;
+
+// Un baril : au moindre choc, il laisse une explosion à sa place.
+class Barrel extends Component {
+    override method touched(other: Entity) {
+        world().instantiate("objets/explosion.prefab", entity().worldPosition());
+        entity().remove();
+    }
+}
+```
+
+- **Elles partent vers le haut de l'objet** : on le tourne pour les diriger. `rate` en fait naître tant par seconde, `burst` tant d'un coup, et `spread` les écarte.
+- **`emission`** les fait briller, et déborder comme un feu. À 0, c'est la scène qui les éclaire : une fumée est claire au soleil, sombre à l'ombre, et rougit près d'une lampe rouge.
+- **Elles se fondent** dans le sol et les murs qu'elles touchent, sans trait. Elles ne rebondissent pas dessus.
+- **Une explosion** en est souvent plusieurs, portées l'une par l'autre : l'éclair, les éclats, la fumée. `play()` les lance ensemble ; avec `removesEntity`, l'objet s'en va quand la dernière a disparu.
+- **Derrière un objet rapide**, la traînée n'a pas de trous, quelle que soit sa vitesse. `inheritVelocity` leur donne son élan, `followsEntity` les garde avec lui.
+
+La carte graphique calcule seule où est chacune, à partir de sa naissance : 100 000 étincelles prennent 1,2 ms par image.
 
 ### Les écrans
 
@@ -351,12 +384,16 @@ même endroit.
 ```gallop
 playSound("sons/boite.ogg");                        // de là où est l'objet, une fois
 playSound("sons/boite.ogg", 0.5);                   // deux fois moins fort
+playSound("sons/boite.ogg", 1, 30, 1.4);            // jusqu'à 30 mètres, et plus aigu
 world().playSound("sons/gagne.ogg");                // partout pareil
 entity().get<AudioSource>()?.stop();
 ```
 
 Un son s'entend du côté où il est, et de moins en moins fort en s'éloignant ; ce sont les oreilles de la `Camera`. Ce qui dure est une `AudioSource`, posée dans la scène : son volume, sa hauteur, jusqu'où il porte, et s'il recommence. À 0 mètre, sa
 portée est partout : une musique. « Projet, Jouer sans le son » le coupe dans l'éditeur, et un bouton, à côté du nom d'un son, le fait écouter sans jouer.
+
+**La hauteur d'un son se règle**, même pendant qu'il joue : `pitch` vaut 1, ou 2 pour une octave de plus. Un peu de hasard, `0.9 + 0.2 * random()`, et dix chocs de suite ne se ressemblent plus. Et ce qui passe vite s'entend comme en vrai, plus
+aigu en arrivant et plus grave en s'éloignant ; `dopplerLevel` règle de combien, et 0 l'enlève.
 
 Il lit les `.wav` et les `.ogg`. Le lecteur de `.ogg` est écrit en Gallop, comme le reste : une minute se décode en 0,1 s, au fur et à mesure.
 
@@ -417,6 +454,8 @@ Une voiture qui roule coûte 0,01 ms par pas, et 100 voitures 1,5 ms. Ces deux m
 
 Les sons placés dans la scène coûtent 0,2 ms par image pour 10 à la fois, 0,4 pour 50 et 1,5 pour 200 : c'est `benchmarks/sounds.gp`.
 
+1 000 particules ajoutent 0,03 ms par image, 10 000 0,1 ms, et 100 000 1,2 ms, ou 1,6 pour de la fumée, sur ce même PC plus rapide : c'est `benchmarks/particles.gp`.
+
 Un écran de 100 éléments ajoute 0,1 ms par image, et de 1 000, 0,6 ms, sur ce même PC plus rapide.
 
 Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
@@ -441,10 +480,11 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `signals.gp`, `links.gp` | les signaux ; ce que le monde sait de chaque classe, et les objets qui se désignent par leur numéro |
 | `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
 | `vehicle.gp` | les roues et la conduite ; le calcul des suspensions et des pneus est dans `physics/wheel.gp` |
-| `audio.gp` | ce que l'on entend, de quel côté et de combien |
+| `audio.gp` | ce que l'on entend, de quel côté, de combien et à quelle hauteur |
+| `particles.gp` | le feu, la fumée, les étincelles : quand et d'où elles partent ; leur dessin est dans `shaders/specks.vert` |
 | `widgets.gp`, `widgets/` | les écrans d'un jeu : textes, boutons, menus, compteurs ; leur place, et ce que leur font la souris, le clavier et la manette (`desk.gp`) |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), les particules toutes prêtes (`effects.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse, et refaire les images de l'éditeur que montre cette page (`photos.gp`) |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -453,7 +493,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 272 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 296 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

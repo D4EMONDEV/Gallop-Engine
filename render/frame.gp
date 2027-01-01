@@ -23,6 +23,7 @@ class Frame {
     var exposure: double = 1;               // 5 éclaire ce qui est sombre, et le blanc reste blanc ; 0.5 assombrit tout
     let lights: FrameLight[] = [];
     let items: Item[] = [];
+    let clouds: Cloud[] = [];
     var spare: Item[] = [];                 // ceux d'une image d'avant, qui peuvent resservir
 
     method(Item) add(model: ModelData, pose: Pose, color: Color) {
@@ -90,6 +91,33 @@ class Item {
         plays.push(Play { what: k.named(name), time: time, share: 1, isOnce: false });
     }
 }
+
+// À quoi ressemble une particule : un rond flou, une bouffée de fumée, une étincelle qui s'étire, ou un petit papier qui tourne sur lui-même.
+enum Speck { Soft, Smoke, Spark, Square }
+
+// Des milliers de petites choses qui naissent, volent et disparaissent : du feu, de la fumée, des étincelles. La carte graphique calcule elle-même où est chacune,
+// d'après sa naissance : elle n'en demande rien d'autre, et le programme n'a jamais à les déplacer.
+class Cloud {
+    var births: float[] = [];               // pour chacune, 8 nombres : où elle est née, quand, sa vitesse, et combien de temps elle vit
+    var gone: int = 0;                      // combien des premières ne sont plus là
+    var now: double = 0;                    // l'heure qu'il est pour lui, en secondes
+    var pose: Pose? = null;                 // si ses particules suivent un objet : où il est
+    var pull: Vec3 = Vec3 { };              // ce qui les tire : la pesanteur
+    var drag: double = 0;                   // ce que l'air les freine
+    var form: Speck = Speck.Soft;
+    var picture: Image? = null;             // à la place de cette forme
+    var start: Color = Color.White;         // leur couleur en naissant, puis en disparaissant
+    var end: Color = Color.White;
+    var size: double = 0.2;                 // de même, leur taille, en mètres
+    var endSize: double = 0.2;
+    var emission: double = 1;               // la force de leur lumière ; 0 : la scène les éclaire
+    var turbulence: double = 0;             // de combien elles s'écartent en tourbillons, en mètres
+    var spin: double = 0;                   // en degrés par seconde
+    var randomness: double = 0;             // de combien elles diffèrent, de 0 à 1
+
+    method(int) count() { return births.length / BIRTH - gone; }
+}
+let BIRTH = 8;
 
 private method(double) part(x: double) { return max(0, min(x, 1)); }
 

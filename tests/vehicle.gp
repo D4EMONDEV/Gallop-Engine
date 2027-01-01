@@ -1,5 +1,4 @@
 // Ce qui roule : les roues, leurs suspensions, et la conduite.
-import asset.files;
 import maths.space;
 import physics;
 import physics.rigid;
@@ -79,6 +78,32 @@ test "elle accélère jusqu'à sa vitesse, freine droit, puis recule" {
     d.throttle = 0;
     pass(w, 20);
     check(abs(d.speed()) < 0.01 && awake(w) == 0);
+}
+
+test "son moteur monte avec les roues, et retombe à chaque vitesse" {
+    let w = ground();
+    let d = drive(car(w, vec(0, 0, 0)));
+    pass(w, 1);
+    let idle = d.engineSpeed();
+    check(d.gear() == 1 && idle > 0.1 && idle < 0.25);
+    d.throttle = 1;
+    var drops = 0;
+    var gear = 1;
+    for (let i in 1..360) {
+        let before = d.engineSpeed();
+        w.update(1.0 / 60);
+        check(d.engineSpeed() >= 0 && d.engineSpeed() <= 1 && d.gear() >= gear);
+        if (d.gear() > gear) { gear = d.gear(); drops++; check(before > 0.7); }
+    }
+    check(drops == 4 && d.gear() == 5 && d.engineSpeed() > 0.85);
+    d.throttle = 0;
+    d.handbrake = true;
+    pass(w, 6);
+    check(d.gear() == 1 && d.engineSpeed() < 0.25);
+    d.handbrake = false;
+    d.throttle = -1;
+    pass(w, 1.5);
+    check(d.gear() == 0 && d.engineSpeed() > idle + 0.1);
 }
 
 test "sans antipatinage, ses roues patinent au départ, et sur la glace elle n'avance guère" {

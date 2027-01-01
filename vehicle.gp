@@ -56,6 +56,9 @@ private let COAST = 0.6;                    // et sans accélérer, une voiture 
 private let HOLD = 0.5;                     // presque arrêtée, elle s'arrête
 private let EXTRA = 2.0;                    // de combien on braque plus que ce que le pneu peut suivre, en degrés
 private let SAFE = 0.95;                    // la part de ce que tient un pneu dont se sert l'antipatinage
+private let GEARS = 5;                      // combien de vitesses a sa boîte
+private let IDLE = 0.15;                    // ce que tourne un moteur qui attend, par rapport à son plus vite
+private let REV = 7.0;                      // il change de régime en un septième de seconde à peu près
 private let HANDS = 0.15;                   // ce qu'il faut pour tourner le volant à fond, en secondes
 
 // Le volant, les pédales et le moteur. Au clavier : ZQSD ou les flèches, et Espace pour le frein à main ; à la manette, les gâchettes et le manche gauche.
@@ -71,12 +74,19 @@ class VehicleController extends Component {
     var steering: double = 0;               // de -1 à 1 : vers la gauche, ou vers la droite
     var handbrake: bool = false;            // bloque les roues qui ne braquent pas
     private var wheelTurn: double = 0;      // où en est le volant, de -1 à 1
+    private var gearNow: int = 1;
+    private var revs: double = IDLE;
 
     // Sa vitesse vers l'avant, en mètres par seconde : négative quand elle recule.
     method(double) speed() {
         let b = entity().get<RigidBody>() ?? return 0;
         return -b.velocity.dot(entity().pose().back.unit());
     }
+
+    // À quelle vitesse tourne son moteur, de 0 à 1 : de quoi régler la hauteur de son bruit. Il monte, puis redescend quand la boîte passe la vitesse suivante.
+    method(double) engineSpeed() { return revs; }
+    // La vitesse que la boîte a passée, de 1 à 5 ; 0 en marche arrière.
+    method(int) gear() { return if (speed() < -0.5) 0 else gearNow; }
 
     // Ses roues, sur les objets que porte le sien.
     method(WheelCollider[]) wheels() {
@@ -112,6 +122,7 @@ class VehicleController extends Component {
         wheelTurn += max(-seconds / HANDS, min(seconds / HANDS, want - wheelTurn));
 
         let driven = max(1, all.filter(w => w.isDriven).length);
+        turnOver(all.filter(w => w.isDriven), gas, seconds);
         for (let w in all) {
             let radius = w.size();
             w.steerAngle = if (w.isSteering) wheelTurn * limit else 0;
@@ -124,6 +135,17 @@ class VehicleController extends Component {
             let slow = (if (isBraking) abs(gas) * braking else if (isResting) braking else if (gas == 0) COAST else 0) * weight / all.length;
             w.brakeTorque = (if (handbrake && !w.isSteering) 3 * braking * weight / all.length else if (isResting) slow else min(most, slow)) * radius;
         }
+    }
+
+    // Fait tourner le moteur avec les roues qu'il entraîne, et change de vitesse. Ce n'est que pour l'oreille : la poussée n'en dépend pas.
+    private method turnOver(driven: WheelCollider[], gas: double, seconds: double) {
+        var fast = 0.0;
+        for (let w in driven) { fast = max(fast, abs(w.speed())); }
+        let top = (gear: int) => max(0.1, maxSpeed) * (0.1 + 0.9 * gear / GEARS);           // jusqu'où va chacune
+        if (fast > top(gearNow) * 0.95 && gearNow < GEARS) { gearNow++; } else if (gearNow > 1 && fast < top(gearNow - 1) * 0.75) { gearNow--; }
+        // Sans accélérer, il retombe un peu.
+        let want = max(IDLE + 0.1 * abs(gas), min(fast / top(gearNow), 1) * (if (gas == 0) 0.85 else 1));
+        revs += (want - revs) * min(1, seconds * REV);
     }
 
     // De combien braquer, au plus : au-delà de ce que les pneus peuvent suivre à cette vitesse, ils ne feraient que glisser.

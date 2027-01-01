@@ -1,6 +1,7 @@
 // Un monde qui connaît tous les composants du moteur.
 import asset.files;
 import audio;
+import particles;
 import physics;
 import platform.input;
 import scene;
@@ -13,6 +14,7 @@ method(World) newWorld(input: Input, files: Files) {
     let w = World(input);
     knowPhysics(w, files);
     knowSounds(w, files);
+    knowParticles(w);
     knowWidgets(w);
     return w;
 }

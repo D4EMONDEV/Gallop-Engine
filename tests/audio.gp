@@ -132,6 +132,54 @@ test "un son vient du côté où il est, et de moins en moins fort" {
     check(r.recorder.listen().left == 0 && r.mixer.count() == 0);
 }
 
+// La note que l'on entend, en vibrations par seconde, à gauche ou à droite.
+private method(double) toneOf(path: string) {
+    let bytes = readBytes(path)!;
+    let value = (at: int) => { let v = bytes.littleIntAt(at, 2); return if (v > 32767) v - 65536 else v; };
+    var first = -1;
+    var last = -1;
+    var count = 0;
+    var isLow = false;
+    for (let i in 0..bytes.length - 4 by 4) {
+        let v = value(i) + value(i + 2);
+        if (v < -400) { isLow = true; }
+        // Elle remonte : une vibration de plus.
+        if (v > 400 && isLow) { isLow = false; if (first < 0) { first = i; } else { count++; } last = i; }
+    }
+    return count * 44100.0 * 4 / max(1, last - first);
+}
+
+// Le même son, fait par `action`, puis ce que l'on en a entendu. Tout est refermé : Windows laisse alors lire le fichier.
+private method(double) toneWhen(action: (Room) => void) {
+    let hear = () => { let r = Room(); writeTone(r.folder + "/longue.wav", 1, 500); action(r); return r.recorder.path; };
+    return toneOf(hear());
+}
+
+test "un son se joue plus aigu ou plus grave" {
+    let heard = [1.0, 2.0, 0.5].map(pitch => toneWhen(r => {
+        r.world.add("Cloche", vec(0, 0, -1)).add(Player { pitch: pitch }).ring();
+        r.wait(0.3);
+    }));
+    check(abs(heard[0] - 500) < 8 && abs(heard[1] - 1000) < 16 && abs(heard[2] - 250) < 8);
+}
+private class Player extends Component { var pitch: double = 1; method ring() { playSound("longue.wav", 1, 30, pitch); } }
+
+test "ce qui vient vers nous est plus aigu, et ce qui s'éloigne est plus grave" {
+    check(abs(dopplerShift(0, 0) - 1) < 1e-9 && abs(dopplerShift(0, -34.3) - 1 / 0.9) < 1e-9 && abs(dopplerShift(34.3, 0) - 1.1) < 1e-9 && dopplerShift(0, -343) == 2);
+    // Une sirène qui passe à 40 mètres par seconde, sans se rapprocher assez pour que sa force change beaucoup.
+    let passing = (speed: double, level: double) => toneWhen(r => {
+        let e = r.world.add("Sirène", vec(0, 0, if (speed > 0) -10 else -30));
+        e.add(AudioSource { file: "longue.wav", range: 500, dopplerLevel: level });
+        e.add(Runner { speed: speed });
+        r.wait(0.5);
+    });
+    let away = passing(40, 1);
+    let near = passing(-40, 1);
+    check(away > 440 && away < 470 && near > 540 && near < 570);
+    check(abs(passing(40, 0) - 500) < 8);
+}
+private class Runner extends Component { var speed: double = 0; override method update(seconds: double) { entity().position.z -= speed * seconds; } }
+
 // Joue un son quand on le lui dit, puis s'en va.
 private class Coin extends Component {
     method take() { playSound("note.wav"); entity().remove(); }

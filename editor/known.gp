@@ -37,13 +37,28 @@ class Known {
         return Unknown(kind, whole, twin);
     }
 
-    // Les champs de cette classe tels qu'ils sont aujourd'hui, avec les valeurs gardées dans la scène.
+    // Les champs de cette classe tels qu'ils sont aujourd'hui, avec les valeurs gardées dans la scène. Un champ que les sources ont, mais pas encore le
+    // jeu construit la dernière fois, garde la sienne : elle se perdrait à l'enregistrement.
     private method(Json) complete(kind: string, data: Json) {
         let fresh = parts[kind] ?? return data;
         if (!(fresh is Object) || !(data is Object)) { return data; }
         let whole = parseJson(toJson(fresh));
         let fields = whole.fields();
-        for (let name, value in data.fields()) { if (fields[name] != null) { fields[name] = value; } }
+        for (let name, value in data.fields()) { if (fields[name] != null || guide.field(kind, name) != null) { fields[name] = value; } }
         return whole;
     }
+}
+
+test "un réglage que le jeu construit ne connaît pas encore reste dans la scène, et un champ effacé s'en va" {
+    let folder = createTempFolder()! + "/";
+    createFolder(folder + ".engine");
+    writeFile(folder + "but.gp", "import engine;\nclass Goal extends Component {\n    var width: double = 3;\n    var explosion: string = \"\";\n}\n");
+    writeFile(folder + PARTS_FILE, "Goal {\n    isActive = true\n    width = 3\n}\n");        // d'avant « explosion »
+    let known = Known { };
+    known.learn(folder);
+    let w = newWorld(Input { });
+    known.prepare(w, folder);
+    w.fromText("scene 1\n\nentity 1 \"But\" {\n    Goal {\n        width = 5\n        explosion = \"objets/but.prefab\"\n        old = 4\n    }\n}\n");
+    let text = w.toText();
+    check(text.contains("width = 5") && text.contains("explosion = \"objets/but.prefab\"") && !text.contains("old"));
 }

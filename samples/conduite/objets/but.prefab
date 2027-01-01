@@ -1,0 +1,104 @@
+prefab 1
+
+entity 1 "Explosion" {
+    ParticleSystem {
+        rate = 0
+        burst = 45
+        isLooping = false
+        duration = 0.1
+        lifetime = 0.7
+        speed = 16
+        spread = 180
+        size = 3
+        endSize = 0.8
+        color = #FFD26E
+        endColor = #FF3C0000
+        emission = 1.6
+        drag = 3.5
+        randomness = 0.8
+        removesEntity = true
+    }
+
+    AudioSource {
+        file = "sons/explosion.ogg"
+        range = 250
+        isLooping = false
+    }
+
+    entity 2 "Éclats" {
+        ParticleSystem {
+            form = Spark
+            rate = 0
+            burst = 220
+            isLooping = false
+            duration = 0.1
+            lifetime = 1.6
+            speed = 30
+            spread = 180
+            size = 0.16
+            endSize = 0.04
+            color = #FFDC8C
+            endColor = #FF500A00
+            emission = 5
+            gravityScale = 1
+            drag = 1
+            randomness = 0.9
+        }
+    }
+
+    entity 3 "Fumée" {
+        ParticleSystem {
+            form = Smoke
+            rate = 0
+            burst = 40
+            isLooping = false
+            duration = 0.1
+            lifetime = 2.8
+            speed = 9
+            spread = 180
+            size = 2.4
+            endSize = 7
+            color = #46423CC8
+            endColor = #82828200
+            emission = 0
+            gravityScale = -0.05
+            drag = 2
+            spin = 25
+            randomness = 0.8
+        }
+    }
+
+    entity 4 "Confettis" {
+        ParticleSystem {
+            form = Square
+            rate = 0
+            burst = 260
+            isLooping = false
+            duration = 0.1
+            lifetime = 4
+            speed = 22
+            spread = 70
+            size = 0.22
+            endSize = 0.22
+            color = #FF3278
+            endColor = #FFE132
+            emission = 0
+            gravityScale = 0.35
+            drag = 1.5
+            turbulence = 0.5
+            spin = 220
+            randomness = 0.9
+        }
+    }
+
+    entity 5 "Éclair" {
+        position = 0, 1, 0
+
+        Light {
+            color = #FFC878
+            intensity = 90
+            hasShadows = false
+        }
+        Flash { }
+    }
+}

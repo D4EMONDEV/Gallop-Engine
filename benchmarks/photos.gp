@@ -1,9 +1,11 @@
-// Refait les images de l'éditeur que montre le README : gallop run benchmarks/photos.gp
+// Refait les images de l'éditeur que montre le README : gallop run benchmarks/photos.gp, ou gallop run benchmarks/photos.gp -- voiture ecrans
 //
 // Un robot ouvre les exemples, et photographie ce qu'il voit : un jeu qui tourne, un signal branché, un menu que l'on pose, une faute dans un code, puis un jeu arrêté sur une ligne.
 import core;
 import editor.code.text;
+import maths.space;
 import tests.robot;
+import widgets;
 
 private let HERE = 14;                      // la ligne de pieces.gp que montrent les deux dernières
 
@@ -50,6 +52,24 @@ private method drive() {
     });
 }
 
+// Le ballon de « conduite » explose dans le but, et la voiture y arrive au turbo.
+private method burst() {
+    sample("conduite", r => {
+        r.named("Voiture").position = vec(-30, 0, -52);
+        r.named("Caméra").position = vec(-30, 2.6, -45);
+        r.named("Ballon").position = vec(-30, 3, -74);
+        r.launch();
+        r.step(i => i.setKey(int('w'), 26, true, false));
+        r.step(i => i.setKey(0x400000E1, 225, true, false));        // majuscule : le turbo
+        r.ed.choose(r.named("Buts"), false);
+        wait(r, () => r.ed.chosen()[0].get<Counter>()!.value == 1, "le but");
+        wait(r, () => r.ed.world.find("Explosion") != null, "l'explosion");
+        r.ed.choose(r.named("Explosion"), false);
+        r.follow(20);
+        save(r, "particules");
+    });
+}
+
 // Le menu de pause de « conduite », que l'on pose et règle par-dessus ce que voit le joueur.
 private method screens() {
     sample("conduite", r => {
@@ -88,11 +108,13 @@ private method steps() {
     });
 }
 
-method main() {
-    stand();
-    signals();
-    drive();
-    screens();
-    fault();
-    steps();
+method main(args: string[]) {
+    let wants = (name: string) => args.length == 0 || args.contains(name);
+    if (wants("chamboule-tout")) { stand(); }
+    if (wants("signaux")) { signals(); }
+    if (wants("voiture")) { drive(); }
+    if (wants("particules")) { burst(); }
+    if (wants("ecrans")) { screens(); }
+    if (wants("code")) { fault(); }
+    if (wants("steps")) { steps(); }
 }

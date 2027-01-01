@@ -11,6 +11,7 @@ import editor.panels;
 import editor.stage;
 import editor.things;
 import links;
+import particles;
 import platform.input;
 import scene;
 import template;
@@ -41,6 +42,7 @@ method(Setting[]) settingsOf(ed: Editor) {
 // `owner` : la classe où ce champ est écrit.
 private method(string?) nameOf(name: string, owner: string) {
     if (let own = widgetNameOf(name, owner)) { return own; }
+    if (owner == "ParticleSystem") { if (let own = particleNameOf(name)) { return own; } }
     return match (name) {
         "position" => "Position"; "rotation" => "Rotation"; "scale", "size" => "Taille"; "isActive" => "Actif"; "form" => "Forme"; "color" => "Couleur";
         "material" => "Matière"; "roughness" => "Rugueux"; "emission", "intensity" => "Force"; "hasGrid" => "Quadrillage"; "texture" => "Image"; "tiling" => "Répétée";
@@ -50,10 +52,19 @@ private method(string?) nameOf(name: string, owner: string) {
         "hasShadows" => "Ombres"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
         "spotAngle" => "Faisceau"; "range" => "Portée"; "shape" => "Contour"; "friction" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
         "drag" => "Frein de l'air"; "freezeRotation" => "Ne tourne pas"; "velocity" => "Vitesse"; "angularVelocity" => "Tourne à";
-        "entered" => "Quand on entre"; "exited" => "Quand on sort"; "volume" => "Volume"; "centerOfMass" => "Poids décalé de"; "isDriven" => "Motrice"; "isSteering" => "Directrice"; "radius" => "Rayon";
+        "entered" => "Quand on entre"; "exited" => "Quand on sort"; "volume" => "Volume"; "dopplerLevel" => "Effet de passage"; "centerOfMass" => "Poids décalé de"; "isDriven" => "Motrice"; "isSteering" => "Directrice"; "radius" => "Rayon";
         "suspensionDistance" => "Débattement"; "stiffness" => "Raideur"; "damping" => "Amorti"; "motorTorque" => "Moteur"; "brakeTorque" => "Freins"; "steerAngle" => "Braquage";
         "maxSpeed" => "Vitesse max"; "acceleration" => "Accélération"; "braking" => "Freinage"; "hasTractionControl" => "Antipatinage"; "usesInput" => "Le joueur conduit";
         "throttle" => "Pédale"; "steering" => "Volant"; "handbrake" => "Frein à main"; "isLooping" => "En boucle"; "isOn" => "Allumé";
+        else => null;
+    };
+}
+// Ceux des particules.
+private method(string?) particleNameOf(name: string) {
+    return match (name) {
+        "rate" => "Par seconde"; "burst" => "D'un coup"; "duration" => "Durée"; "lifetime" => "Chacune vit"; "spread" => "S'écartent de"; "area" => "Partent de"; "endSize" => "Taille à la fin";
+        "endColor" => "Couleur à la fin"; "turbulence" => "Tourbillons"; "spin" => "Tournent de"; "randomness" => "Hasard"; "inheritVelocity" => "Gardent l'élan"; "followsEntity" => "Suivent l'objet";
+        "removesEntity" => "L'objet s'en va"; "finished" => "Quand c'est fini"; "emission" => "Lumière";
         else => null;
     };
 }
@@ -72,7 +83,7 @@ private method(string?) widgetNameOf(name: string, owner: string) {
 private method(string?) kindName(name: string) {
     return match (name) {
         "Shape" => "Forme"; "Model" => "Fichier 3D"; "Light" => "Lumière"; "Collider" => "Collision"; "Camera" => "Caméra"; "CharacterController" => "Personnage";
-        "RigidBody" => "Corps rigide"; "Trigger" => "Zone"; "AudioSource" => "Son"; "WheelCollider" => "Roue"; "VehicleController" => "Conduite";
+        "RigidBody" => "Corps rigide"; "Trigger" => "Zone"; "AudioSource" => "Son"; "ParticleSystem" => "Particules"; "WheelCollider" => "Roue"; "VehicleController" => "Conduite";
         "Widget" => "Groupe d'écran"; "Panel" => "Panneau"; "Label" => "Texte"; "Counter" => "Compteur"; "Timer" => "Chronomètre"; "Picture" => "Image"; "ProgressBar" => "Barre";
         "Button" => "Bouton"; "Menu" => "Menu";
         else => null;
@@ -81,6 +92,7 @@ private method(string?) kindName(name: string) {
 private method(string?) valueName(name: string, type: string) {
     if (type == "Align") { return match (name) { "Left" => "À gauche"; "Center" => "Au milieu"; "Right" => "À droite"; else => null; }; }
     if (type == "Layout") { return match (name) { "None" => "Rien"; "Column" => "De haut en bas"; "Row" => "Côte à côte"; else => null; }; }
+    if (type == "ParticleForm") { return match (name) { "Soft" => "Rond flou"; "Smoke" => "Bouffée"; "Spark" => "Étincelle"; "Square" => "Papier"; else => null; }; }
     if (type == "ButtonAction") {
         return match (name) { "None" => "Son signal"; "LoadScene" => "Ouvre une scène"; "Restart" => "Recommence"; "CloseMenu" => "Ferme le menu"; "Quit" => "Quitte le jeu"; else => null; };
     }
@@ -93,7 +105,7 @@ private method(string?) valueName(name: string, type: string) {
 // Ce que fait une méthode, pour qui branche un signal : « Alarm.ring », et « Son, jouer » pour ce que le moteur sait faire.
 method(string) actName(kind: string, act: string) {
     let own = match (act) { "play" => "jouer"; "stop" => "arrêter"; "push" => "pousser"; "show" => "montrer"; "hide" => "cacher"; "toggle" => "montrer ou cacher"; "add" => "ajouter"; "set" => "régler";
-        "reset" => "remettre au début"; "run" => "lancer"; "open" => "ouvrir"; "close" => "fermer"; "write" => "écrire"; else => null; };
+        "reset" => "remettre au début"; "run" => "lancer"; "open" => "ouvrir"; "close" => "fermer"; "write" => "écrire"; "clear" => "effacer"; "emit" => "en lâcher"; else => null; };
     let of = kindName(kind);
     return if (own != null && of != null) "${of}, ${own}" else "${kind}.${act}";
 }
@@ -344,6 +356,10 @@ class Inspector {
             if (name is "x" or "y") { return deskOf(ed.world)?.isPlacedByHolder(w) ?? false; }
             return w is Button && name == "scene" && data["action"].text() != "LoadScene" || w is Panel && name is "gap" or "padding" or "isCentered" && data["layout"].text() == "None";
         }
+        if (shown(p) is ParticleSystem(s)) {
+            return name == "duration" && s.isLooping && s.burst == 0 || name == "removesEntity" && s.isLooping || name == "inheritVelocity" && s.followsEntity
+                || name == "form" && s.texture != "" || name == "spin" && s.texture == "" && s.form is ParticleForm.Soft or ParticleForm.Spark;
+        }
         if (kind != "Shape") { return false; }
         let matter = data["material"].text() ?? "";
         return name == "roughness" && !(matter is "Polished" or "Metal" or "Glass") || name == "emission" && matter != "Light" || name == "tiling" && data["texture"].text() == "";
@@ -388,7 +404,7 @@ class Inspector {
         }
         if (let kind = ed.guide.targetOf(info)) { if (Guide.isMany(info)) { targets(ed, a, id, r, kind, value, change); } else { target(ed, id, r, kind, value, change); } return; }
         if (let type = Guide.signalOf(info)) { plugs(ed, a, id, r, type, value, change); return; }
-        if (info.type == "Color") { ui.tint(r, colorOf(value), ed.guide.isOf(info.owner, "Widget"), c => change(parseJson(toJson(c)))); return; }
+        if (info.type == "Color") { ui.tint(r, colorOf(value), ed.guide.isOf(info.owner, "Widget") || info.owner == "ParticleSystem", c => change(parseJson(toJson(c)))); return; }
         match (value) {
             Bool(b) => { let now = ui.check(r, b); if (now != b) { change(Json.Bool(now)); } }
             Int(n) => number(ui, id, r, info, n, change);

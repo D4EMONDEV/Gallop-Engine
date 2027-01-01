@@ -2,6 +2,7 @@
 import asset.sound;
 import links;
 import maths.space;
+import scene;
 import tests.robot;
 import widgets;
 
@@ -47,12 +48,32 @@ test "la voiture de l'exemple se conduit au clavier" {
     });
 }
 
+test "le turbo de l'exemple pousse la voiture, se vide, et se remplit" {
+    sample("conduite", r => {
+        let bar = () => { r.ed.choose(r.named("Jauge du turbo"), false); r.follow(3); return r.ed.chosen()[0].get<ProgressBar>()!.value; };
+        check(r.launch() && r.follow(20) && bar() == 1);
+        r.ed.choose(r.named("Voiture"), false);
+        r.follow(2);
+        let from = r.ed.chosen()[0].worldPosition();
+        // Majuscule, sans accélérer : il suffit à la faire avancer.
+        r.step(i => i.setKey(0x400000E1, 225, true, false));
+        check(r.until(() => r.ed.chosen()[0].worldPosition().z < from.z - 8));
+        let used = bar();
+        check(used < 0.7);
+        r.step(i => i.setKey(0x400000E1, 225, false, false));
+        check(r.until(() => r.ed.chosen()[0].get<ProgressBar>()!.value > used + 0.1) && r.journal() == "");
+    });
+}
+
 test "un ballon dans le but compte, et l'écran de fin s'ouvre quand le temps est écoulé" {
     sample("conduite", r => {
         r.named("Ballon").position = vec(-30, 2, -78);
         r.named("Temps").get<Timer>()!.seconds = 1;
         r.ed.choose(r.named("Buts"), false);
         check(r.launch() && r.until(() => r.ed.chosen()[0].get<Counter>()!.value == 1));
+        // Il a explosé : plus rien ne se voit de lui, jusqu'à ce qu'il revienne au milieu.
+        r.ed.choose(r.named("Ballon"), false);
+        check(r.until(() => !r.ed.chosen()[0].get<Shape>()!.isActive));
         check(r.until(() => r.ed.play!.freesMouse));
         r.ed.choose(r.named("Fin"), false);
         check(r.until(() => r.ed.chosen()[0].get<Menu>()!.isOpen) && !r.ed.screen.isHolding() && r.journal() == "");
@@ -70,4 +91,5 @@ test "un ballon dans le but compte, et l'écran de fin s'ouvre quand le temps es
 
 test "les sons des exemples se lisent tous" {
     for (let f in ["boite", "gagne", "lancer", "orgue"]) { check(readSound("samples/chamboule-tout/sons/${f}.ogg", true).strip(0)!.size > 1000); }
+    for (let f in ["choc", "explosion", "moteur", "pneus", "turbo"]) { check(readSound("samples/conduite/sons/${f}.ogg", true).strip(0)!.size > 1000); }
 }

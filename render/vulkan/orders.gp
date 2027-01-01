@@ -121,6 +121,14 @@ class Orders {
         hides(true);
     }
 
+    // Continue par des particules : elles ne changent plus les distances, et peuvent les regarder.
+    method beginSpecks(colors: Sheet, to: Sheet, depths: Sheet, isLast: bool) {
+        beginOn(depths.width, depths.height, VkRenderingAttachmentInfo {
+            imageView: colors.view, imageLayout: DRAWN, resolveMode: VK_RESOLVE_MODE_AVERAGE_BIT, resolveImageView: to.view, resolveImageLayout: DRAWN,
+            loadOp: VK_ATTACHMENT_LOAD_OP_LOAD, storeOp: if (isLast) VK_ATTACHMENT_STORE_OP_DONT_CARE else VK_ATTACHMENT_STORE_OP_STORE
+        }, VkRenderingAttachmentInfo { imageView: depths.view, imageLayout: KNOWN, loadOp: VK_ATTACHMENT_LOAD_OP_LOAD, storeOp: VK_ATTACHMENT_STORE_OP_NONE });
+    }
+
     // Commence à noter les distances que voit une lumière, dans ce coin de l'image.
     method beginShadows(depths: Sheet, width: int, height: int) {
         beginOn(width, height, null, VkRenderingAttachmentInfo {

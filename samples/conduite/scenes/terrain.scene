@@ -328,12 +328,13 @@ entity 28 "Ballon" {
         bounce = 0.75
         mass = 40
     }
+    Thud { file = "sons/choc.ogg" }
 }
 
 copy 29 "objets/voiture.prefab" {
     name = Voiture
     position = 0, 0, 55
-    ids = "2:50 3:51 4:52 5:53 6:54 7:55"
+    ids = "2:50 3:51 4:52 5:53 6:54 7:55 8:81 9:82 10:83 11:84 12:85"
 }
 
 entity 49 "Caméra" {
@@ -381,6 +382,7 @@ entity 60 "But" {
 
         Goal {
             ball { entity = 28 }
+            explosion = "objets/but.prefab"
 
             scored {
                 calls = ["67 Counter.add", "72 Counter.add"]
@@ -431,6 +433,21 @@ entity 68 "Vitesse" {
 
     Speedometer {
         car { entity = 29 }
+    }
+}
+
+entity 80 "Jauge du turbo" {
+    ProgressBar {
+        anchor = BottomRight
+        x = -24
+        y = -78
+        width = 220
+        height = 14
+        color = #FF9632
+    }
+
+    TurboGauge {
+        turbo { entity = 29 }
     }
 }
 

@@ -10,6 +10,11 @@ entity 1 "Voiture" {
     }
     VehicleController { }
 
+    Turbo {
+        flames { entity = 8 }
+        sound { entity = 8 }
+    }
+
     entity 2 "Carrosserie" {
         position = 0, 0.55, 0
         scale = 1.8, 0.5, 4
@@ -77,5 +82,114 @@ entity 1 "Voiture" {
             color = #1E1E20
         }
         WheelCollider { }
+    }
+
+    entity 8 "Turbo" {
+        position = 0, 0.5, 2.1
+        rotation = 90, 0, 0
+
+        ParticleSystem {
+            form = Smoke
+            rate = 45
+            isOn = false
+            lifetime = 0.9
+            speed = 3
+            spread = 8
+            area = 1, 0, 0.1
+            size = 0.3
+            endSize = 1.1
+            color = #FFB46E78
+            endColor = #C8C8C800
+            emission = 0
+            drag = 1.5
+            turbulence = 0.2
+        }
+
+        AudioSource {
+            file = "sons/turbo.ogg"
+            volume = 0.8
+            range = 60
+            isOn = false
+        }
+
+        entity 9 "Flamme gauche" {
+            position = -0.5, 0, 0
+
+            ParticleSystem {
+                rate = 160
+                isOn = false
+                lifetime = 0.2
+                speed = 9
+                spread = 4
+                size = 0.32
+                endSize = 0.1
+                color = #78C8FF
+                endColor = #FF5A0000
+                emission = 3
+                inheritVelocity = 1
+            }
+        }
+
+        entity 10 "Flamme droite" {
+            position = 0.5, 0, 0
+
+            ParticleSystem {
+                rate = 160
+                isOn = false
+                lifetime = 0.2
+                speed = 9
+                spread = 4
+                size = 0.32
+                endSize = 0.1
+                color = #78C8FF
+                endColor = #FF5A0000
+                emission = 3
+                inheritVelocity = 1
+            }
+        }
+    }
+
+    entity 11 "Moteur" {
+        position = 0, 0.6, -1.4
+
+        AudioSource {
+            file = "sons/moteur.ogg"
+            volume = 0.3
+            range = 60
+        }
+
+        EngineSound {
+            car { entity = 1 }
+        }
+    }
+
+    entity 12 "Pneus" {
+        ParticleSystem {
+            form = Smoke
+            rate = 0
+            isOn = false
+            lifetime = 1.4
+            speed = 0.8
+            spread = 70
+            size = 0.35
+            endSize = 1.6
+            color = #E6E6E6A0
+            endColor = #F0F0F000
+            emission = 0
+            drag = 1
+            turbulence = 0.3
+            spin = 30
+            randomness = 0.6
+        }
+
+        AudioSource {
+            file = "sons/pneus.ogg"
+            volume = 0
+            range = 60
+        }
+
+        Skid {
+            car { entity = 1 }
+        }
     }
 }

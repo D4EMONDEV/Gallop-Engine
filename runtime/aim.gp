@@ -2,6 +2,7 @@
 import asset.files;
 import core;
 import maths.space;
+import particles;
 import scene;
 
 // À quelle distance ce rayon touche un objet ; null s'il passe à côté.
@@ -68,6 +69,16 @@ method(double) bottomOf(e: Entity, files: Files) {
 method(Viewpoint) wholeView(world: World, files: Files, angle: double) {
     var b = Bounds { };
     for (let e in world.tops()) { b.add(e, files, true); }
+    // Un feu, une explosion : rien de solide, mais de quoi voir.
+    if (b.isEmpty()) {
+        for (let p in world.group<ParticleSystem>()) {
+            let isSpread = p.spread > 60;
+            let half = p.reach() * (if (isSpread) 0.4 else 0.25);
+            let side = vec(half, half, half);
+            let from = p.entity().worldPosition().plus(if (isSpread) vec(0, 0, 0) else p.entity().pose().way(vec(0, 1, 0)).unit().times(half * 1.5));
+            b.add(posed(from, Vec3 { }, vec(1, 1, 1)), side.times(-1), side);
+        }
+    }
     let c = Viewpoint { yaw: 35, pitch: -22, fieldOfView: angle };
     let far = (if (b.isEmpty()) 1 else max(0.05, b.radius())) / sin(radians(angle) / 2) * 1.05;
     return c with { position: (if (b.isEmpty()) vec(0, 0, 0) else b.middle()).minus(c.front().times(far)) };

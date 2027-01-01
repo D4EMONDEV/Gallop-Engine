@@ -64,7 +64,7 @@ method(Handle) Card.forms(all: Handle[], ranges: VkPushConstantRange[]) {
         (d, c) => vkDestroyPipelineLayout(d, c, null));
 }
 
-enum Given { Bytes(kind: int, store: Store), Picture(sheet: Sheet, look: Handle), Blank(sheet: Sheet) }
+enum Given { Bytes(kind: int, store: Store), Picture(sheet: Sheet, look: Handle), Depths(sheet: Sheet, look: Handle), Blank(sheet: Sheet) }
 
 // Une table remplie : le shader y trouve chaque chose à son numéro.
 class Table {
@@ -87,6 +87,7 @@ class Table {
             match (g) {
                 Bytes(kind, store) => { w.descriptorType = kind; w.pBufferInfo = [VkDescriptorBufferInfo { buffer: store.code, range: VK_WHOLE_SIZE }]; }
                 Picture(sheet, look) => { w.descriptorType = LOOK; w.pImageInfo = [VkDescriptorImageInfo { sampler: look.code, imageView: sheet.view, imageLayout: READY }]; }
+                Depths(sheet, look) => { w.descriptorType = LOOK; w.pImageInfo = [VkDescriptorImageInfo { sampler: look.code, imageView: sheet.view, imageLayout: KNOWN }]; }
                 Blank(sheet) => { w.descriptorType = WRITE; w.pImageInfo = [VkDescriptorImageInfo { imageView: sheet.view, imageLayout: WRITTEN }]; }
             }
             writes.push(w);
@@ -95,11 +96,13 @@ class Table {
     }
 }
 
-// Les rangements d'une image : un calcul y écrit, la carte la regarde, y dessine, y note des distances, la copie ailleurs, ou y copie quelque chose.
+// Les rangements d'une image : un calcul y écrit, la carte la regarde, y dessine, y note des distances, les compare et les regarde à la fois, la copie ailleurs, ou
+// y copie quelque chose.
 let WRITTEN = VK_IMAGE_LAYOUT_GENERAL;
 let READY = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 let DRAWN = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 let MEASURED = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+let KNOWN = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 let TAKEN = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
 let FILLED = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
 
@@ -157,6 +160,29 @@ method(Handle) Card.drawing(vertex: Handle, fragment: Handle?, forms: Handle, fr
             depthCompareOp: if (isShadow) VK_COMPARE_OP_LESS else VK_COMPARE_OP_GREATER, maxDepthBounds: 1 },
         pColorBlendState: VkPipelineColorBlendStateCreateInfo { pAttachments: if (isShadow) [] else [blend()] },
         pDynamicState: VkPipelineDynamicStateCreateInfo { pDynamicStates: [VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE] },
+        layout: forms.code
+    });
+}
+
+// Une façon de dessiner des particules : chacune est un carré, que le shader place d'après `size` octets. Sa couleur est déjà multipliée par son opacité : elle
+// peut ainsi cacher ce qui est derrière, s'y ajouter, ou un peu des deux. Ce qui est devant la cache, mais elle ne cache pas les suivantes.
+method(Handle) Card.specks(vertex: Handle, fragment: Handle, forms: Handle, size: int) {
+    let mixed = blend();
+    mixed.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+    return finished(this, VkGraphicsPipelineCreateInfo {
+        pNext: VkPipelineRenderingCreateInfo { pColorAttachmentFormats: [LIGHTS], depthAttachmentFormat: DEPTHS },
+        pStages: [stage(VK_SHADER_STAGE_VERTEX_BIT, vertex), stage(VK_SHADER_STAGE_FRAGMENT_BIT, fragment)],
+        pVertexInputState: VkPipelineVertexInputStateCreateInfo {
+            pVertexBindingDescriptions: [VkVertexInputBindingDescription { stride: size, inputRate: VK_VERTEX_INPUT_RATE_INSTANCE }],
+            pVertexAttributeDescriptions: (0..<size / 16).map(i => VkVertexInputAttributeDescription { location: i, format: VK_FORMAT_R32G32B32A32_SFLOAT, offset: i * 16 })
+        },
+        pInputAssemblyState: VkPipelineInputAssemblyStateCreateInfo { topology: VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP },
+        pViewportState: VkPipelineViewportStateCreateInfo { viewportCount: 1, scissorCount: 1 },
+        pRasterizationState: VkPipelineRasterizationStateCreateInfo { lineWidth: 1 },
+        pMultisampleState: VkPipelineMultisampleStateCreateInfo { rasterizationSamples: SAMPLES },
+        pDepthStencilState: VkPipelineDepthStencilStateCreateInfo { depthTestEnable: true, depthCompareOp: VK_COMPARE_OP_GREATER, maxDepthBounds: 1 },
+        pColorBlendState: VkPipelineColorBlendStateCreateInfo { pAttachments: [mixed] },
+        pDynamicState: VkPipelineDynamicStateCreateInfo { pDynamicStates: [VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR] },
         layout: forms.code
     });
 }

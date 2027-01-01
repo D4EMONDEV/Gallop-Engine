@@ -4,6 +4,7 @@ import core;
 import maths.space;
 import native.vulkan;
 import render.frame;
+import render.puffs;
 import render.sight;
 import render.sky;
 import render.vulkan.device;
@@ -17,6 +18,7 @@ private let NEAREST = 0.02;                 // rien n'est dessiné plus près de
 private let AROUND_SIDE = 512;              // la taille de ce qui entoure la scène, deux fois moins haute
 private let SIMPLE = 16;                    // un objet dont le rayon fait moins de pixels se contente de sa version simple,
 private let SIMPLEST = 5;                   // ou de la plus simple
+private let CLOUD_SIZE = 128;               // ce que dit un nuage de particules, en octets : voir specks.glsl
 private let IDLE = 600;                     // un modèle ou une image qui ne sert plus quitte la carte après autant de dessins
 
 private let PLACING = VK_SHADER_STAGE_VERTEX_BIT;           // les étapes d'un shader : placer les coins, colorier, calculer
@@ -38,12 +40,13 @@ private class Easel {
     let table: Table;
     let haloTable: Table;
     var behind: Sheet? = null;              // ce que l'on voit à travers un verre
+    let specks: Table[int] = [];            // pour les particules : ces distances, et l'image que portent celles-là
 
     constructor(card: Card, form: Handle, haloForm: Handle, look: Handle, width: int, height: int) {
         this.width = width;
         this.height = height;
         colors = Sheet(card, width, height, LIGHTS, TO_DRAW, SAMPLES, 1);
-        depths = Sheet(card, width, height, DEPTHS, TO_MEASURE, SAMPLES, 1);
+        depths = Sheet(card, width, height, DEPTHS, TO_MEASURE | TO_LOOK, SAMPLES, 1);
         let d = Sheet(card, width, height, LIGHTS, TO_DRAW | TO_LOOK | TO_COPY, 1, 1);
         drawn = d;
         let levels = max(1, min(levelsOf(min(width, height), 1) - 4, 7));       // les plus petites images d'un halo ne se verraient pas
@@ -66,6 +69,9 @@ class Painter {
     private var items: Store;
     private var bones: Store;
     private var frameTable: Table? = null;
+    private var births: Store;              // les particules,
+    private var clouds: Store;              // et leurs nuages
+    private var smoke: Image? = null;       // des bouffées
 
     private let frameForm: Handle;
     private let skinForm: Handle;
@@ -80,6 +86,9 @@ class Painter {
     private let halo: Handle;
     private let surroundings: Handle;
     private let back: Handle;
+    private let speckForm: Handle;
+    private let speckForms: Handle;
+    private let specks: Handle;
 
     private let solidPlace: Handle;         // les shaders du moteur
     private let bonesPlace: Handle;
@@ -112,6 +121,8 @@ class Painter {
         settings = Store(c, 72 * 4, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, Home.Written);
         items = Store(c, 100 * ITEM_SIZE, FOR_CORNERS, Home.Written);
         bones = Store(c, 64 * 48, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, Home.Written);
+        births = Store(c, 1000 * BIRTH * 4, FOR_CORNERS, Home.Written);
+        clouds = Store(c, 16 * CLOUD_SIZE, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, Home.Written);
 
         let ff = c.form([FRAME, LOOK, LOOK, LOOK, NUMBERS, NUMBERS, NUMBERS, LOOK, NUMBERS], PLACING | COLORING | COUNTING);
         frameForm = ff;
@@ -137,6 +148,11 @@ class Painter {
         aroundForms = a;
         surroundings = c.computing(c.shader(readBytes(inside("../../shaders/around.comp.spv"))!), a);
         back = c.drawing(c.shader(readBytes(inside("../../shaders/back.vert.spv"))!), c.shader(readBytes(inside("../../shaders/back.frag.spv"))!), all, Corners.Nowhere, false);
+        let pf = c.form([LOOK, LOOK, NUMBERS], PLACING | COLORING);
+        speckForm = pf;
+        let p = c.forms([ff, pf], PLACING, 4);
+        speckForms = p;
+        specks = c.specks(c.shader(readBytes(inside("../../shaders/specks.vert.spv"))!), c.shader(readBytes(inside("../../shaders/specks.frag.spv"))!), p, BIRTH * 4);
 
         solidPlace = c.shader(readBytes(inside("../../shaders/solid.vert.spv"))!);
         bonesPlace = c.shader(readBytes(inside("../../shaders/bones.vert.spv"))!);
@@ -215,6 +231,7 @@ class Painter {
     method forget(i: Image) {
         if (let s = skins[i]) { dropDresses(s); }
         skins.remove(i);
+        easel?.specks.clear();
         aroundNow = "";
     }
     private method dropDresses(s: Skin) { for (let key, d in dresses.copy()) { if (d.skins.any(x => x == s)) { dresses.remove(key); } } }
@@ -225,6 +242,7 @@ class Painter {
         lastMesh = null;
         for (let m, x in meshes.copy()) { if (frames - x.last > IDLE) { meshes.remove(m); } }
         for (let i, x in skins.copy()) { if (frames - x.last > IDLE) { dropDresses(x); skins.remove(i); } }
+        easel?.specks.clear();
     }
 
     // --- Dessiner ---
@@ -244,6 +262,8 @@ class Painter {
         let clear: Batch[] = [];
         sort(f, sight, height, solid, clear);
         send(solid + clear);
+        let flying = f.clouds.filter(c => c.count() > 0);
+        let puffs = sent(flying, to);
         lighting.prepare(f, sight, solid, width, height);
         if (lighting.isNew) { frameTable = null; lighting.isNew = false; }
         let hasBack = f.hasSky || f.panorama != null;
@@ -255,7 +275,7 @@ class Painter {
         let share = c.alpha() / 255.0;
         let fond = [c.red() / 255.0 * share, c.green() / 255.0 * share, c.blue() / 255.0 * share, share];
         // Rien ne dépasse le blanc dans une scène toute simple : le halo n'a alors rien à faire.
-        let hasHalo = hasBack || f.lights.length > 0 || f.items.any(i => i.light > 1 || i.rough >= 0 || i.paint != null || i.model.isRich);
+        let hasHalo = hasBack || f.lights.length > 0 || f.items.any(i => i.light > 1 || i.rough >= 0 || i.paint != null || i.model.isRich) || flying.any(c => c.emission > 0);
         let paper = dressOf(f.panorama, null, null, null);
         card.later(o => {
             surround(o, f, paper);
@@ -264,7 +284,7 @@ class Painter {
             o.move(to.drawn, DRAWN);
             o.move(to.depths, MEASURED);
             if (let b = to.behind) { if (b.layout == VK_IMAGE_LAYOUT_UNDEFINED) { o.fill(b, to.drawn); o.move(to.drawn, DRAWN); } }
-            o.begin(to.colors, to.drawn, to.depths, fond, false, !hasGlass);
+            o.begin(to.colors, to.drawn, to.depths, fond, false, !hasGlass && flying.length == 0);
             o.give(PAINT, forms, 0, table);
             if (hasBack) {
                 o.use(PAINT, back);
@@ -275,11 +295,31 @@ class Painter {
                 o.scatter(3, 1, 0);
             }
             for (let b in solid) { b.color(o, forms); }
-            if (hasGlass) {
-                // Le verre montre ce qui vient d'être dessiné : il en faut une copie.
+            // Les particules, avant ce qui est transparent : on voit ainsi la fumée à travers une vitre.
+            if (flying.length > 0) {
                 o.end();
-                o.fill(to.behind!, to.drawn);
+                o.move(to.colors, DRAWN);
                 o.move(to.drawn, DRAWN);
+                o.move(to.depths, KNOWN);
+                o.beginSpecks(to.colors, to.drawn, to.depths, clear.length == 0);
+                o.use(PAINT, specks);
+                o.give(PAINT, speckForms, 0, table);
+                o.list(0, births);
+                var from = 0;
+                for (let i, c in flying) {
+                    o.give(PAINT, speckForms, 1, puffs[i]);
+                    o.tell(speckForms, PLACING, 0, [float(i)]);
+                    o.scatter(4, c.count(), from + c.gone);
+                    from += c.births.length / BIRTH;
+                }
+            }
+            if (hasGlass || flying.length > 0 && clear.length > 0) {
+                o.end();
+                // Le verre montre ce qui vient d'être dessiné : il en faut une copie.
+                if (hasGlass) { o.fill(to.behind!, to.drawn); }
+                o.move(to.colors, DRAWN);
+                o.move(to.drawn, DRAWN);
+                o.move(to.depths, MEASURED);
                 o.begin(to.colors, to.drawn, to.depths, fond, true, true);
                 o.give(PAINT, forms, 0, table);
             }
@@ -348,6 +388,37 @@ class Painter {
         for (let b in all) { items.put(b.data, b.firstItem * ITEM_SIZE); b.items = items; }
         if (poses.length * 4 > bones.size) { bones = Store(card, poses.length * 8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, Home.Written); frameTable = null; }
         bones.put(poses, 0);
+    }
+
+    // Les particules de cette image, et ce que dit chaque nuage : voir specks.glsl. Rend la table de chacun.
+    private method(Table[]) sent(all: Cloud[], to: Easel) {
+        if (all.length == 0) { return []; }
+        let size = all.map(c => c.births.length).sum() * 4;
+        if (size > births.size) { births = Store(card, size * 2, FOR_CORNERS, Home.Written); }
+        if (all.length * CLOUD_SIZE > clouds.size) { clouds = Store(card, all.length * 2 * CLOUD_SIZE, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, Home.Written); to.specks.clear(); }
+        var at = 0;
+        let said: float[] = [];
+        for (let c in all) {
+            births.put(c.births, at);
+            at += c.births.length * 4;
+            let p = c.pose ?? Pose { };
+            four(said, p.right.x, p.up.x, p.back.x, p.place.x);
+            four(said, p.right.y, p.up.y, p.back.y, p.place.y);
+            four(said, p.right.z, p.up.z, p.back.z, p.place.z);
+            four(said, c.pull.x, c.pull.y, c.pull.z, max(c.drag, 0));
+            for (let x in [c.start, c.end]) { four(said, x.red() / 255.0, x.green() / 255.0, x.blue() / 255.0, x.alpha() / 255.0); }
+            let form = if (c.picture != null) 4 else match (c.form) { Soft => 0; Smoke => 1; Spark => 2; Square => 3; };
+            four(said, c.now, max(c.size, 0), max(c.endSize, 0), form);
+            four(said, max(c.emission, 0), max(c.turbulence, 0), radians(c.spin), max(0, min(c.randomness, 1)));
+        }
+        clouds.put(said, 0);
+        return all.map(c => {
+            if (c.picture == null && c.form == Speck.Smoke && smoke == null) { smoke = puffs(); }
+            let s = skinOf(c.picture ?? (if (c.form == Speck.Smoke) smoke else null));
+            let t = to.specks[s.id] ?? Table(card, speckForm, [Given.Picture(s.sheet, s.look), Given.Depths(to.depths, rough), Given.Bytes(NUMBERS, clouds)]);
+            to.specks[s.id] = t;
+            return t;
+        });
     }
 
     // Les objets pareils ensemble, d'abord ceux que l'on voit. Des autres, il ne reste que l'ombre. Ceux que l'on voit à travers viennent à la fin, du plus loin

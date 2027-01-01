@@ -137,6 +137,14 @@ test "les fichiers : leurs images, un dossier, une recherche, et tirer un modèl
         check(takePictures(r.folder + "/", ["objets/caisse.prefab", "scenes/depart.scene", "spin.gp"]) == 2);
         check(loadImage(r.folder + "/.engine/pictures/objets+caisse.prefab.png").width == PICTURE);
         check(takePictures(r.folder + "/", ["objets/caisse.prefab", "scenes/depart.scene"]) == 0);
+        // Un modèle qui n'est fait que de feu a aussi la sienne.
+        copyFile("samples/conduite/objets/but.prefab", r.folder + "/objets/but.prefab");
+        writeFile(r.folder + "/objets/but.prefab", readFile(r.folder + "/objets/but.prefab")!.replace("        Flash { }\n", ""));
+        check(takePictures(r.folder + "/", ["objets/but.prefab"]) == 1);
+        let boom = loadImage(r.folder + "/.engine/pictures/objets+but.prefab.png");
+        let c = Canvas(PICTURE, PICTURE);
+        c.image(boom, 0, 0);
+        check(c.pixels().filter(p => ((p >> 16) & 0xFF) > 150).length > 300);
         // Le modèle change : son image, et celle de la scène qui s'en sert, sont à refaire.
         setFileDate(r.folder + "/objets/caisse.prefab", now().addDays(1));
         check(takePictures(r.folder + "/", ["objets/caisse.prefab", "scenes/depart.scene"]) == 2);

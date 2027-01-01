@@ -15,6 +15,7 @@ class AudioSource extends Component {
     var volume: double = 1;                 // de 0 à 1
     var pitch: double = 1;                  // sa hauteur, de 0.1 à 4 : 2, une octave plus haut et deux fois plus vite
     var range: double = 20;                 // jusqu'où on l'entend, en mètres ; 0 : partout pareil, comme une musique
+    var dopplerLevel: double = 1;           // de 0 à 2 : de combien il monte quand il vient vers nous, et descend quand il s'éloigne ; 1 comme en vrai
     var isLooping: bool = true;             // il recommence sans fin
     var isOn: bool = true;
     private var turns: int = 0;
@@ -31,6 +32,9 @@ class AudioSource extends Component {
 private let MOST = 48;                      // de sons à la fois, sans compter les haut-parleurs
 private let SAME = 3;                       // et de fois le même, commencé au même moment : dix pièces prises d'un coup n'assourdissent personne
 private let CROWD = 0.03;                   // ce qui est « au même moment », en secondes
+private let FAST = 343.0;                   // à quelle vitesse va un son dans l'air, en mètres par seconde
+private let LEAP = 200.0;                   // ce qui va plus vite a été déplacé d'un coup
+private let GLIDE = 12.0;                   // la hauteur suit la vitesse en un douzième de seconde à peu près
 private let SOFT = 25.0;                    // un son change de force en un vingt-cinquième de seconde à peu près : d'un coup, cela craquerait
 
 // Un son que l'on entend.
@@ -40,7 +44,11 @@ private class Playing {
     let isPlaced: bool;
     var volume: double;
     var reach: double;
+    var pitch: double = 1;
+    var doppler: double = 1;
     var place: Vec3 = Vec3 { };
+    var before: Vec3? = null;               // où il était à l'image d'avant
+    var shift: double = 1;                  // de combien son mouvement le rend plus aigu
     var age: double = 0;
     var starts: int = 0;
     var isSeen: bool = true;                // son haut-parleur est encore là
@@ -67,14 +75,17 @@ class Mixer implements Sounds {
     private var short: Playing[] = [];      // ce que playSound a demandé
     private let long: Playing[AudioSource] = [];
     private var isStill: bool = false;      // le jeu est en pause
+    private var earAt: Vec3? = null;        // où étaient les oreilles à l'image d'avant,
+    private var earMove: Vec3 = Vec3 { };   // et à quelle vitesse elles vont
     var isMuted: bool = false;              // rien ne s'entend, et rien n'est lu : pour les essais, et pour qui veut le silence dans l'éditeur
 
     constructor(files: Files) { this.files = files; }
     destructor() { short.clear(); long.clear(); output = null; }        // les sons d'abord : en se fermant, SDL emporterait les siens
 
-    method play(file: string, from: Entity?, volume: double, reach: double) {
+    method play(file: string, from: Entity?, volume: double, reach: double, pitch: double) {
         if (short.filter(p => p.file == file && p.age < CROWD).length >= SAME) { return; }
         let p = started(file, from, volume, reach, false) ?? return;
+        p.pitch = pitch;
         if (short.length >= MOST) { short.removeAt(0); }
         short.push(p);
     }
@@ -105,6 +116,9 @@ class Mixer implements Sounds {
         }
         let eyes = world.every<Camera>();
         let ear = if (eyes.length > 0) eyes[0] else null;
+        let here = ear?.position();
+        earMove = speedOf(earAt, here, seconds);
+        earAt = here;
         for (let p in short) { tend(p, out, ear, seconds); }
         for (let p in long.values()) { tend(p, out, ear, seconds); }
         short = short.filter(p => !p.voice.isDone());
@@ -128,7 +142,8 @@ class Mixer implements Sounds {
             p.volume = s.volume;
             p.reach = s.range;
             p.voice.isLooping = s.isLooping;
-            p.voice.tune(s.pitch);
+            p.pitch = s.pitch;
+            p.doppler = s.dopplerLevel;
             if (p.voice.isDone()) { s.isOn = false; p.isSeen = false; }
         }
         for (let s in long.keys()) { if (!long[s]!.isSeen) { long.remove(s); } }
@@ -141,6 +156,8 @@ class Mixer implements Sounds {
         var left = p.volume;
         var right = p.volume;
         if (p.isPlaced) {
+            p.shift += (shiftOf(p, seconds) - p.shift) * min(1, seconds * GLIDE);
+            p.before = p.place;
             let sides = if (ear == null) [0.0, 0.0] else heard(p.place, p.reach, ear.position(), ear.entity().pose().right.unit());
             left *= sides[0];
             right *= sides[1];
@@ -151,11 +168,27 @@ class Mixer implements Sounds {
         p.right = if (isNew) right else p.right + (right - p.right) * part;
         // Trop loin, un son qui recommence sans fin attend que l'on revienne : cent torches ne coûtent rien tant que l'on est ailleurs.
         if (p.isPlaced && p.voice.isLooping && max(p.left, p.right) < 0.0005) { if (!isNew) { out.rest(p.voice); } return; }
+        p.voice.tune(p.pitch * (1 + (p.shift - 1) * p.doppler));
         p.voice.feed();
         p.voice.loud(p.left, p.right);
         out.hear(p.voice);
     }
+
+    // L'effet Doppler : ce qui vient vers nous est plus aigu, ce qui s'en va est plus grave.
+    private method(double) shiftOf(p: Playing, seconds: double) {
+        let way = p.place.minus(earAt ?? return 1).unit();
+        return dopplerShift(earMove.dot(way), speedOf(p.before, p.place, seconds).dot(way));
+    }
+
+    private static method(Vec3) speedOf(from: Vec3?, to: Vec3?, seconds: double) {
+        if (from == null || to == null || seconds <= 0) { return Vec3 { }; }
+        let speed = to.minus(from).times(1 / seconds);
+        return if (speed.length() > LEAP) Vec3 { } else speed;
+    }
 }
+
+// De combien un son est plus aigu, ou plus grave, quand l'oreille va vers lui à cette vitesse, et qu'il s'éloigne d'elle à cette autre, en mètres par seconde.
+method(double) dopplerShift(toward: double, away: double) { return max(0.5, min((FAST + toward) / (FAST + away), 2)); }
 
 // Ce qu'entend chaque oreille d'un son qui est là, quand on est ici : de 0 à 1.
 method(double[]) heard(place: Vec3, reach: double, here: Vec3, right: Vec3) {

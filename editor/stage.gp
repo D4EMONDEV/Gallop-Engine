@@ -8,6 +8,7 @@ import editor.overlay;
 import editor.panels;
 import editor.things;
 import maths.space;
+import particles;
 import physics;
 import platform.input;
 import render.front;
@@ -45,6 +46,7 @@ class Stage {
     private var hasMarks: bool = true;      // les signes des lampes et des caméras
     private var hasGrid: bool = true;       // le quadrillage du sol
     private let overlay: Overlay = Overlay { };
+    private var burning: ParticleSystem[string] = [];       // ce qui brûle dans la scène que l'on prépare
     private var cards: Area[] = [];         // ce qui est posé sur la scène
     private var pace: double = 8;           // en mètres par seconde
     private var isFlying: bool = false;
@@ -83,6 +85,7 @@ class Stage {
                 return;
             }
         }
+        if (ed.play == null) { burn(ed); }
         if (Overlay.isWanted(ed) && !isFlying) { grip = null; overlay.draw(ed, view, a); return; }
         cards.push(area(a.x + 10, a.y + 10, 36, 218));
         fly(ed, a);
@@ -98,6 +101,22 @@ class Stage {
         if (!isFlying && grip == null && over == null && ui.wasClicked(a) && !isOnCard(ui)) { pick(ed, ui.input.isDown(Key.Control) || ui.input.isDown(Key.Shift)); }
         if (ed.world.all().length == 0) { hint(ui, a, "La scène est vide : « + » à gauche y ajoute un objet."); }
         else if (isFlying) { hint(ui, a, "ZQSD ou les flèches pour voler, E pour monter, A pour descendre, la molette pour la vitesse"); }
+    }
+
+    // Est-il choisi, ou porté par un objet choisi ?
+    private static method(bool) isTaken(ed: Editor, e: Entity) { return ed.chosen().any(c => c == e || e.isIn(c)); }
+
+    // Le feu brûle et la fumée monte, même quand on ne joue pas.
+    private method burn(ed: Editor) {
+        let now: ParticleSystem[string] = [];
+        for (let p in ed.world.group<ParticleSystem>()) {
+            let e = p.entity();
+            let key = "${e.id} ${e.all().map(x => shown(x)).indexOf(p) ?? 0}";
+            if (let old = burning[key]) { if (old != p) { p.takeOver(old); } }
+            p.preview(ed.elapsed, isTaken(ed, e));
+            now[key] = p;
+        }
+        burning = now;
     }
 
     // --- Ce qui est posé sur la scène ---
@@ -291,12 +310,13 @@ class Stage {
 
     // Un objet qui n'a pas de forme se montre par un signe.
     private static method(bool) hasMark(e: Entity) {
-        return e.get<Shape>() == null && e.get<Model>() == null && e.get<Widget>() == null && (e.get<Light>() != null || e.get<Camera>() != null || e.children().length == 0);
+        return e.get<Shape>() == null && e.get<Model>() == null && e.get<Widget>() == null && (e.get<Light>() != null || e.get<Camera>() != null || e.get<ParticleSystem>() != null || e.children().length == 0);
     }
 
     private method marks(ed: Editor) {
         for (let e in ed.world.all()) {
-            if (!hasMark(e)) { continue; }
+            // Ce que l'on règle se voit mieux sans signe devant.
+            if (!hasMark(e) || e.get<ParticleSystem>() != null && isTaken(ed, e)) { continue; }
             let s = seen(e.worldPosition()) ?? continue;
             let look = lookOf(e);
             let isMine = ed.isChosen(e);
@@ -308,16 +328,25 @@ class Stage {
     // Ce qu'éclaire une lampe : le faisceau d'un projecteur, ou la portée qu'on lui a choisie.
     private method glow(ui: Ui, e: Entity, l: Light, color: Color) {
         let from = e.worldPosition();
-        if (l.spotAngle > 0) {
-            let way = l.way();
-            let side = way.cross(if (abs(way.y) > 0.99) vec(1, 0, 0) else vec(0, 1, 0)).unit();
-            let long = if (l.range > 0) l.range else 4.0;
-            let wide = long * tan(radians(max(1, min(l.spotAngle, 160)) / 2));
-            let end = from.plus(way.times(long));
-            let over = side.cross(way);
-            loop(ui, end, side.times(wide), over.times(wide), color);
-            for (let v in [side, over, side.times(-1), over.times(-1)]) { edge(ui, from, end.plus(v.times(wide)), 1.6, color); }
-        } else if (l.range > 0) { globe(ui, from, l.range, color); }
+        if (l.spotAngle > 0) { beam(ui, from, l.way(), if (l.range > 0) l.range else 4.0, l.spotAngle, color); } else if (l.range > 0) { globe(ui, from, l.range, color); }
+    }
+
+    // Ce qui part de là dans cette direction, et s'ouvre de tant de degrés.
+    private method beam(ui: Ui, from: Vec3, way: Vec3, long: double, angle: double, color: Color) {
+        let side = way.cross(if (abs(way.y) > 0.99) vec(1, 0, 0) else vec(0, 1, 0)).unit();
+        let wide = long * tan(radians(max(1, min(angle, 160)) / 2));
+        let end = from.plus(way.times(long));
+        let over = side.cross(way);
+        loop(ui, end, side.times(wide), over.times(wide), color);
+        for (let v in [side, over, side.times(-1), over.times(-1)]) { edge(ui, from, end.plus(v.times(wide)), 1.6, color); }
+    }
+
+    // D'où partent des particules, et vers où.
+    private method source(ui: Ui, e: Entity, p: ParticleSystem, color: Color) {
+        let pose = e.pose();
+        let half = p.area.times(0.5);
+        if (half.length() > 0) { frameOf(ui, pose, half.times(-1), half, color); }
+        if (p.spread < 85) { beam(ui, pose.place, pose.way(vec(0, 1, 0)).unit(), max(0.3, min(p.reach() * 0.5, 2)), p.spread * 2, color); }
     }
 
     // Tout ce qui est à cette distance.
@@ -334,6 +363,7 @@ class Stage {
 
     private method outline(ui: Ui, e: Entity, color: Color) {
         if (let l = e.get<Light>()) { glow(ui, e, l, color); }
+        for (let p in e.all()) { if (shown(p) is ParticleSystem(s)) { source(ui, e, s, Ink.Hot.color()); } }
         if (let s = e.get<AudioSource>()) { if (s.range > 0) { globe(ui, e.worldPosition(), s.range, Ink.Violet.color()); } }
         for (let p in e.all()) { if (p is Touchable(t)) { contourOf(t, view.files, (a, b) => edge(ui, a, b, 1.3, (if (t is Trigger) Ink.Sky else Ink.Good).color())); } }
         let wheels = if (let v = e.get<VehicleController>()) v.wheels() else [];
@@ -345,6 +375,11 @@ class Stage {
         if (let f = e.get<Model>()) {
             if (let m = view.files.model(f.file)) { low = vec(-m.width / 2, 0, -m.depth / 2); high = vec(m.width / 2, m.height, m.depth / 2); }
         } else if (e.get<Shape>() == null) { return; }
+        frameOf(ui, pose, low, high, color);
+    }
+
+    // Les douze arêtes d'une boîte.
+    private method frameOf(ui: Ui, pose: Pose, low: Vec3, high: Vec3, color: Color) {
         let corner = (i: int) => pose.point(vec(if ((i & 1) == 0) low.x else high.x, if ((i & 2) == 0) low.y else high.y, if ((i & 4) == 0) low.z else high.z));
         for (let i in 0..7) { for (let bit in [1, 2, 4]) { if ((i & bit) == 0) { edge(ui, corner(i), corner(i | bit), 1.6, color); } } }
     }

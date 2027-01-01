@@ -5,6 +5,7 @@ import editor.files;
 import editor.inspector;
 import editor.look;
 import editor.panels;
+import particles;
 import physics;
 import scene;
 import vehicle;
@@ -234,6 +235,7 @@ method(Look) lookOf(e: Entity) {
         return Look { sign: signOf(if (w is Menu) "Menu" else if (w is Panel) "Panel" else if (w is Button) "Button" else if (w is Timer) "Timer" else if (w is Counter) "Counter" else if (w is Label) "Label"
             else if (w is Picture) "Picture" else if (w is ProgressBar) "ProgressBar" else "Widget"), ink: Ink.Blue };
     }
+    if (e.get<ParticleSystem>() != null) { return Look { sign: Sign.Flame, ink: Ink.Hot }; }
     if (e.get<AudioSource>() != null) { return Look { sign: Sign.Sound, ink: Ink.Violet }; }
     if (e.get<Trigger>() != null) { return Look { sign: Sign.Zone, ink: Ink.Sky }; }
     if (e.children().length > 0) { return Look { sign: Sign.Folder, ink: Ink.Steel }; }
@@ -244,7 +246,7 @@ method(Look) lookOf(e: Entity) {
 method(Sign) signOf(kind: string) {
     return match (kind) {
         "Shape" => Sign.Shape; "Model" => Sign.Model; "Light" => Sign.Lamp; "Collider" => Sign.Solid; "Camera" => Sign.Camera; "CharacterController" => Sign.Player;
-        "RigidBody" => Sign.Fall; "Trigger" => Sign.Zone; "AudioSource" => Sign.Sound; "WheelCollider" => Sign.Wheel; "VehicleController" => Sign.Steer;
+        "RigidBody" => Sign.Fall; "Trigger" => Sign.Zone; "AudioSource" => Sign.Sound; "ParticleSystem" => Sign.Flame; "WheelCollider" => Sign.Wheel; "VehicleController" => Sign.Steer;
         "Widget" => Sign.Screen; "Menu" => Sign.List; "Panel" => Sign.Board; "Button" => Sign.Tap; "Timer" => Sign.Clock; "Counter" => Sign.Hash; "Label" => Sign.Letters;
         "Picture" => Sign.Picture; "ProgressBar" => Sign.Gauge;
         else => Sign.Code;
@@ -253,7 +255,7 @@ method(Sign) signOf(kind: string) {
 method(Ink) inkOf(kind: string) {
     return match (kind) {
         "Shape" => Ink.Blue; "Model" => Ink.Red; "Light" => Ink.Yellow; "Collider" => Ink.Good; "Camera" => Ink.Violet; "CharacterController" => Ink.Good;
-        "RigidBody" => Ink.Good; "Trigger" => Ink.Sky; "AudioSource" => Ink.Violet; "WheelCollider", "VehicleController" => Ink.Good;
+        "RigidBody" => Ink.Good; "Trigger" => Ink.Sky; "AudioSource" => Ink.Violet; "ParticleSystem" => Ink.Hot; "WheelCollider", "VehicleController" => Ink.Good;
         "Widget", "Menu", "Panel", "Button", "Timer", "Counter", "Label", "Picture", "ProgressBar" => Ink.Blue;
         else => Ink.Sky;
     };

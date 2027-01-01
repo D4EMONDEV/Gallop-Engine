@@ -1,6 +1,8 @@
 // L'éditeur, essayé comme par quelqu'un : assembler une scène, la régler, l'enregistrer, et ranger les panneaux. Pour le jeu qui tourne : playing.gp.
 import editor.docks;
+import editor.effects;
 import maths.space;
+import particles;
 import scene;
 import tests.robot;
 import vehicle;
@@ -246,5 +248,57 @@ test "une voiture se pose depuis le menu, et roule tout de suite" {
         r.step(i => i.setKey(int('w'), 26, true, false));
         check(r.until(() => r.ed.chosen()[0].worldPosition().distance(from) > 2));
         check(r.journal() == "");
+    });
+}
+
+test "un feu se pose depuis le menu, brûle tout de suite, et se règle sans s'éteindre" {
+    robot(r => {
+        r.ed.askObject(200, 200, null);
+        r.wait(2);
+        r.tap("menu Particules...");
+        r.wait(2);
+        r.tap("menu Feu");
+        r.wait(40);
+        let fire = r.named("Feu");
+        let p = () => r.named("Feu").get<ParticleSystem>()!;
+        check(r.ed.chosen() == [fire] && fire.children().map(e => e.name) == ["Fumée du feu", "Lueur du feu"] && p().count() > 10);
+        // Un réglage change : celles qui volent restent.
+        let count = p().count();
+        let old = p();
+        r.tap("0 rate");
+        r.type("200");
+        r.key(13);
+        r.wait(2);
+        check(p() != old && p().rate == 200 && p().count() >= count);
+        r.wait(40);
+        check(p().count() > count * 2);
+        // Annuler, puis enregistrer : rien de ce qui vole n'est dans la scène.
+        r.control('z');
+        r.wait(2);
+        check(p().rate == 45 && p().count() > 0);
+        check(!r.ed.world.toText().contains("births"));
+    });
+}
+
+test "une explosion ne se montre que si on la choisit, et recommence" {
+    robot(r => {
+        r.ed.change("Essai", "", () => addEffect(r.ed, "Explosion", null));
+        let boom = r.named("Explosion");
+        r.wait(10);
+        check(boom.get<ParticleSystem>()!.count() == 40 && r.named("Éclats").get<ParticleSystem>()!.count() == 90);
+        check(r.until(() => boom.get<ParticleSystem>()!.count() == 0));
+        check(r.until(() => boom.get<ParticleSystem>()!.count() == 40) && boom.get<ParticleSystem>()!.isOn);
+        r.ed.choose(null, false);
+        r.wait(2);
+        check(boom.get<ParticleSystem>()!.count() == 0 && r.named("Éclats").get<ParticleSystem>()!.count() == 0);
+    });
+}
+
+test "chaque effet tout prêt se pose, et se joue" {
+    robot(r => {
+        for (let n in effects()) { if (n != "") { r.ed.change("Essai", "", () => addEffect(r.ed, n, null)); r.wait(1); } }
+        check(r.ed.world.group<ParticleSystem>().length == 12);
+        check(r.launch() && r.follow(30));
+        check(r.ed.isRunning() && r.journal() == "");
     });
 }

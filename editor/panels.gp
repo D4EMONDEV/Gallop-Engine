@@ -573,7 +573,7 @@ class Ui {
         var wide = width;
         for (let i in items) { wide = max(wide, before + textWidth(i.name, NORMAL) + (if (i.keys == "") 0 else textWidth(i.keys, SMALL) + 28) + 24); }
         let tall = items.map(i => if (i.name == "") 9.0 else ROW).sum() + 10;
-        let shown = min(tall, 460);
+        let shown = min(tall, max(460, this.height * 0.7));          // un menu plus long défile
         let place = area(max(4, min(x, this.width - wide - 4)), max(4, min(y, this.height - shown - 4)), wide, shown);
         open(place, false, a => {
             scroll("menu", a.inner(5), tall - 10, (offset, inner) => {

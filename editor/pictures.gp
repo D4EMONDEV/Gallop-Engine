@@ -4,6 +4,7 @@ import core;
 import editor.files;
 import editor.known;
 import maths.space;
+import particles;
 import platform.input;
 import render.front;
 import runtime.aim;
@@ -137,6 +138,7 @@ private class Studio {
             for (let s in w.group<Shape>()) { if (s.material == Material.Metal) { s.material = Material.Polished; } }
             w.sky = Sky { isReal: false, color: rgb(40, 47, 57), ambient: 0.55, hasShadows: false, sunHeight: 50, sunTurn: 60 };
         }
+        for (let p in w.group<ParticleSystem>()) { p.warmed(); }
         front.begin(PICTURE, PICTURE);
         view.draw(w, camera ?? wholeView(w, view.files, 30), 0, 0, PICTURE, PICTURE);
         front.keep(to);

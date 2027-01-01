@@ -3,6 +3,7 @@
 // Une faute du jeu, une boucle sans fin ou un arrêt du débogueur ne touchent ainsi que lui.
 import blocks;
 import audio;
+import particles;
 import platform.controls;
 import platform.input;
 import platform.shared;
@@ -100,6 +101,7 @@ class Guest {
         if (t.camera != null) {
             for (let l in world.group<Light>()) { tell(l.entity(), false); }
             for (let l in world.group<Camera>()) { tell(l.entity(), false); }
+            for (let p in world.group<ParticleSystem>()) { tell(p.entity(), false); }
         }
         return all;
     }

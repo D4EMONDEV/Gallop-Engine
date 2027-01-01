@@ -61,7 +61,9 @@ abstract class Component {
     method playSound(file: string) { playSound(file, 1); }
     // `volume` : 1 pour le son tel quel, 0.5 deux fois moins fort. `range` : jusqu'où on l'entend, en mètres ; 0, partout pareil.
     method playSound(file: string, volume: double) { playSound(file, volume, 30); }
-    method playSound(file: string, volume: double, range: double) { world().sounds?.play(file, entity(), volume, range); }
+    method playSound(file: string, volume: double, range: double) { playSound(file, volume, range, 1); }
+    // `pitch` : sa hauteur, de 0.1 à 4. Un peu de hasard, 0.9 + 0.2 * random(), et dix chocs ne se ressemblent plus.
+    method playSound(file: string, volume: double, range: double, pitch: double) { world().sounds?.play(file, entity(), volume, range, pitch); }
 
     // --- Pour Entity et World ---
 
@@ -279,7 +281,7 @@ interface Forces {
 
 // Ce qui fait entendre les sons. audio.gp le donne au monde.
 interface Sounds {
-    method play(file: string, from: Entity?, volume: double, reach: double);
+    method play(file: string, from: Entity?, volume: double, reach: double, pitch: double);
     method step(world: World, seconds: double);
     method hold();                          // tout se tait jusqu'au prochain step
 }
@@ -547,7 +549,7 @@ class World {
 
     // Fait entendre ce fichier, .wav ou .ogg, partout pareil : une musique, le bruit d'un bouton.
     method playSound(file: string) { playSound(file, 1); }
-    method playSound(file: string, volume: double) { sounds?.play(file, null, volume, 0); }
+    method playSound(file: string, volume: double) { sounds?.play(file, null, volume, 0, 1); }
 
     // Le premier objet que l'on rencontre en partant de là dans cette direction, à cent mètres au plus ; null s'il n'y en a pas. Seuls comptent ceux que l'on
     // touche, avec un Collider, un RigidBody ou un CharacterController. Qui part de dedans un objet ne le voit pas : world().raycast(camera.position(), camera.view().front()).

@@ -12,6 +12,7 @@ import editor.code.tracker;
 import editor.controls;
 import editor.doc;
 import editor.docks;
+import editor.effects;
 import editor.faults;
 import editor.files;
 import editor.guide;
@@ -282,7 +283,7 @@ class Editor {
 
     method(Component) newPart(kind: string) { return world.read(kind, parseJson("{}")); }
 
-    private method(Entity) added(name: string, parent: Entity?, size: Vec3, kinds: string[]) {
+    method(Entity) added(name: string, parent: Entity?, size: Vec3, kinds: string[]) {
         let e = world.add(name, if (parent == null) stage.spot() else vec(0, 0, 0), parent);
         e.scale = size;
         if (kinds.contains("Shape") && parent == null) { e.position.y += size.y / 2; }
@@ -293,9 +294,10 @@ class Editor {
 
     // Le menu des nouveaux objets.
     method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Élément d'écran...", "", "Objet modèle...", "Scène...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Voiture", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Élément d'écran...", "Particules...", "", "Objet modèle...", "Scène...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Voiture", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
             if (names[i] == "Élément d'écran...") { askWidget(x, y, parent); return; }
+            if (names[i] == "Particules...") { askEffect(x, y, parent); return; }
             if (names[i] == "Objet modèle...") {
                 let all = files.filter(f => isTemplate(f));
                 if (all.length == 0) { note("Le projet n'a aucun objet modèle : un clic droit sur un objet de la scène en fait un", true); return; }
@@ -353,6 +355,12 @@ class Editor {
     method askWidget(x: double, y: double, parent: Entity?) {
         let names = ["Menu de pause", "Écran d'accueil", "", "Texte", "Bouton", "Compteur", "Chronomètre", "Barre", "Image", "", "Panneau", "Groupe"];
         ui.menu(x, y, 190, names, -1, i => change("Ajouter « ${names[i]} »", "", () => addWidget(names[i], parent)));
+    }
+
+    // Ce qui brûle, fume, pleut ou explose.
+    method askEffect(x: double, y: double, parent: Entity?) {
+        let names = effects();
+        ui.menu(x, y, 190, names, -1, i => change("Ajouter « ${names[i]} »", "", () => addEffect(this, names[i], parent)));
     }
 
     private method addWidget(name: string, parent: Entity?) {

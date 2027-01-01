@@ -290,3 +290,81 @@ test "un objet étiré, porté par un objet tourné, se penche comme il faut" {
     // Un losange, dont les deux pointes les plus éloignées sont en bas à gauche et en haut à droite.
     check(light(c.colorAt(62, 38)) > 700 && light(c.colorAt(38, 62)) > 700 && light(c.colorAt(62, 62)) == 0 && light(c.colorAt(38, 38)) == 0);
 }
+
+// Une particule, née au milieu, qui ne bouge pas.
+private method(Cloud) speck(form: Speck, size: double, color: Color) {
+    let c = Cloud { form: form, start: color, end: color, size: size, endSize: size, now: 0.5 };
+    for (let v in [0.0, 0, 0, 0, 0, 0, 0, 1]) { c.births.push(float(v)); }
+    return c;
+}
+
+test "une particule est à sa place, douce au bord, et ce qui est devant la cache" {
+    let s = Studio();
+    for (let form in [Speck.Soft, Speck.Smoke, Speck.Square]) {
+        let c = s.see(f => { f.clouds.push(speck(form, 2, Color.Red)); });
+        check(c.colorAt(50, 50).red() > 60 && c.colorAt(50, 50).blue() < 60 && isNear(c.colorAt(8, 50), Color.Black));
+    }
+    let round = s.see(f => { f.clouds.push(speck(Speck.Soft, 2, Color.White)); });
+    check(light(round.colorAt(50, 50)) > light(round.colorAt(62, 50)) && light(round.colorAt(62, 50)) > light(round.colorAt(70, 50)));
+    let hidden = s.see(f => { box(f, 0, 0, 2, 1, Color.Green).glow(1); f.clouds.push(speck(Speck.Soft, 2, Color.Red)); });
+    check(isNear(hidden.colorAt(50, 50), Color.Green));
+    // Devant une boîte : elle s'y ajoute.
+    let front = s.see(f => { box(f, 0, 0, -3, 3, rgb(0, 200, 0)).glow(1); f.clouds.push(speck(Speck.Soft, 2, Color.Red)); });
+    check(front.colorAt(50, 50).red() > 60 && front.colorAt(50, 50).green() > 60);
+}
+
+test "une particule avance, tombe, et disparaît à son heure" {
+    let s = Studio();
+    let where = (action: (Cloud) => void) => {
+        let c = s.see(f => { let p = speck(Speck.Soft, 0.5, Color.White); action(p); f.clouds.push(p); });
+        var x = 0.0;
+        var y = 0.0;
+        var sum = 0.0;
+        for (let j in 0..<SIDE) { for (let i in 0..<SIDE) { let v = light(c.colorAt(i, j)) + 0.0; x += v * i; y += v * j; sum += v; } }
+        return vec(x / max(1, sum), y / max(1, sum), sum);
+    };
+    let still = where(p => { });
+    check(abs(still.x - 49.5) < 1 && abs(still.y - 49.5) < 1 && still.z > 1000);
+    // Deux mètres par seconde vers la droite, pendant une demi-seconde : un mètre, soit 21 pixels.
+    check(abs(where(p => { p.births[4] = 2; }).x - 70.9) < 1.5);
+    check(abs(where(p => { p.births[4] = 2; p.drag = 3; }).x - (49.5 + 21.4 * (1 - exp(-1.5)) / 1.5)) < 1.5);
+    check(abs(where(p => { p.pull = vec(0, -8, 0); }).y - 70.9) < 1.5);
+    // Portée par un objet tourné, elle part du côté où il est tourné.
+    check(abs(where(p => { p.births[5] = 2; p.pose = posed(vec(0, 0, 0), vec(0, 0, 90), vec(1, 1, 1)); }).x - 28.1) < 1.5);
+    check(where(p => { p.now = 1.01; }).z == 0 && where(p => { p.births[3] = 0.6; }).z == 0);
+}
+
+test "une fumée prend la lumière de la scène et reste sombre à l'ombre, une flamme brille dans le noir" {
+    let s = Studio();
+    let seen = (emission: double, action: (Frame) => void) => light(s.see(f => {
+        f.ambient = 0;
+        f.sun = vec(0, 1, 0);
+        action(f);
+        let p = speck(Speck.Smoke, 3, Color.White);
+        p.emission = emission;
+        f.clouds.push(p);
+    }).colorAt(50, 50));
+    // Une boîte juste au-dessus de l'image la met à l'ombre.
+    let shade = (f: Frame) => { f.add(cubeModel(), at(0, 4, 0, 6, 1, 6), Color.White); };
+    let lit = seen(0, f => { });
+    check(lit > 200 && seen(0, shade) < 20 && abs(seen(1, shade) - seen(1, f => { })) < 3 && seen(1, shade) > 300);
+    // Une lampe rouge la rougit, même dans l'ombre.
+    let red = s.see(f => {
+        f.ambient = 0;
+        f.sun = vec(0, 1, 0);
+        shade(f);
+        f.lights.push(FrameLight { place: vec(0, 0, 1), power: 3, color: rgb(255, 0, 0) });
+        let p = speck(Speck.Smoke, 3, Color.White);
+        p.emission = 0;
+        f.clouds.push(p);
+    }).colorAt(50, 50);
+    check(red.red() > 60 && red.green() < 20);
+}
+
+test "une image remplace la forme des particules" {
+    let s = Studio();
+    let c = Canvas(8, 8);
+    c.clear(Color.Green);
+    let green = s.see(f => { let p = speck(Speck.Soft, 2, Color.White); p.picture = c; f.clouds.push(p); });
+    check(green.colorAt(50, 50).green() > 60 && green.colorAt(50, 50).red() < 20 && green.colorAt(40, 40).green() > 60);
+}
