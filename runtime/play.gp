@@ -1,8 +1,10 @@
 // Un pas de jeu, et ce qu'en voit le joueur.
+import asset.files;
 import render.front;
 import runtime.view;
 import scene;
 import ui;
+import widgets;
 
 let STEP = 1.0 / 60;                        // un pas de jeu n'est jamais plus long, même quand l'ordinateur peine
 
@@ -14,25 +16,41 @@ method advance(world: World, seconds: double) {
         let step = min(left, STEP);
         world.update(step);
         left -= step;
+        world.input.forget();               // ce que l'on vient d'enfoncer ne compte que pour le premier pas
     }
     world.sounds?.step(world, seconds);
 }
 
-// Montre un monde comme le voit le joueur, dans ce cadre, avec ce que ses composants écrivent par-dessus.
+// Montre un monde comme le voit le joueur, dans ce cadre, avec ce que ses composants écrivent par-dessus, puis les éléments d'écran.
 method play(world: World, view: View, front: Front, scale: double, x: double, y: double, width: double, height: double) {
     let eyes = world.every<Camera>();
-    if (eyes.length == 0) {
+    let hasScreen = world.group<Widget>().length > 0;
+    if (eyes.length == 0 && !hasScreen) {
         let text = "Personne ne regarde : il faut un objet avec une caméra (Camera)";
         front.rect(x, y, width, height, Color.Black);
+        front.font(null);
         front.text(x + (width - front.textWidth(text, 16 * scale)) / 2, y + height / 2, text, 16 * scale, Color.Gray);
         return;
     }
-    view.draw(world, eyes[0].view(), x, y, width, height);
+    // Un écran d'accueil se passe de caméra.
+    if (eyes.length > 0) { view.draw(world, eyes[0].view(), x, y, width, height); } else { front.rect(x, y, width, height, Color.Black); }
     front.clip(x, y, width, height);
-    let hud = Hud { width: width / scale, height: height / scale,
-        write: (a, b, text, size, color) => front.text(x + a * scale, y + b * scale, text, size * scale, color),
-        measure: (text, size) => front.textWidth(text, size * scale) / scale,
-        fill: (a, b, w, h, radius, color) => front.roundRect(x + a * scale, y + b * scale, w * scale, h * scale, radius * scale, color) };
-    for (let p in world.components()) { if (p.isPlaying()) { p.paint(hud); } }
+    let hud = hudOf(front, view.files, x, y, width, height);
+    for (let p in world.components()) { if (p.isPlaying() && !(p is Widget)) { p.paint(hud); } }
+    world.screens?.paint(world, hud);
     front.unclip();
+}
+
+// De quoi écrire dans ce cadre, en vrais pixels.
+method(Hud) hudOf(front: Front, files: Files, x: double, y: double, width: double, height: double) {
+    let k = max(1e-6, min(width / HUD_WIDTH, height / HUD_HEIGHT));
+    let use = (font: string) => front.font(if (font == "") null else files.font(font));
+    return Hud { width: width / k, height: height / k, scale: k, fromX: x, fromY: y,
+        write: (a, b, text, size, color, font) => { use(font); front.text(x + a * k, y + b * k, text, size * k, color); },
+        measure: (text, size, font) => { use(font); return front.textWidth(text, size * k) / k; },
+        tall: (size, font) => { use(font); return front.textHeight(size * k) / k; },
+        fill: (a, b, w, h, radius, color) => front.roundRect(x + a * k, y + b * k, w * k, h * k, radius * k, color),
+        edge: (a, b, w, h, radius, thickness, color) => front.roundRect(x + a * k, y + b * k, w * k, h * k, radius * k, max(1, thickness * k), color),
+        paste: (file, a, b, w, h, color) => { if (let i = files.image(file)) { front.image(i, x + a * k, y + b * k, w * k, h * k, color); } },
+        sizeOf: file => { let i = files.image(file) ?? return null; return [double(i.width), double(i.height)]; } };
 }

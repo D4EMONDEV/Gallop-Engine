@@ -44,6 +44,7 @@ private class Playing {
     var age: double = 0;
     var starts: int = 0;
     var isSeen: bool = true;                // son haut-parleur est encore là
+    var isHeld: bool = false;               // il attend la fin de la pause
     weak var from: Entity?;                 // qui l'emmène
     var left: double = -1;                  // sa force en ce moment, de chaque côté ; -1 : il commence
     var right: double = -1;
@@ -65,6 +66,7 @@ class Mixer implements Sounds {
     private var isBroken: bool = false;     // cet ordinateur ne fait pas de son
     private var short: Playing[] = [];      // ce que playSound a demandé
     private let long: Playing[AudioSource] = [];
+    private var isStill: bool = false;      // le jeu est en pause
     var isMuted: bool = false;              // rien ne s'entend, et rien n'est lu : pour les essais, et pour qui veut le silence dans l'éditeur
 
     constructor(files: Files) { this.files = files; }
@@ -96,6 +98,11 @@ class Mixer implements Sounds {
         let out = output ?? return;
         out.loud(if (isMuted) 0 else world.volume);
         out.hold(false);
+        // En pause, les sons du monde attendent. La musique continue, et ce qui commence pendant la pause s'entend : le clic d'un bouton.
+        if (world.isStill() != isStill) {
+            isStill = !isStill;
+            for (let p in short + long.values()) { p.isHeld = isStill && p.isPlaced; }
+        }
         let eyes = world.every<Camera>();
         let ear = if (eyes.length > 0) eyes[0] else null;
         for (let p in short) { tend(p, out, ear, seconds); }
@@ -128,6 +135,7 @@ class Mixer implements Sounds {
     }
 
     private method tend(p: Playing, out: Output, ear: Camera?, seconds: double) {
+        if (p.isHeld) { out.rest(p.voice); return; }
         p.age += seconds;
         if (let e = p.from) { if (!e.isGone && e.isHome()) { p.place = e.worldPosition(); } }
         var left = p.volume;

@@ -193,7 +193,7 @@ class Bar {
         if (ui.isOver(b) && !ui.isBusy()) { ui.box(b, Ink.Panel.color(), 6); ui.show(Pointer.Hand); }
         ui.sign(if (isBuilding) Sign.Dots else if (count == 0) Sign.Fine else Sign.Wrong, b.x + 8, b.y + 5, 16, ink.color());
         ui.label(b.afterLeft(30), text, NORMAL, ink.color());
-        if (ui.wasClicked(b)) { ed.docks.show(if (count > 0) Panel.Faults else Panel.Journal); }
+        if (ui.wasClicked(b)) { ed.docks.show(if (count > 0) Pane.Faults else Pane.Journal); }
         return b.x;
     }
 

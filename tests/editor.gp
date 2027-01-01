@@ -182,17 +182,17 @@ test "les panneaux se déplacent, s'agrandissent et se ferment, et l'éditeur s'
         let to = r.at("tab Réglages");
         let from = r.at("tab Journal");
         r.drag(from.x + 20, from.y + 10, to.right() + 40, to.y + 10);
-        check(r.ed.docks.isSeen(Panel.Journal) && !r.ed.docks.isSeen(Panel.Settings) && r.sees("tab Réglages"));
+        check(r.ed.docks.isSeen(Pane.Journal) && !r.ed.docks.isSeen(Pane.Settings) && r.sees("tab Réglages"));
         r.tap("tab Réglages");
-        check(r.ed.docks.isSeen(Panel.Settings) && r.sees("part Ciel"));
+        check(r.ed.docks.isSeen(Pane.Settings) && r.sees("part Ciel"));
         // Le menu ferme un panneau, et la scène prend sa place.
         r.tap("Affichage");
         r.tap("menu Fichiers");
         for (let p in ["Erreurs", "Pas à pas", "Mesures"]) { r.tap("Affichage"); r.tap("menu ${p}"); }
-        check(!r.ed.docks.isOpen(Panel.Files) && r.ed.docks.centre.height > before.height + 100);
+        check(!r.ed.docks.isOpen(Pane.Files) && r.ed.docks.centre.height > before.height + 100);
         r.ed.keep(false);
         let again = Robot(r.folder);
-        check(!again.ed.docks.isOpen(Panel.Files) && again.ed.docks.centre == r.ed.docks.centre);
+        check(!again.ed.docks.isOpen(Pane.Files) && again.ed.docks.centre == r.ed.docks.centre);
         again.tap("Affichage");
         again.tap("menu Remettre les panneaux en place");
         check(again.ed.docks.centre == before);

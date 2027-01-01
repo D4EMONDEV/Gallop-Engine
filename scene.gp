@@ -38,6 +38,9 @@ abstract class Component {
     // À chaque pas du jeu. `seconds` est toujours court, un soixantième de seconde au plus.
     method update(seconds: double) { }
 
+    // À la place d'update, pendant que le jeu est en pause.
+    method updatePaused(seconds: double) { }
+
     // Un autre objet touche le sien, ou entre dans sa zone ; puis ne le touche plus. Il faut que les deux aient un Collider, un RigidBody, un Trigger ou un CharacterController, et
     // que l'un des deux bouge : un RigidBody ou un CharacterController.
     method touched(other: Entity) { }
@@ -281,6 +284,16 @@ interface Sounds {
     method hold();                          // tout se tait jusqu'au prochain step
 }
 
+// Ce qui place les éléments d'écran, et fait marcher les boutons et les menus. widgets.gp le donne au monde.
+interface Screens {
+    method step(world: World, seconds: double);
+    method paint(world: World, hud: Hud);
+    method(bool) stopsGame();               // un menu ouvert met le jeu en pause
+    method(bool) hasButtons();              // il y a de quoi cliquer,
+    method(bool) isOnButton();              // et la souris est dessus
+    method(bool) keepsEscape();             // Échap sert au jeu : elle ouvre un menu, ou le ferme
+}
+
 // Ce qu'un composant a demandé pour plus tard.
 private class Later { var left: double; let part: Component; let action: () => void; }
 
@@ -309,6 +322,10 @@ class World {
     var gravity: double = 9.81;             // de combien tombe plus vite, à chaque seconde, ce qui tombe : 1.6 sur la Lune, 0 dans l'espace
     var forces: Forces? = null;
     var sounds: Sounds? = null;
+    var screens: Screens? = null;
+    var isPaused: bool = false;             // rien ne bouge plus, sauf les menus : voir aussi Menu, qui s'en charge tout seul
+    var showsMouse: bool = false;           // la souris se voit, même sans bouton à cliquer : pour un jeu qui se joue avec elle
+    var isOver: bool = false;               // le jeu va se fermer
     var volume: double = 1;                 // la force de tous les sons ensemble, de 0 à 1
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
     let problems: string[] = [];            // ce qui manquait en lisant une scène
@@ -327,6 +344,7 @@ class World {
     private var lastId: int = 0;
     private var lowestId: int = 0;
     private var next: string? = null;       // la scène demandée par un composant
+    private var here: string = "";          // et celle où l'on est
     private var waiting: Later[] = [];
     var acting: Component? = null;          // celui qui est en train de jouer, hors de sa méthode update : voir actor
     private var playing: Component[] = [];
@@ -483,16 +501,29 @@ class World {
 
     method update(seconds: double) {
         begin();
+        // Ce qui ferme un menu ne sert à rien d'autre : valider « Reprendre » ne fait pas aussi sauter le joueur.
+        let wasStill = isStill();
+        screens?.step(this, seconds);
+        let isStill = wasStill || isStill();
         playing = components();                 // un composant ajouté pendant ce pas attend le suivant
-        for (let i, p in playing) { if (p.isPlaying()) { turn = i; p.update(seconds); } }
+        for (let i, p in playing) { if (p.isPlaying()) { turn = i; if (isStill) { p.updatePaused(seconds); } else { p.update(seconds); } } }
         turn = -1;
-        if (waiting.length > 0) { hurry(seconds); }
+        if (isStill) { input.look(); }          // ce que la souris fait pendant la pause ne fait pas tourner la tête ensuite
+        if (waiting.length > 0 && !isStill) { hurry(seconds); }
         acting = null;
         if (hasGone) { sweep(); }
-        if (let f = forces) { f.step(this, seconds); }
+        if (!isStill) { forces?.step(this, seconds); }
         if (hasGone) { sweep(); }
-        if (let s = next) { next = null; load(folder + s); }
+        if (let s = next) { next = null; load(s); }
     }
+
+    // Le jeu est-il en pause, par isPaused ou par un menu ouvert ?
+    method(bool) isStill() { return isPaused || (screens?.stopsGame() ?? false); }
+
+    // La souris est-elle au joueur, pour cliquer ? Sinon, elle est cachée, et sert à regarder autour de soi.
+    method(bool) freesMouse() { return showsMouse || (screens?.hasButtons() ?? false); }
+    // Échap sert-elle au jeu ? Sinon, elle rend la souris, puis ferme le jeu.
+    method(bool) keepsEscape() { return screens?.keepsEscape() ?? false; }
 
     // Celui qui est en train de jouer : un signal retient ainsi qui s'y branche.
     method(Component?) actor() { return acting ?? (if (turn >= 0) playing[turn] else null); }
@@ -553,7 +584,13 @@ class World {
     }
 
     // Passe à cette scène à la fin de ce pas de jeu : world().loadScene("scenes/niveau 2.scene").
-    method loadScene(scene: string) { next = scene; }
+    method loadScene(scene: string) { next = folder + scene; }
+
+    // Recommence celle où l'on est.
+    method restart() { next = here; }
+
+    // Ferme le jeu, à la fin de cette image.
+    method quit() { isOver = true; }
 
     // --- Les classes de composants ---
 
@@ -1170,7 +1207,12 @@ class World {
     }
 
     method save(path: string) { if (!writeFile(path, toText())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; } }
-    method load(path: string) { fromText(readFile(path) ?? throw EngineError { message: "impossible de lire « ${path} »" }); }
+    method load(path: string) {
+        fromText(readFile(path) ?? throw EngineError { message: "impossible de lire « ${path} »" });
+        here = path;
+        isPaused = false;
+        showsMouse = false;
+    }
 }
 
 // --- Ce qui se voit ---

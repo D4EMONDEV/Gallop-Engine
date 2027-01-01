@@ -1,6 +1,6 @@
 // Refait les images de l'éditeur que montre le README : gallop run benchmarks/photos.gp
 //
-// Un robot ouvre les exemples, et photographie ce qu'il voit : un jeu qui tourne, un signal branché, une faute dans un code, puis un jeu arrêté sur une ligne.
+// Un robot ouvre les exemples, et photographie ce qu'il voit : un jeu qui tourne, un signal branché, un menu que l'on pose, une faute dans un code, puis un jeu arrêté sur une ligne.
 import core;
 import editor.code.text;
 import tests.robot;
@@ -50,6 +50,15 @@ private method drive() {
     });
 }
 
+// Le menu de pause de « conduite », que l'on pose et règle par-dessus ce que voit le joueur.
+private method screens() {
+    sample("conduite", r => {
+        r.ed.choose(r.named("Menu de pause"), false);
+        r.wait(20);
+        save(r, "ecrans");
+    });
+}
+
 private method fault() {
     sample("premiere-salle", r => {
         writeFile(r.folder + "/distances.gp", "import engine;\n\nmethod(double) between(a: Entity, b: Entity) { return a.worldPosition().distance(b.worldPosition()); }\n");
@@ -83,6 +92,7 @@ method main() {
     stand();
     signals();
     drive();
+    screens();
     fault();
     steps();
 }

@@ -630,17 +630,21 @@ class Ui {
     }
 
     // Une couleur : un clic ouvre de quoi en choisir une autre.
-    method tint(a: Area, color: Color, change: (Color) => void) {
+    method tint(a: Area, color: Color, change: (Color) => void) { tint(a, color, false, change); }
+    // `isClear` : elle peut laisser voir ce qui est derrière.
+    method tint(a: Area, color: Color, isClear: bool, change: (Color) => void) {
+        if (isClear) { box(a, Ink.Field.color(), 6); }
         box(a, color, 6);
         if (isOver(a)) { frame(a, Ink.Text.color(), 6); }
-        let isLight = color.red() * 3 + color.green() * 6 + color.blue() > 1300;
+        let isLight = (color.red() * 3 + color.green() * 6 + color.blue()) * color.alpha() / 255 > 1300;
         if (a.width > 90) { label(area(a.x + 10, a.y, a.width - 14, a.height), codeOf(color), 12, (if (isLight) Ink.Dark else Ink.Text).color(), Face.Code); }
         if (isOver(a)) { pointer = Pointer.Hand; }
         if (!wasClicked(a)) { return; }
         var now = color;
         hue = hueOf(color);
-        let give = (c: Color) => { now = c; change(c); };
-        let place = area(max(4, min(a.x, width - 244)), max(4, min(a.bottom() + 4, height - 262)), 240, 258);
+        let give = (c: Color) => { now = rgb(c.red(), c.green(), c.blue(), now.alpha()); change(now); };
+        let tall = if (isClear) 292 else 258;
+        let place = area(max(4, min(a.x, width - 244)), max(4, min(a.bottom() + 4, height - tall - 4)), 240, tall);
         open(place, false, p => {
             let square = area(p.x + 10, p.y + 10, 190, 150);
             let bar = area(p.x + 210, p.y + 10, 20, 150);
@@ -676,6 +680,10 @@ class Ui {
                 if (isOver(s)) { frame(s, Color.White, 4); pointer = Pointer.Hand; }
                 if (wasClicked(s)) { give(rgb(c.red(), c.green(), c.blue())); }
             }
+            if (!isClear) { return; }
+            let last = area(p.x + 10, p.y + 254, 220, ROW);
+            label(last.atLeft(64), "Opacité", SMALL, Ink.Pale.color());
+            slider("alpha", last.afterLeft(64), round(now.alpha() / 2.55), 0, 100, true, " %", v => { now = rgb(now.red(), now.green(), now.blue(), byte(v * 2.55)); change(now); });
         });
     }
 }

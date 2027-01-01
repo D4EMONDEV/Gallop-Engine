@@ -219,7 +219,7 @@ test "une faute se lit dans son panneau, et un clic mène à sa ligne" {
         writeFile(r.folder + "/spin.gp", readFile(r.folder + "/spin.gp")!.replace("speed * seconds", "sped * seconds"));
         r.key(F5);
         check(r.until(() => !r.ed.isBuilding() && !r.ed.isWaitingToPlay()));
-        check(r.ed.docks.isSeen(Panel.Faults) && r.ed.faults.count() == 1 && r.ed.faults.all[0].text.contains("sped"));
+        check(r.ed.docks.isSeen(Pane.Faults) && r.ed.faults.count() == 1 && r.ed.faults.all[0].text.contains("sped"));
         r.wait(1);
         r.tap("fault 0");
         let p = r.ed.codes.front!;

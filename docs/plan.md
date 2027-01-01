@@ -17,10 +17,11 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `asset/` | images, modèles, sons, et ce qui en est déjà préparé | `asset` | images, modèles et sons ; rien n'est préparé d'avance |
 | `render/` | ce qu'il faut montrer : matières, lampes, ombres, ciel | `render` | fait |
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
-| `ui` | les écrans d'un jeu : textes, boutons, barres | `ui` | textes et rectangles |
+| `ui` | ce qu'un jeu dessine par-dessus la 3D | `ui` | textes, rectangles et images |
 | `scene`, `template`, `signals`, `links` | le monde, les objets, les composants, les scènes enregistrées, les modèles, ce qui relie les objets | `scene`, `serialization` | fait ; l'écriture des fichiers est dans le paquet `blocks` |
 | `physics`, `vehicle` | chocs, corps, articulations, voitures, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, avec les voitures, sans les articulations |
 | `audio` | ce que l'on entend, et d'où | `audio` | fait, sans échos |
+| `widgets` | les écrans d'un jeu : textes, boutons, menus | `ui` | fait, sans cases à cocher ni champs à écrire |
 | `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
 | `runtime` | la boucle d'un jeu, sa construction | `runtime` | fait |
 | `editor/` | l'éditeur : liste, vue, réglages, fichiers, journal, code | `tools` | fait |
@@ -41,7 +42,7 @@ Choisi le 1er janvier 2027, dans l'esprit de Rocket League. Sa première version
 | 2 | **Les noms connus.** Fait le 1er janvier 2027. `position`, `rotation`, `scale`, `Collider`, `RigidBody`, `Trigger`, `Camera`, `Light`, `Model`, `AudioSource`, `CharacterController`, `instantiate`, `raycast`, `loadScene` | qui vient de Unity ou de Godot s'y retrouve |
 | 3 | **Des signaux**, que l'on branche dans l'éditeur ; un composant qui en désigne un autre ; une scène dans une scène. Fait le 1er janvier 2027 | le but prévient le score, qui prévient l'écran et les sons |
 | 4 | **Une physique de voiture** : roues et suspensions, rebonds et adhérence, un ballon rapide qui ne traverse jamais un mur. Fait le 1er janvier 2027, avec l'exemple `samples/conduite`. **Restent les articulations** : une charnière, une corde. Et à régler dans le jeu : une voiture qui monte sur un mur courbe y perd beaucoup de vitesse | c'est le jeu |
-| 5 | **Les écrans** : menus, boutons, compteurs, qui se posent dans l'éditeur | le chronomètre, le score, la pause |
+| 5 | **Les écrans** : menus, boutons, compteurs, chronomètres, qui se posent dans l'éditeur, et la pause. Faits le 1er janvier 2027 : `samples/conduite` se joue en deux minutes, avec un but, un score et un écran de fin. Restent les cases à cocher, les curseurs et les champs à écrire, dont un écran d'options aura besoin | le chronomètre, le score, la pause |
 | 6 | **Les particules**, le mélange des mouvements, les sons qui changent de hauteur | le turbo, le moteur, l'explosion d'un but |
 | 7 | **Les réglages du projet**, dans une fenêtre de l'éditeur et un fichier `projet.blocks` : le nom, l'icône et la version du jeu ; la scène de départ ; la taille de la fenêtre et le plein écran ; le nombre d'images par seconde et la synchronisation verticale ; le lissage des bords (aucun, FXAA, TAA), les ombres, le halo ; le pas de la physique et la pesanteur ; le volume ; les langues | aujourd'hui, la scène de départ est écrite dans `main.gp`, et le reste n'est pas réglable |
 | 8 | **Livrer.** Une archive prête pour Windows et pour Linux, où les scènes sont en binaire ; et le moteur lui-même devient une application, avec un installateur et un écran d'accueil | le donner à quelqu'un |
@@ -59,7 +60,7 @@ L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'édite
    En Gallop : Jolt n'offre que du C++, que Gallop ne peut pas appeler. Il reste les articulations : une charnière, une corde.
 4. **L'éditeur.** Une nouvelle interface, un éditeur de code et une API de jeu : voir plus bas. L'interface, l'éditeur de code et le pas à pas sont faits ; il reste des courbes, et des essais dans l'éditeur.
 5. **Animation, sons, particules.** Les sons sont faits le 1er janvier 2027 : placés dans l'espace, `.wav` et `.ogg`, celui-ci lu en Gallop. Il reste à mélanger des animations, et du feu et de la fumée.
-6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat, menus d'un jeu.
+6. **La 2D et les écrans.** Images animées, grilles de décors, physique à plat. Les menus d'un jeu sont faits.
 7. **Chemins et réseau.** Des personnages qui contournent les murs, une partie à plusieurs.
 8. **Livrer un jeu.** Une archive prête pour Linux, et une pour Windows.
 

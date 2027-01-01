@@ -19,6 +19,10 @@ class Play {
     var drawn: double = 0;
     var images: int = 0;                    // combien il en a donné
     var isMuted: bool = false;              // il joue sans un bruit
+    var freesMouse: bool = false;           // il a de quoi cliquer : la souris est au joueur,
+    var isOnButton: bool = false;           // et elle est sur un bouton
+    var keepsEscape: bool = false;          // Échap ouvre ou ferme un de ses menus
+    var isOver: bool = false;               // il demande à se fermer
     var aimed: ((Entity?) => void)? = null; // qui attend de savoir ce qui est sous la souris
     private let partner: Partner;
     private let front: Front;
@@ -112,6 +116,10 @@ class Play {
         images++;
         played = r.played;
         drawn = r.drawn;
+        freesMouse = r.freesMouse;
+        isOnButton = r.isOnButton;
+        keepsEscape = r.keepsEscape;
+        isOver = r.isOver;
         if (isMemoryNew) { memory!.forget(); isMemoryNew = false; }
         if (sheet == null || sheet!.width != r.width || sheet!.height != r.height) { sheet = front.blank(r.width, r.height); }
         front.send(sheet!, at => memory!.read(at, r.width * r.height * 4));

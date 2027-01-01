@@ -62,6 +62,10 @@ struct Answer {
     news: News = News { };
     states: State[] = [];
     aimed: int? = null;
+    freesMouse: bool = false;               // la souris est au joueur, pour cliquer,
+    isOnButton: bool = false;               // et elle est sur un bouton
+    keepsEscape: bool = false;              // Échap sert au jeu
+    isOver: bool = false;                   // il demande à se fermer
 }
 
 // --- Suivre les objets d'un monde ---

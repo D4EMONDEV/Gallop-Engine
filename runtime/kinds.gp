@@ -4,6 +4,7 @@ import audio;
 import physics;
 import platform.input;
 import scene;
+import widgets;
 
 method(World) newWorld(input: Input) { return newWorld(input, Files { }); }
 
@@ -12,5 +13,6 @@ method(World) newWorld(input: Input, files: Files) {
     let w = World(input);
     knowPhysics(w, files);
     knowSounds(w, files);
+    knowWidgets(w);
     return w;
 }

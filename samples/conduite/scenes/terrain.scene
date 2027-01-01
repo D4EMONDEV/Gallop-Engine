@@ -344,8 +344,178 @@ entity 49 "Caméra" {
     Follow {
         car { entity = 29 }
     }
+}
 
-    Dashboard {
+entity 60 "But" {
+    position = -30, 0, -76
+
+    entity 61 "Poteau gauche" {
+        position = -6, 2.5, 0
+        scale = 0.4, 5, 0.4
+
+        Shape { color = #F2F2F2 }
+        Collider { }
+    }
+
+    entity 62 "Poteau droit" {
+        position = 6, 2.5, 0
+        scale = 0.4, 5, 0.4
+
+        Shape { color = #F2F2F2 }
+        Collider { }
+    }
+
+    entity 63 "Barre" {
+        position = 0, 5.2, 0
+        scale = 12.4, 0.4, 0.4
+
+        Shape { color = #F2F2F2 }
+        Collider { }
+    }
+
+    entity 64 "Ligne" {
+        position = 0, 2.5, -2.6
+        scale = 11.6, 5, 2.4
+
+        Trigger { }
+
+        Goal {
+            ball { entity = 28 }
+
+            scored {
+                calls = ["67 Counter.add", "72 Counter.add"]
+            }
+        }
+    }
+}
+
+entity 65 "Tableau" {
+    Panel {
+        anchor = Top
+        y = 14
+        width = 380
+        height = 64
+        color = #12161EB4
+        layout = Row
+        gap = 36
+        padding = 8
+    }
+
+    entity 66 "Temps" {
+        Timer {
+            size = 38
+
+            finished {
+                calls = ["70 Menu.open"]
+            }
+        }
+    }
+
+    entity 67 "Buts" {
+        Counter {
+            size = 30
+            color = Gold
+            prefix = "Buts : "
+        }
+    }
+}
+
+entity 68 "Vitesse" {
+    Counter {
+        anchor = BottomRight
+        x = -24
+        y = -18
+        size = 40
+        suffix = " km/h"
+    }
+
+    Speedometer {
         car { entity = 29 }
+    }
+}
+
+entity 73 "Menu de pause" {
+    Menu {
+        width = 400
+        height = 340
+        layout = Column
+        gap = 14
+    }
+
+    entity 74 "Titre" {
+        Label {
+            size = 44
+            text = Pause
+        }
+    }
+
+    entity 75 "Reprendre" {
+        Button {
+            width = 300
+            height = 56
+            text = Reprendre
+            action = CloseMenu
+        }
+    }
+
+    entity 76 "Recommencer" {
+        Button {
+            width = 300
+            height = 56
+            text = Recommencer
+            action = Restart
+        }
+    }
+
+    entity 77 "Quitter" {
+        Button {
+            width = 300
+            height = 56
+            text = Quitter
+            action = Quit
+        }
+    }
+}
+
+entity 70 "Fin" {
+    Menu {
+        width = 460
+        height = 340
+        layout = Column
+        gap = 16
+        control = ""
+    }
+
+    entity 71 "Titre" {
+        Label {
+            size = 44
+            text = "Temps écoulé !"
+        }
+    }
+
+    entity 72 "Buts marqués" {
+        Counter {
+            size = 34
+            color = Gold
+            prefix = "Buts : "
+        }
+    }
+
+    entity 78 "Rejouer" {
+        Button {
+            width = 300
+            height = 56
+            text = Rejouer
+            action = Restart
+        }
+    }
+
+    entity 79 "Quitter" {
+        Button {
+            width = 300
+            height = 56
+            text = Quitter
+            action = Quit
+        }
     }
 }

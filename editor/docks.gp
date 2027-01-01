@@ -4,22 +4,22 @@ import editor.look;
 import editor.panels;
 import platform.input;
 
-enum Panel {
+enum Pane {
     Things, Settings, Files, Journal, Faults, Meter, Steps
 
     method(string) title() { return match (this) { Things => "Scène"; Settings => "Réglages"; Files => "Fichiers"; Journal => "Journal"; Faults => "Erreurs"; Meter => "Mesures"; Steps => "Pas à pas"; }; }
 }
 // Dans l'ordre où l'éditeur les a appris : un nouveau s'ajoute au bout.
-let PANELS = [Panel.Things, Panel.Settings, Panel.Files, Panel.Journal, Panel.Faults, Panel.Meter, Panel.Steps];
+let PANELS = [Pane.Things, Pane.Settings, Pane.Files, Pane.Journal, Pane.Faults, Pane.Meter, Pane.Steps];
 
 enum Side { Left, Right, Bottom }
 
 // Un côté : ses panneaux, celui que l'on voit, et sa largeur, ou sa hauteur.
-struct Dock { side: Side; panels: Panel[]; shown: int; size: double; }
+struct Dock { side: Side; panels: Pane[]; shown: int; size: double; }
 
 private method(Dock[]) usual() {
-    return [Dock { side: Side.Left, panels: [Panel.Things], shown: 0, size: 268 }, Dock { side: Side.Right, panels: [Panel.Settings], shown: 0, size: 330 },
-        Dock { side: Side.Bottom, panels: [Panel.Files, Panel.Journal, Panel.Faults, Panel.Steps, Panel.Meter], shown: 0, size: 222 }];
+    return [Dock { side: Side.Left, panels: [Pane.Things], shown: 0, size: 268 }, Dock { side: Side.Right, panels: [Pane.Settings], shown: 0, size: 330 },
+        Dock { side: Side.Bottom, panels: [Pane.Files, Pane.Journal, Pane.Faults, Pane.Steps, Pane.Meter], shown: 0, size: 222 }];
 }
 
 private let GAP = 6.0;                      // entre deux panneaux
@@ -47,17 +47,17 @@ class Docks {
     }
     method reset() { docks = usual(); }
 
-    method(bool) isOpen(p: Panel) { return docks.any(d => d.panels.contains(p)); }
+    method(bool) isOpen(p: Pane) { return docks.any(d => d.panels.contains(p)); }
     // Est-il ouvert, et son onglet devant les autres ?
-    method(bool) isSeen(p: Panel) { return docks.any(d => d.panels.length > 0 && d.panels[d.shown] == p); }
+    method(bool) isSeen(p: Pane) { return docks.any(d => d.panels.length > 0 && d.panels[d.shown] == p); }
 
     // Le met devant ; s'il était fermé, il revient à sa place habituelle.
-    method show(p: Panel) {
+    method show(p: Pane) {
         if (!isOpen(p)) { for (let i, d in usual()) { if (d.panels.contains(p)) { docks[i].panels.push(p); } } }
         for (let i, d in docks) { if (let k = d.panels.indexOf(p)) { docks[i].shown = k; } }
     }
 
-    method close(p: Panel) {
+    method close(p: Pane) {
         for (let i, d in docks) {
             let k = d.panels.indexOf(p) ?? continue;
             d.panels.removeAt(k);
@@ -66,7 +66,7 @@ class Docks {
     }
 
     // `rank` compte les onglets de ce côté tels qu'on les voit, celui que l'on déplace compris.
-    method move(p: Panel, side: Side, rank: int) {
+    method move(p: Pane, side: Side, rank: int) {
         var at = rank;
         for (let d in docks) { if (d.side == side) { if (let k = d.panels.indexOf(p)) { if (k < at) { at--; } } } }
         close(p);
@@ -89,7 +89,7 @@ class Docks {
     }
 
     // Dessine les panneaux ouverts. `draw` reçoit chacun d'eux, sa place, et celle qui reste à droite de ses onglets.
-    method draw(ui: Ui, draw: (Panel, Area, Area) => void) {
+    method draw(ui: Ui, draw: (Pane, Area, Area) => void) {
         borders(ui);
         for (let i, d in docks.copy()) {
             if (d.panels.length == 0) { continue; }
@@ -97,7 +97,7 @@ class Docks {
             ui.box(a, Ink.Panel.color(), 9);
             var x = a.x + 6;
             for (let k, p in d.panels.copy()) {
-                let t = tab(ui, x, a.y + 5, if (p == Panel.Faults && faults > 0) "${p.title()} ${faults}" else p.title(), null, k == d.shown);
+                let t = tab(ui, x, a.y + 5, if (p == Pane.Faults && faults > 0) "${p.title()} ${faults}" else p.title(), null, k == d.shown);
                 ui.put("tab ${p.title()}", t);
                 x = t.right() + 4;
                 if (ui.hold("tab ${p.title()}", t)) { docks[i].shown = k; }
@@ -125,7 +125,7 @@ class Docks {
         return a;
     }
 
-    private method menu(ui: Ui, p: Panel) {
+    private method menu(ui: Ui, p: Pane) {
         let names = ["Mettre à gauche", "Mettre à droite", "Mettre en bas", "", "Fermer"];
         ui.menu(ui.x, ui.y, 170, names, -1, i => { if (i < 3) { move(p, docks[i].side, 99); } else { close(p); } });
     }
@@ -165,7 +165,7 @@ class Docks {
         if (let s = to) { move(p, docks[s.side].side, s.rank); }
     }
 
-    private method(Landing?) target(ui: Ui, p: Panel) {
+    private method(Landing?) target(ui: Ui, p: Pane) {
         for (let i, d in docks) {
             let a = areas[i];
             if (d.panels.length == 0 || !a.has(ui.x, ui.y)) { continue; }
@@ -193,28 +193,28 @@ test "les panneaux se partagent la fenêtre, changent de côté, se ferment et r
     let d = Docks { };
     d.arrange(area(6, 44, 1428, 790));
     check(d.centre == area(280, 44, 818, 562));
-    d.move(Panel.Journal, Side.Right, 0);
-    check(d.isSeen(Panel.Journal) && !d.isSeen(Panel.Settings) && d.isSeen(Panel.Files));
+    d.move(Pane.Journal, Side.Right, 0);
+    check(d.isSeen(Pane.Journal) && !d.isSeen(Pane.Settings) && d.isSeen(Pane.Files));
     // Tirer un onglet derrière son voisin, dans le même côté.
-    d.move(Panel.Journal, Side.Right, 2);
-    check(d.state()[1].panels == [Panel.Settings, Panel.Journal]);
+    d.move(Pane.Journal, Side.Right, 2);
+    check(d.state()[1].panels == [Pane.Settings, Pane.Journal]);
     // Un côté vide laisse sa place à la scène.
-    d.close(Panel.Things);
-    for (let p in [Panel.Files, Panel.Faults, Panel.Steps, Panel.Meter]) { d.close(p); }
+    d.close(Pane.Things);
+    for (let p in [Pane.Files, Pane.Faults, Pane.Steps, Pane.Meter]) { d.close(p); }
     d.arrange(area(6, 44, 1428, 790));
-    check(d.centre == area(6, 44, 1092, 790) && !d.isOpen(Panel.Things));
-    d.show(Panel.Things);
-    check(d.isSeen(Panel.Things) && d.state()[0].panels == [Panel.Things]);
+    check(d.centre == area(6, 44, 1092, 790) && !d.isOpen(Pane.Things));
+    d.show(Pane.Things);
+    check(d.isSeen(Pane.Things) && d.state()[0].panels == [Pane.Things]);
     let again = Docks { };
     again.restore(d.state(), PANELS.length);
     check(again.state() == d.state());
     d.reset();
-    check(d.isSeen(Panel.Files) && !d.isSeen(Panel.Journal));
+    check(d.isSeen(Pane.Files) && !d.isSeen(Pane.Journal));
     // Un éditeur plus récent a des panneaux que l'on n'avait pas : ils arrivent à leur place.
-    d.close(Panel.Faults);
-    d.close(Panel.Meter);
+    d.close(Pane.Faults);
+    d.close(Pane.Meter);
     again.restore(d.state(), 4);
-    check(again.isOpen(Panel.Faults) && again.isOpen(Panel.Meter));
+    check(again.isOpen(Pane.Faults) && again.isOpen(Pane.Meter));
     again.restore(d.state(), PANELS.length);
-    check(!again.isOpen(Panel.Faults));
+    check(!again.isOpen(Pane.Faults));
 }

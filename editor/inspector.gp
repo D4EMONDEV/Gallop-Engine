@@ -6,6 +6,7 @@ import editor.editor;
 import editor.files;
 import editor.guide;
 import editor.look;
+import editor.overlay;
 import editor.panels;
 import editor.stage;
 import editor.things;
@@ -13,6 +14,7 @@ import links;
 import platform.input;
 import scene;
 import template;
+import widgets;
 
 // Un réglage que l'on peut chercher : son nom, celui de son composant, et comment le montrer.
 struct Setting { name: string; title: string; sign: Sign; ink: Ink; go: () => void; }
@@ -31,13 +33,14 @@ method(Setting[]) settingsOf(ed: Editor) {
     for (let f in ed.guide.kinds["Sky"]!.fields) {
         let isSun = SUN.contains(f.name);
         all.push(Setting { name: nameOf(f.name, f.owner) ?? spaced(f.name), title: if (isSun) "Soleil" else "Ciel", sign: if (isSun) Sign.Sun else Sign.Sky, ink: if (isSun) Ink.Yellow else Ink.Sky,
-            go: () => { ed.docks.show(Panel.Settings); if (isSun) { ed.chooseSun(); } else { ed.choose(null, false); } } });
+            go: () => { ed.docks.show(Pane.Settings); if (isSun) { ed.chooseSun(); } else { ed.choose(null, false); } } });
     }
     return all;
 }
 
 // `owner` : la classe où ce champ est écrit.
 private method(string?) nameOf(name: string, owner: string) {
+    if (let own = widgetNameOf(name, owner)) { return own; }
     return match (name) {
         "position" => "Position"; "rotation" => "Rotation"; "scale", "size" => "Taille"; "isActive" => "Actif"; "form" => "Forme"; "color" => "Couleur";
         "material" => "Matière"; "roughness" => "Rugueux"; "emission", "intensity" => "Force"; "hasGrid" => "Quadrillage"; "texture" => "Image"; "tiling" => "Répétée";
@@ -54,14 +57,33 @@ private method(string?) nameOf(name: string, owner: string) {
         else => null;
     };
 }
+// Ceux des éléments d'écran : widgets.gp.
+private method(string?) widgetNameOf(name: string, owner: string) {
+    if (!(owner is "Widget" or "TextWidget" or "Label" or "Counter" or "Timer" or "Picture" or "ProgressBar" or "Panel" or "Menu" or "Button")) { return null; }
+    return match (name) {
+        "anchor" => "Accroché"; "x" => "Vers la droite"; "y" => "Vers le bas"; "width" => "Largeur"; "text" => "Texte"; "align" => "Aligné"; "font" => "Police"; "hasShadow" => "Ombre";
+        "value" => if (owner == "Counter") "Nombre" else "Remplie"; "prefix" => "Écrit avant"; "suffix" => "Écrit après"; "decimals" => "Décimales"; "seconds" => "Durée";
+        "isCountdown" => "À rebours"; "isRunning" => "Avance"; "hasTenths" => "Dixièmes"; "finished" => "Quand c'est fini"; "background" => "Fond"; "radius" => "Arrondi";
+        "layout" => "Range"; "gap" => "Entre deux"; "padding" => "Marge"; "isCentered" => "Au milieu"; "isOpen" => "Ouvert"; "control" => "Commande"; "pausesGame" => "Met en pause";
+        "textColor" => "Lettres"; "isEnabled" => "Marche"; "action" => "Ce qu'il fait"; "scene" => "Scène"; "clicked" => "Quand on clique"; "size" => "Lettres de"; "file" => "Image";
+        else => null;
+    };
+}
 private method(string?) kindName(name: string) {
     return match (name) {
         "Shape" => "Forme"; "Model" => "Fichier 3D"; "Light" => "Lumière"; "Collider" => "Collision"; "Camera" => "Caméra"; "CharacterController" => "Personnage";
         "RigidBody" => "Corps rigide"; "Trigger" => "Zone"; "AudioSource" => "Son"; "WheelCollider" => "Roue"; "VehicleController" => "Conduite";
+        "Widget" => "Groupe d'écran"; "Panel" => "Panneau"; "Label" => "Texte"; "Counter" => "Compteur"; "Timer" => "Chronomètre"; "Picture" => "Image"; "ProgressBar" => "Barre";
+        "Button" => "Bouton"; "Menu" => "Menu";
         else => null;
     };
 }
-private method(string?) valueName(name: string) {
+private method(string?) valueName(name: string, type: string) {
+    if (type == "Align") { return match (name) { "Left" => "À gauche"; "Center" => "Au milieu"; "Right" => "À droite"; else => null; }; }
+    if (type == "Layout") { return match (name) { "None" => "Rien"; "Column" => "De haut en bas"; "Row" => "Côte à côte"; else => null; }; }
+    if (type == "ButtonAction") {
+        return match (name) { "None" => "Son signal"; "LoadScene" => "Ouvre une scène"; "Restart" => "Recommence"; "CloseMenu" => "Ferme le menu"; "Quit" => "Quitte le jeu"; else => null; };
+    }
     return match (name) {
         "Box" => "Cube"; "Sphere" => "Boule"; "Cylinder" => "Cylindre"; "Cone" => "Cône"; "Plane" => "Sol plat"; "Plain" => "Ordinaire";
         "Polished" => "Polie"; "Metal" => "Métal"; "Glass" => "Verre"; "Light" => "Lumière"; "Same" => "Comme l'objet"; "Capsule" => "Gélule";
@@ -70,7 +92,8 @@ private method(string?) valueName(name: string) {
 }
 // Ce que fait une méthode, pour qui branche un signal : « Alarm.ring », et « Son, jouer » pour ce que le moteur sait faire.
 method(string) actName(kind: string, act: string) {
-    let own = match (act) { "play" => "jouer"; "stop" => "arrêter"; "push" => "pousser"; else => null; };
+    let own = match (act) { "play" => "jouer"; "stop" => "arrêter"; "push" => "pousser"; "show" => "montrer"; "hide" => "cacher"; "toggle" => "montrer ou cacher"; "add" => "ajouter"; "set" => "régler";
+        "reset" => "remettre au début"; "run" => "lancer"; "open" => "ouvrir"; "close" => "fermer"; "write" => "écrire"; else => null; };
     let of = kindName(kind);
     return if (own != null && of != null) "${of}, ${own}" else "${kind}.${act}";
 }
@@ -184,8 +207,19 @@ class Inspector {
         if (all.length > 1) { ui.label(row(a), "${all.length} objets choisis : ce que tu écris vaut pour tous.", SMALL, Ink.Pale.color()); }
         model(ed, a, e);
         gap(2);
-        title(ui, a, "Place", Sign.Axes, Ink.Red, Ink.Text.color());
         let o = if (e.lost == null) ed.world.originalOf(e) else null;
+        if (!isFlat(e)) { pose(ed, a, e, all, o); }
+        let like = if (o == null) [] else ed.world.originalParts(e);
+        for (let rank, p in e.all().copy()) { part(ed, a, e, rank, p, if (rank < like.length) like[rank] else null); }
+    }
+
+    // Un élément d'écran se place par ses propres réglages : où est son objet dans le monde ne change rien.
+    private static method(bool) isFlat(e: Entity) { return e.get<Widget>() != null && e.all().all(p => shown(p) is Widget || p is Unknown); }
+
+    // Sa place dans le monde.
+    private method pose(ed: Editor, a: Area, e: Entity, all: Entity[], o: Entity?) {
+        let ui = ed.ui;
+        title(ui, a, "Place", Sign.Axes, Ink.Red, Ink.Text.color());
         for (let i, name in ["position", "rotation", "scale"]) {
             // La place d'un exemplaire est toujours à lui ; sa taille, et tout de ses pièces, vient du modèle.
             let isOwn = o != null && (i == 2 && e.scale != o.scale || e.isPiece() && (i == 0 && e.position != o.position || i == 1 && e.rotation != o.rotation));
@@ -203,8 +237,6 @@ class Inspector {
                 });
             }
         }
-        let like = if (o == null) [] else ed.world.originalParts(e);
-        for (let rank, p in e.all().copy()) { part(ed, a, e, rank, p, if (rank < like.length) like[rank] else null); }
     }
 
     private static method back(ed: Editor, action: () => void) { ed.change("Revenir au modèle", "", action); }
@@ -283,7 +315,13 @@ class Inspector {
         let data = ed.world.dataOf(p);
         let own = if (like != null && like!.kind == kind) differences(like!.data, data) else [];
         for (let name, value in data.fields()) {
-            if (name == "isActive" || isIdle(kind, name, data)) { continue; }
+            if (name == "isActive" || isIdle(ed, p, kind, name, data)) { continue; }
+            if (name == "anchor" && shown(p) is Widget) {
+                anchor(ed, a, "${rank} anchor", data, if (own[name] == null) null else (() => change("Revenir au modèle", name, like!.data[name])), () => {
+                    ed.change("Accrocher", "", () => { e.replace(rank, ed.world.read(kind, data)); });
+                });
+                continue;
+            }
             // Ce que dit le jeu de ses propres champs se lit dessous ; ce que dit le moteur des siens, en s'y attardant.
             let help = (ed.guide.field(kind, name)?.help ?? "").trim();
             note = if (info != null && !info!.isOurs && ed.guide.kinds[ed.guide.ownerOf(kind, name) ?? kind]?.isOurs == false) help else "";
@@ -300,10 +338,41 @@ class Inspector {
     }
 
     // Ce réglage d'une forme ne sert-il à rien en ce moment ? Il reviendra avec la matière ou l'image qui s'en sert.
-    private static method(bool) isIdle(kind: string, name: string, data: Json) {
+    private static method(bool) isIdle(ed: Editor, p: Component, kind: string, name: string, data: Json) {
+        if (shown(p) is Widget(w)) {
+            // Ce qu'un panneau range n'a pas de place à lui.
+            if (name is "x" or "y") { return deskOf(ed.world)?.isPlacedByHolder(w) ?? false; }
+            return w is Button && name == "scene" && data["action"].text() != "LoadScene" || w is Panel && name is "gap" or "padding" or "isCentered" && data["layout"].text() == "None";
+        }
         if (kind != "Shape") { return false; }
         let matter = data["material"].text() ?? "";
         return name == "roughness" && !(matter is "Polished" or "Metal" or "Glass") || name == "emission" && matter != "Light" || name == "tiling" && data["texture"].text() == "";
+    }
+
+    // Neuf places : les coins, les bords et le milieu. Un clic y met l'élément.
+    private method anchor(ed: Editor, a: Area, id: string, data: Json, back: (() => void)?, change: () => void) {
+        let ui = ed.ui;
+        let r = named(ui, a, "Accroché", "Le coin, le bord ou le milieu auquel il tient : il y reste, quelle que soit la fenêtre", back);
+        gap(34);
+        let whole = area(r.x, r.y, 96, 60);
+        ui.box(whole, Ink.Field.color(), 6);
+        let cases = ed.guide.enums["Anchor"]!;
+        let now = cases.indexOf(data["anchor"].text() ?? "") ?? 4;
+        for (let i, c in cases) {
+            let b = area(whole.x + 3 + i % 3 * 30, whole.y + 3 + i / 3 * 18, 30, 18);
+            ui.put("${id} ${c}", b);
+            let isHot = ui.isOver(b) && !ui.isBusy();
+            if (isHot) { ui.box(b, Ink.Hover.color(), 4); ui.show(Pointer.Hand); }
+            ui.box(area(b.x + 11, b.y + 5, 8, 8), (if (i == now) Ink.Blue else if (isHot) Ink.Text else Ink.Faint).color(), 2);
+            if (!ui.wasClicked(b) || i == now) { continue; }
+            let from = fromJson<Anchor>(Json.Text(cases[now]));
+            let to = fromJson<Anchor>(Json.Text(c));
+            data.fields()["anchor"] = Json.Text(c);
+            // Ce qui prend toute la place garde sa marge.
+            data.fields()["x"] = Json.Double(offsetFor(data["x"].toDouble() ?? 0, acrossOf(from), acrossOf(to)));
+            data.fields()["y"] = Json.Double(offsetFor(data["y"].toDouble() ?? 0, downOf(from), downOf(to)));
+            change();
+        }
     }
 
     // --- Un champ, selon son type ---
@@ -314,19 +383,25 @@ class Inspector {
         ui.put(id, r);
         if (let cases = ed.guide.enums[info.type]) {
             let now = value.text() ?? "";
-            ui.choice(r, cases.map(c => valueName(c) ?? spaced(c)), cases.indexOf(now) ?? -1, i => change(Json.Text(cases[i])));
+            ui.choice(r, cases.map(c => valueName(c, info.type) ?? spaced(c)), cases.indexOf(now) ?? -1, i => change(Json.Text(cases[i])));
             return;
         }
         if (let kind = ed.guide.targetOf(info)) { if (Guide.isMany(info)) { targets(ed, a, id, r, kind, value, change); } else { target(ed, id, r, kind, value, change); } return; }
         if (let type = Guide.signalOf(info)) { plugs(ed, a, id, r, type, value, change); return; }
-        if (info.type == "Color") { ui.tint(r, colorOf(value), c => change(parseJson(toJson(c)))); return; }
+        if (info.type == "Color") { ui.tint(r, colorOf(value), ed.guide.isOf(info.owner, "Widget"), c => change(parseJson(toJson(c)))); return; }
         match (value) {
             Bool(b) => { let now = ui.check(r, b); if (now != b) { change(Json.Bool(now)); } }
             Int(n) => number(ui, id, r, info, n, change);
             Double(x) => number(ui, id, r, info, x, change);
             Text(s) => {
-                let isFile = info.name is "file" or "texture";
-                let sort = if (info.name == "texture") Sort.Picture else if (info.owner == "AudioSource") Sort.Sound else Sort.Model;
+                if (info.name == "control") {
+                    ui.field(id, r.beforeRight(30), s, "", t => change(Json.Text(t)));
+                    ui.put("choose ${id}", r.atRight(26));
+                    if (ui.mark(r.atRight(26), Sign.Pad, 16, Ink.Steel.color())) { ed.chooseControl(r, info.owner == "Menu", c => change(Json.Text(c))); }
+                    return;
+                }
+                let isFile = info.name is "file" or "texture" or "font" or "scene";
+                let sort = if (info.name == "texture" || info.owner == "Picture") Sort.Picture else if (info.name == "font") Sort.Font else if (info.name == "scene") Sort.Scene else if (info.owner == "AudioSource") Sort.Sound else Sort.Model;
                 // Un fichier de la bonne sorte, tiré jusqu'ici, s'y met.
                 if (let f = Files.carried(ui)) {
                     if (isFile && isOf(f, sort)) {

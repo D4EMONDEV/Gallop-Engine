@@ -107,13 +107,13 @@ class Search {
             let k = lookOf(s[0]);
             let detail = key.substring(s[0].name.length + 1);
             look(Found { name: s[0].name, detail: if (s.length == 1) detail else "${s.length} objets${if (detail == "objet") "" else " " + detail}", sign: k.sign, ink: k.ink,
-                go: () => { ed.docks.show(Panel.Things); for (let i, e in s) { ed.choose(e, i > 0); } ed.stage.focus(ed); } });
+                go: () => { ed.docks.show(Pane.Things); for (let i, e in s) { ed.choose(e, i > 0); } ed.stage.focus(ed); } });
         }
         for (let f in Files.shown(ed)) {
             let k = signFor(f);
             let isOpened = isScene(f) || isTemplate(f) || isCode(f);
             look(Found { name: if (isCode(f)) nameIn(f) else baseOf(f), detail: if (folderOf(f) == "") "fichier" else "dans ${folderOf(f)}", sign: k.sign, ink: k.ink,
-                go: () => { ed.fileList.reveal(f); if (isOpened) { ed.openFile(f); } else { ed.docks.show(Panel.Files); } } });
+                go: () => { ed.fileList.reveal(f); if (isOpened) { ed.openFile(f); } else { ed.docks.show(Pane.Files); } } });
         }
         for (let s in settingsOf(ed)) { look(Found { name: s.name, detail: "réglage de ${s.title}", sign: s.sign, ink: s.ink, go: s.go }); }
         if (ed.chosen().length > 0) {

@@ -61,7 +61,7 @@ test "un point rouge arrête le jeu, montre ce que vaut chaque nom, et l'on avan
         check(t.stops.length == 1 && t.stops[0].line == 7 && t.stops[0].text == "let more = angle(seconds);");
         r.key(F5);
         check(isAt(r, 8));
-        check(r.ed.docks.isSeen(Panel.Steps) && r.ed.codes.front!.path == "spin.gp" && r.ed.codes.front!.text.caret.line == 7);
+        check(r.ed.docks.isSeen(Pane.Steps) && r.ed.codes.front!.path == "spin.gp" && r.ed.codes.front!.text.caret.line == 7);
         check(t.calls[0].name == "Spin.update" && t.calls[0].isOurs && !t.calls[1].isOurs && t.calls.last().name == "main");
         check(value(t, "this/speed") == "90.0" && value(t, "this/turns") == "0" && value(t, "this/amStarted") == "(rien)" && value(t, "this/myKind") == "(rien)");
         check(value(t, "this/entity()").startsWith("Entity { id: "));
@@ -109,10 +109,10 @@ test "une faute arrête le jeu sur sa ligne, avec ses valeurs, avant qu'il ne fi
     follow(SPIN.replace("return x;", "return [x][int(speed)];"), (r, t) => {
         r.ed.launchSteps();
         check(isAt(r, 14));
-        check(t.fault.startsWith("La place 90 n'existe pas") && value(t, "x") != "(rien)" && r.ed.docks.isSeen(Panel.Steps));
+        check(t.fault.startsWith("La place 90 n'existe pas") && value(t, "x") != "(rien)" && r.ed.docks.isSeen(Pane.Steps));
         r.tap("Continuer");
         check(r.until(() => !r.ed.isRunning()));
-        check(r.ed.faults.all.length == 1 && r.ed.faults.all[0].line == 14 && r.ed.docks.isSeen(Panel.Faults));
+        check(r.ed.faults.all.length == 1 && r.ed.faults.all[0].line == 14 && r.ed.docks.isSeen(Pane.Faults));
     });
 }
 
@@ -186,7 +186,7 @@ test "un jeu pris dans une boucle sans fin montre où il en est" {
     follow(SPIN.replace("turns++;", "while (speed > 0) { turns++; }"), (r, t) => {
         r.ed.launchSteps();
         check(r.until(() => r.ed.play != null && r.ed.play!.silence() != null));
-        r.ed.docks.show(Panel.Steps);
+        r.ed.docks.show(Pane.Steps);
         r.wait(1);
         r.tap("Voir où il en est");
         check(isAt(r, 10));

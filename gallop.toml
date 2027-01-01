@@ -1,7 +1,7 @@
 name = "engine"
 version = "0.5.0"
 description = "Un moteur de jeu en 3D et son éditeur, entièrement en Gallop"
-shows = ["core", "scene", "signals", "physics", "vehicle", "audio", "ui", "platform.controls", "platform.input", "maths.space", "maths.motion", "maths.noise"]
+shows = ["core", "scene", "signals", "physics", "vehicle", "audio", "ui", "widgets", "platform.controls", "platform.input", "maths.space", "maths.motion", "maths.noise"]
 
 [packages]
 blocks = "1.0.0"

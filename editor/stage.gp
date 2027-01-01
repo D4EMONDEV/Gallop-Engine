@@ -4,6 +4,7 @@ import core;
 import editor.contour;
 import editor.editor;
 import editor.look;
+import editor.overlay;
 import editor.panels;
 import editor.things;
 import maths.space;
@@ -15,6 +16,7 @@ import runtime.link;
 import runtime.view;
 import scene;
 import vehicle;
+import widgets;
 
 enum Tool { Pick, Move, Turn, Size }
 
@@ -37,10 +39,12 @@ class Stage {
     var camera: Viewpoint = Viewpoint { position: vec(9, 7, 13), yaw: 35, pitch: -22 };
     var tool: Tool = Tool.Move;
     var isGame: bool = true;                // pendant le jeu : par la caméra du joueur, ou par la caméra de l'éditeur
+    var isInHand: bool = false;             // ce que l'on tape et ce que l'on clique est au jeu
     var isOwn: bool = false;                // les poignées suivent les axes de l'objet, et non ceux du monde
     var step: double = 0.5;                 // un pas, en mètres
     private var hasMarks: bool = true;      // les signes des lampes et des caméras
     private var hasGrid: bool = true;       // le quadrillage du sol
+    private let overlay: Overlay = Overlay { };
     private var cards: Area[] = [];         // ce qui est posé sur la scène
     private var pace: double = 8;           // en mètres par seconde
     private var isFlying: bool = false;
@@ -69,13 +73,17 @@ class Stage {
         if (let p = ed.play) {
             if (isGame) {
                 ed.show(p, a, null);
-                if (ed.screen.isHolding()) { return; }
-                if (ui.wasClicked(a) && !isOnCard(ui)) { ed.screen.hold(true); }
+                // Un clic dans un panneau reprend la main au jeu.
+                if (ui.input.wasClicked(MouseButton.Left) && !ed.screen.isHolding()) { isInHand = ui.isOver(a) && !(isOnCard(ui) && !isInHand); }
+                ed.screen.hold(isInHand && p.images > 0 && !p.freesMouse);
+                if (p.isOnButton && ui.isOver(a)) { ui.show(Pointer.Hand); }
+                if (isInHand) { return; }
                 hint(ui, a, "Clique pour prendre la main. Échap la rend. F5 arrête le jeu.");
                 eyes(ed, cards[0]);
                 return;
             }
         }
+        if (Overlay.isWanted(ed) && !isFlying) { grip = null; overlay.draw(ed, view, a); return; }
         cards.push(area(a.x + 10, a.y + 10, 36, 218));
         fly(ed, a);
         if (let p = ed.play) { ed.show(p, a, camera); } else { view.draw(ed.world, camera, a.x * k, a.y * k, a.width * k, a.height * k); }
@@ -144,7 +152,7 @@ class Stage {
         ui.box(a, Ink.Card.color(), 8);
         let half = a.inner(3);
         if (piece(ui, half.share(0, 2, 2), Sign.Player, "Joueur", "Par la caméra du joueur", isGame)) { isGame = true; }
-        if (piece(ui, half.share(1, 2, 2), Sign.Camera, "Éditeur", "Par la caméra de l'éditeur", !isGame)) { isGame = false; ed.screen.hold(false); }
+        if (piece(ui, half.share(1, 2, 2), Sign.Camera, "Éditeur", "Par la caméra de l'éditeur", !isGame)) { isGame = false; isInHand = false; ed.screen.hold(false); }
     }
 
     // Où sont les axes du monde. Un clic sur l'un d'eux regarde la scène de ce côté.
@@ -177,6 +185,7 @@ class Stage {
         camera.position = to.minus(camera.front().times(far));
     }
 
+    method say(ui: Ui, a: Area, text: string) { hint(ui, a, text); }
     static method hint(ui: Ui, a: Area, text: string) {
         let w = ui.textWidth(text, SMALL) + 24;
         let b = area(a.x + (a.width - w) / 2, a.bottom() - 40, w, 26);
@@ -282,7 +291,7 @@ class Stage {
 
     // Un objet qui n'a pas de forme se montre par un signe.
     private static method(bool) hasMark(e: Entity) {
-        return e.get<Shape>() == null && e.get<Model>() == null && (e.get<Light>() != null || e.get<Camera>() != null || e.children().length == 0);
+        return e.get<Shape>() == null && e.get<Model>() == null && e.get<Widget>() == null && (e.get<Light>() != null || e.get<Camera>() != null || e.children().length == 0);
     }
 
     private method marks(ed: Editor) {

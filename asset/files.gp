@@ -16,6 +16,7 @@ class Files {
     private let models: Kept<ModelData>[string] = [];
     private let sounds: Kept<Reel>[string] = [];
     private let flats: Kept<Reel>[string] = [];
+    private let fonts: Kept<string>[string] = [];
 
     // null si ce fichier n'a pas pu se lire : `problems` dit pourquoi.
     method(Image?) image(path: string) { return known(images, path, whole => loadImage(whole)); }
@@ -23,6 +24,9 @@ class Files {
 
     // `isFlat` : le même dans les deux oreilles, pour le placer dans l'espace.
     method(Reel?) sound(path: string, isFlat: bool) { return known(if (isFlat) flats else sounds, path, whole => readSound(whole, isFlat)); }
+
+    // Où est vraiment ce fichier .ttf ; null s'il manque.
+    method(string?) font(path: string) { return known(fonts, path, whole => whole); }
 
     private method(T?) known<T>(all: Kept<T>[string], path: string, load: (string) => T) {
         let k = all[path] ?? Kept<T> { };

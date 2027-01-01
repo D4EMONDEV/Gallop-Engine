@@ -1,7 +1,9 @@
 // Les jeux d'exemple, essayés dans l'éditeur comme par quelqu'un.
 import asset.sound;
 import links;
+import maths.space;
 import tests.robot;
+import widgets;
 
 test "au chamboule-tout, une balle bien lancée fait tomber les boîtes" {
     sample("chamboule-tout", r => {
@@ -42,6 +44,27 @@ test "la voiture de l'exemple se conduit au clavier" {
         r.ed.choose(r.named("Caméra"), false);
         check(r.until(() => r.ed.chosen()[0].worldPosition().z < from.z - 15));
         check(r.ed.isRunning() && r.journal() == "");
+    });
+}
+
+test "un ballon dans le but compte, et l'écran de fin s'ouvre quand le temps est écoulé" {
+    sample("conduite", r => {
+        r.named("Ballon").position = vec(-30, 2, -78);
+        r.named("Temps").get<Timer>()!.seconds = 1;
+        r.ed.choose(r.named("Buts"), false);
+        check(r.launch() && r.until(() => r.ed.chosen()[0].get<Counter>()!.value == 1));
+        check(r.until(() => r.ed.play!.freesMouse));
+        r.ed.choose(r.named("Fin"), false);
+        check(r.until(() => r.ed.chosen()[0].get<Menu>()!.isOpen) && !r.ed.screen.isHolding() && r.journal() == "");
+        // « Rejouer » remet tout au début.
+        let a = r.ed.stage.place;
+        let s = min(a.width / 1280, a.height / 720);
+        r.go(a.x + a.width / 2, a.y + a.height / 2 + 30 * s);
+        check(r.until(() => r.ed.play!.isOnButton));
+        r.press(1, 1);
+        r.follow(2);
+        r.release(1);
+        check(r.until(() => !r.ed.play!.freesMouse) && r.ed.isRunning());
     });
 }
 

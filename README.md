@@ -150,9 +150,12 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | `Camera` | la caméra |
 | `AudioSource` | un son que l'on entend de là : une rivière, une radio, la musique |
 | `CharacterController` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
+| `Label`, `Counter`, `Timer` | à l'écran : un texte, un score, un chronomètre |
+| `Button`, `Menu`, `Panel` | à l'écran : un bouton, un menu qui met le jeu en pause, un panneau qui range ce qu'il porte |
+| `Picture`, `ProgressBar`, `Widget` | à l'écran : une image, une barre de vie, un groupe |
 
 Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().instantiate("objets/piece.prefab", place)` pose un exemplaire d'un modèle,
-`world().loadScene("scenes/niveau 2.scene")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
+`world().loadScene("scenes/niveau 2.scene")` passe à une autre scène, `world().restart()` recommence celle-ci, `world().quit()` ferme le jeu, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
@@ -274,7 +277,7 @@ La physique est écrite en Gallop, dans `physics/`, sans aucune bibliothèque. I
 ![Une voiture qui s'envole d'un tremplin, dans l'éditeur, à 80 kilomètres à l'heure](docs/images/voiture.png)
 
 Une voiture est un `RigidBody` qui porte des objets munis d'un `WheelCollider`. Chacun se place là où la roue se tient quand la voiture est posée ; le moteur la fait ensuite monter, descendre, tourner et braquer. Il en faut quatre pour une
-voiture, mais trois ou six marchent aussi. `samples/conduite` a un tremplin, un pont, des bosses et un gros ballon à pousser.
+voiture, mais trois ou six marchent aussi. `samples/conduite` a un tremplin, un pont, des bosses, et un gros ballon à pousser dans un but.
 
 ```gallop
 import engine;
@@ -296,13 +299,48 @@ class Turbo extends Component {
 - **`centerOfMass`**, dans le `RigidBody`, descend le poids de la voiture : plus il est bas, moins elle se renverse.
 - **Une voiture garée** ne glisse pas, même sur une pente de 30 degrés, et s'endort comme le reste.
 
+### Les écrans
+
+« + », « Élément d'écran... » pose un texte, un bouton, un compteur, un chronomètre, une barre, une image, un panneau, ou un menu de pause tout fait. Dès qu'on en choisit un, la scène laisse la place à **ce que verra le joueur** : on y
+déplace et on y agrandit les éléments à la souris. Un clic à côté revient à la scène.
+
+![Le menu de pause de l'exemple « conduite », posé par-dessus ce que voit le joueur](docs/images/ecrans.png)
+
+- **Chacun s'accroche** à un coin, à un bord ou au milieu de ce qui le porte, et y reste quelle que soit la fenêtre. L'écran compte toujours au moins 1280 sur 720 : plus la fenêtre est grande, plus tout s'agrandit.
+- **Un panneau ou un menu range ce qu'il porte**, de haut en bas ou côte à côte. L'ordre est celui de la liste des objets.
+- **Un menu** s'ouvre et se ferme par une commande, « Pause » : Échap, P, ou Start à la manette. Le jeu s'arrête tant qu'il est ouvert, avec les sons du monde ; la musique continue. Sans commande, c'est un signal qui l'ouvre.
+- **Un bouton** reprend le jeu, recommence, ouvre une autre scène ou quitte, sans une ligne de code ; et son signal `clicked` se branche sur tout le reste. On le choisit à la souris, au clavier ou à la manette.
+- **Tout se branche** : un but envoie `scored`, et le compteur sait `add` ; le chronomètre envoie `finished`, et le menu de fin sait `open`. C'est ainsi que se joue `samples/conduite` : deux minutes pour pousser le ballon dans le but.
+
+La souris se libère toute seule quand il y a un bouton à cliquer, et revient au jeu ensuite. Un menu prend Échap ; sans menu, Échap rend la souris, puis ferme le jeu. `world().isPaused = true` met aussi le jeu en pause : `update` ne vient plus, mais
+`updatePaused` à sa place.
+
+Un jeu peut écrire son propre élément. Il se place dans l'éditeur comme les autres, qui n'en montre que le contour :
+
+```gallop
+import engine;
+
+// Un viseur, au milieu de l'écran.
+class Crosshair extends Widget {
+    var color: Color = Color.White;
+
+    override method paint(hud: Hud) {
+        let r = rect();
+        hud.box(r.x, r.y + r.height / 2 - 1, r.width, 2, 1, color);
+        hud.box(r.x + r.width / 2 - 1, r.y, 2, r.height, 1, color);
+    }
+}
+```
+
+Il n'y a pas encore de case à cocher, de curseur, ni de champ où le joueur écrirait.
+
 ### Les commandes
 
 Un jeu demande une commande, et non une touche : `input().isDown("Sauter")` tant qu'on la tient, `input().wasPressed("Sauter")` au moment où l'on appuie. Le même code marche au clavier, à la souris et à la manette.
 
 ![La fenêtre « Commandes du jeu » : chaque commande, et les touches, boutons et manches qui la donnent](docs/images/commandes.png)
 
-« Projet, Commandes du jeu... » les montre et les change : on clique sur +, puis on appuie sur ce que l'on veut. Elles se gardent dans `commandes.blocks`. Avancer, reculer, sauter, courir et regarder y sont déjà, et `CharacterController` s'en sert ; le
+« Projet, Commandes du jeu... » les montre et les change : on clique sur +, puis on appuie sur ce que l'on veut. Elles se gardent dans `commandes.blocks`. Avancer, reculer, sauter, courir et regarder y sont déjà, et `CharacterController` s'en sert, comme « Pause », « Valider » et « Retour », pour les menus ; le
 jeu ajoute les siennes, comme « Lancer ». Une commande qui n'existe pas arrête le jeu, en disant lesquelles existent.
 
 `input().strength("Avancer")` dit de combien, de 0 à 1 : un manche à moitié poussé fait marcher deux fois moins vite. Les touches se retiennent par leur place : ce qui est « W » sur un clavier américain est « Z » sur un clavier français, au
@@ -379,6 +417,8 @@ Une voiture qui roule coûte 0,01 ms par pas, et 100 voitures 1,5 ms. Ces deux m
 
 Les sons placés dans la scène coûtent 0,2 ms par image pour 10 à la fois, 0,4 pour 50 et 1,5 pour 200 : c'est `benchmarks/sounds.gp`.
 
+Un écran de 100 éléments ajoute 0,1 ms par image, et de 1 000, 0,6 ms, sur ce même PC plus rapide.
+
 Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
 benchmarks/editor.gp` refait ces mesures. Un code prend 4 ms par image, et 5 ms quand on y tape, qu'il ait 50 lignes ou 10 000 : c'est `benchmarks/code.gp`.
 
@@ -396,14 +436,15 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples ; les sons, `.wav` et `.ogg` (`vorbis.gp`) |
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
-| `ui.gp` | ce qu'un jeu écrit par-dessus la 3D |
+| `ui.gp` | ce qu'un jeu dessine lui-même par-dessus la 3D |
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
 | `signals.gp`, `links.gp` | les signaux ; ce que le monde sait de chaque classe, et les objets qui se désignent par leur numéro |
 | `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
 | `vehicle.gp` | les roues et la conduite ; le calcul des suspensions et des pneus est dans `physics/wheel.gp` |
 | `audio.gp` | ce que l'on entend, de quel côté et de combien |
+| `widgets.gp`, `widgets/` | les écrans d'un jeu : textes, boutons, menus, compteurs ; leur place, et ce que leur font la souris, le clavier et la manette (`desk.gp`) |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse, et refaire les images de l'éditeur que montre cette page (`photos.gp`) |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -412,7 +453,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 248 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 272 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

@@ -57,12 +57,13 @@ class Guest {
         for (let c in t.changes) { if (let e = follower.find(c.id)) { applyChange(world, e, c); } }
         let start = clock();
         if (world.sounds is Mixer(m)) { m.isMuted = t.isMuted; }
-        if (t.seconds > 0) { advance(world, t.seconds); } else { world.sounds?.hold(); }
+        if (t.seconds > 0 && !world.isOver) { advance(world, t.seconds); } else { world.sounds?.hold(); }
         let middle = clock();
         draw(t);
         let end = clock();
         return Answer { number: t.number, width: t.width, height: t.height, played: (middle - start) * 1000, drawn: (end - middle) * 1000,
-            news: follower.look(true), states: states(t), aimed: if (let a = t.aim) aimed(a) else null };
+            news: follower.look(true), states: states(t), aimed: if (let a = t.aim) aimed(a) else null,
+            freesMouse: world.freesMouse(), isOnButton: world.screens?.isOnButton() ?? false, keepsEscape: world.keepsEscape(), isOver: world.isOver };
     }
 
     private method draw(t: Ask) {

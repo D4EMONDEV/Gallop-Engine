@@ -1,4 +1,4 @@
-// Un terrain pour conduire : un tremplin, un pont, des bosses, des caisses et un gros ballon.
+// Un terrain pour conduire : un tremplin, un pont, des bosses, des caisses, et un gros ballon à pousser dans le but en deux minutes.
 import engine;
 
 // Une caméra qui suit une voiture, derrière elle et un peu plus haut.
@@ -25,18 +25,33 @@ class Follow extends Component {
     }
 }
 
-// La vitesse, en bas de l'écran ; et de quoi tout recommencer.
-class Dashboard extends Component {
+// Un but : le ballon qui y entre compte, puis revient au milieu du terrain.
+class Goal extends Component {
+    var ball: Entity? = null;               // celui qui compte
+    let scored: Signal = Signal { };        // il vient d'entrer
+    private var home: Vec3 = Vec3 { };
+    private var isWaiting: bool = false;
+
+    override method start() { home = ball?.worldPosition() ?? home; }
+
+    override method touched(other: Entity) {
+        if (other != ball || isWaiting) { return; }
+        scored.send();
+        isWaiting = true;
+        after(1.5, () => {
+            isWaiting = false;
+            ball?.moveTo(home);
+            if (let b = ball?.get<RigidBody>()) { b.velocity = vec(0, 0, 0); b.angularVelocity = vec(0, 0, 0); }
+        });
+    }
+}
+
+// Montre la vitesse d'une voiture dans le compteur du même objet.
+class Speedometer extends Component {
     var car: VehicleController? = null;     // celle que l'on conduit
 
     override method update(seconds: double) {
-        if (input().wasPressed("Recommencer")) { world().loadScene("scenes/terrain.scene"); }
-    }
-
-    override method paint(hud: Hud) {
-        let speed = round(abs(car?.speed() ?? 0) * 3.6);
-        hud.box(hud.width - 156, hud.height - 76, 140, 60, 8, rgb(0, 0, 0, 130));
-        hud.text(hud.width - 142, hud.height - 66, "${speed}", 34, Color.White);
-        hud.text(hud.width - 66, hud.height - 52, "km/h", 16, Color.Gold);
+        entity().get<Counter>()?.set(abs(car?.speed() ?? 0) * 3.6);
+        if (input().wasPressed("Recommencer")) { world().restart(); }
     }
 }

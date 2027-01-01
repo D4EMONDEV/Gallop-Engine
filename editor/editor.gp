@@ -39,6 +39,7 @@ import runtime.aim;
 import runtime.kinds;
 import scene;
 import vehicle;
+import widgets;
 
 private let CHECK = 0.5;                    // tous les combien regarder si une source a changé, en secondes
 private let RESCUE = 20;                    // et mettre à l'abri ce qui n'est pas enregistré
@@ -153,7 +154,7 @@ class Editor {
 
     method note(text: string, isBad: bool) {
         notes.add(text, isBad);
-        if (isBad) { docks.show(Panel.Journal); }
+        if (isBad) { docks.show(Pane.Journal); }
     }
     method(string) journal() { return notes.text(); }
 
@@ -188,7 +189,7 @@ class Editor {
     method(bool) isSunChosen() { return doc.chosen.length == 0 && inspector.isSun; }
 
     // Montre ce composant de l'objet choisi dans les réglages.
-    method reveal(kind: string) { docks.show(Panel.Settings); inspector.reveal(kind); }
+    method reveal(kind: string) { docks.show(Pane.Settings); inspector.reveal(kind); }
 
     // Du dernier choisi jusqu'à celui-ci.
     method chooseTo(e: Entity) {
@@ -198,7 +199,7 @@ class Editor {
         for (let i in min(a, b)..max(a, b)) { if (!doc.chosen.contains(all[i])) { doc.chosen.push(all[i]); } }
     }
 
-    method rename() { let all = chosen(); if (all.length > 0) { docks.show(Panel.Things); things.rename(all.last()); } }
+    method rename() { let all = chosen(); if (all.length > 0) { docks.show(Pane.Things); things.rename(all.last()); } }
 
     // --- Changer la scène ---
 
@@ -292,8 +293,9 @@ class Editor {
 
     // Le menu des nouveaux objets.
     method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Objet modèle...", "Scène...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Voiture", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Élément d'écran...", "", "Objet modèle...", "Scène...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Voiture", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
+            if (names[i] == "Élément d'écran...") { askWidget(x, y, parent); return; }
             if (names[i] == "Objet modèle...") {
                 let all = files.filter(f => isTemplate(f));
                 if (all.length == 0) { note("Le projet n'a aucun objet modèle : un clic droit sur un objet de la scène en fait un", true); return; }
@@ -347,6 +349,72 @@ class Editor {
     }
 
     // Une voiture prête à rouler, que l'on habille ensuite : son corps, ce que l'on en voit, et quatre roues. Sa taille reste 1 : ses roues tourneraient de travers.
+    // Ce qui se pose à l'écran : dans le menu ou le panneau choisi, s'il y en a un.
+    method askWidget(x: double, y: double, parent: Entity?) {
+        let names = ["Menu de pause", "Écran d'accueil", "", "Texte", "Bouton", "Compteur", "Chronomètre", "Barre", "Image", "", "Panneau", "Groupe"];
+        ui.menu(x, y, 190, names, -1, i => change("Ajouter « ${names[i]} »", "", () => addWidget(names[i], parent)));
+    }
+
+    private method addWidget(name: string, parent: Entity?) {
+        // Un score se voit pendant le jeu : il n'entre pas de lui-même dans un menu.
+        let isScore = name is "Compteur" or "Chronomètre" or "Barre";
+        let near = screenHolder();
+        let home = parent ?? (if (isScore && near?.get<Menu>() != null) null else near);
+        // Un menu se pose sur tout l'écran, à moins qu'on ne le demande ailleurs.
+        let put = (name: string, to: Entity?, kind: string) => { let e = added(name, to, vec(1, 1, 1), [kind]); e.position = vec(0, 0, 0); return e; };
+        let button = (menu: Entity, text: string, action: ButtonAction) => {
+            let b = put(text, menu, "Button").get<Button>()!;
+            b.text = text;
+            b.action = action;
+            b.width = 300;
+            b.height = 56;
+            return b;
+        };
+        match (name) {
+            "Menu de pause", "Écran d'accueil" => {
+                let isHome = name == "Écran d'accueil";
+                let menu = put(name, parent, "Menu");
+                let m = menu.get<Menu>()!;
+                m.layout = Layout.Column;
+                m.gap = 14;
+                let title = put("Titre", menu, "Label").get<Label>()!;
+                title.text = if (isHome) this.name else "Pause";
+                title.size = if (isHome) 72 else 44;
+                if (isHome) {
+                    m.isOpen = true;
+                    m.control = "";
+                    m.pausesGame = false;
+                    m.radius = 0;
+                    m.color = rgb(18, 22, 30);
+                    button(menu, "Jouer", ButtonAction.LoadScene).scene = files.find(f => isScene(f) && f != doc.path) ?? "";
+                } else {
+                    m.width = 400;
+                    m.height = 340;
+                    button(menu, "Reprendre", ButtonAction.CloseMenu);
+                    button(menu, "Recommencer", ButtonAction.Restart);
+                }
+                button(menu, "Quitter", ButtonAction.Quit);
+                choose(menu, false);
+            }
+            "Texte" => { put("Texte", home, "Label"); }
+            "Bouton" => { let b = put("Bouton", home, "Button").get<Button>()!; b.width = 240; b.height = 56; }
+            "Compteur" => { let c = put("Score", home, "Counter").get<Counter>()!; c.prefix = "Score : "; if (home == null) { c.anchor = Anchor.TopLeft; c.x = 30; c.y = 24; } }
+            "Chronomètre" => { let t = put("Chronomètre", home, "Timer").get<Timer>()!; t.size = 44; if (home == null) { t.anchor = Anchor.Top; t.y = 20; } }
+            "Barre" => { let b = put("Barre", home, "ProgressBar").get<ProgressBar>()!; if (home == null) { b.anchor = Anchor.BottomLeft; b.x = 30; b.y = -30; } }
+            "Image" => { let p = put("Image", home, "Picture").get<Picture>()!; p.file = files.find(f => isImage(f)) ?? ""; }
+            "Panneau" => { let p = put("Panneau", home, "Panel").get<Panel>()!; p.width = 480; p.height = 320; }
+            else => { put("Groupe", home, "Widget"); }
+        }
+    }
+    // Celui qui recevra un nouvel élément : le panneau choisi, ou celui qui porte ce que l'on a choisi.
+    private method(Entity?) screenHolder() {
+        if (chosen().length == 0) { return null; }
+        let e = chosen().last();
+        let w = e.get<Widget>() ?? return null;
+        if (w is Panel || lookOf(e).sign == Sign.Screen) { return e; }
+        return if (let p = e.parent()) (if (p.get<Widget>() != null) p else null) else null;
+    }
+
     private method addCar(parent: Entity?) {
         let car = added("Voiture", parent, vec(1, 1, 1), ["RigidBody", "VehicleController"]);
         let b = car.get<RigidBody>()!;
@@ -555,13 +623,22 @@ class Editor {
     method askPart(a: Area, pick: (string) => void) {
         let own = guide.parts(false).map(k => k.name);
         let ours = guide.parts(true).map(k => k.name);
-        let all = own + (if (own.length > 0) [""] else []) + ours + ["", "Nouveau composant..."];
+        let flat = ours.filter(k => guide.isOf(k, "Widget"));
+        let all = own + (if (own.length > 0) [""] else []) + ours.filter(k => !flat.contains(k)) + [""] + flat + ["", "Nouveau composant..."];
         ui.menu(a.x, a.bottom() + 2, a.width, all.map(k => if (k == "" || k.endsWith("...")) k else titleOf(k)), -1, i => {
             if (all[i].endsWith("...")) { askNewPart(); } else { pick(all[i]); }
         });
     }
 
-    // Un fichier du projet : une image, un modèle ou un son.
+    // Une commande du jeu : « Sauter ». `isOptional` propose aussi de ne pas en avoir.
+    method chooseControl(a: Area, isOptional: bool, pick: (string) => void) {
+        var names = usualControls().keys();
+        try { names = readControls(folder + CONTROLS_FILE).keys(); } catch (e: EngineError) { note(e.message, true); }
+        let all = (if (isOptional) ["Aucune"] else []) + names;
+        ui.menu(a.x, a.bottom() + 2, a.width, all, -1, i => pick(if (isOptional && i == 0) "" else all[i]));
+    }
+
+    // Un fichier du projet : une image, un modèle, un son, une police ou une scène.
     method chooseFile(a: Area, sort: Sort, pick: (string) => void) {
         let all = filesOf(folder).filter(f => isOf(f, sort));
         if (all.length == 0) {
@@ -569,6 +646,8 @@ class Editor {
                 Picture => "Le projet n'a aucune image : dépose un .png ou un .jpg dans la fenêtre";
                 Model => "Le projet n'a aucun modèle : dépose un .glb, un .gltf ou un .obj dans la fenêtre";
                 Sound => "Le projet n'a aucun son : dépose un .ogg ou un .wav dans la fenêtre";
+                Font => "Le projet n'a aucune police : dépose un .ttf dans la fenêtre";
+                Scene => "Le projet n'a aucune scène : enregistre celle-ci";
             }, true);
             return;
         }
@@ -659,9 +738,10 @@ class Editor {
         meter.restart();
         wrong = "";
         faults.all = faults.all.filter(f => f.isAdvice);
-        stage.isGame = world.every<Camera>().length > 0;
+        // Un écran d'accueil se passe de caméra.
+        stage.isGame = world.every<Camera>().length > 0 || world.every<Widget>().length > 0;
         if (!stage.isGame) { note("Aucun objet n'a de caméra (Camera) : le jeu se voit par la caméra de l'éditeur", false); }
-        screen.hold(stage.isGame);
+        stage.isInHand = stage.isGame;
     }
 
     // Joue en le suivant pas à pas, qu'il y ait des points d'arrêt ou non.
@@ -679,6 +759,7 @@ class Editor {
         haltedPage = null;
         play = null;
         world = doc.world;
+        stage.isInHand = false;
         screen.hold(false);
         if (let d = before) { before = null; if (docs.contains(d)) { show(d); } }
         if (let p = beforeCode) { beforeCode = null; if (codes.pages.contains(p)) { codes.front = p; } }
@@ -689,7 +770,7 @@ class Editor {
     // Le jeu vient de s'arrêter dans son code.
     method halted() {
         let c = codes.tracker.current() ?? return;
-        docks.show(Panel.Steps);
+        docks.show(Pane.Steps);
         let wasInGame = codes.front == null;
         see(c);
         if (wasInGame) { haltedPage = codes.front; }
@@ -713,7 +794,7 @@ class Editor {
         let p = play ?? return;
         p.hold(t.state is Halted or Starting);
         if (haltedPage != null && t.isAway()) {
-            if (codes.front == haltedPage) { codes.front = null; screen.hold(stage.isGame); }
+            if (codes.front == haltedPage) { codes.front = null; stage.isInHand = stage.isGame; }
             haltedPage = null;
         }
     }
@@ -761,6 +842,7 @@ class Editor {
         let p = play ?? return;
         let isOver = !p.isRunning() || codes.tracker.isOver;
         p.read(0);
+        if (p.isOver && !isOver) { note("Le jeu s'est fermé, comme il l'a demandé.", false); stop(); return; }
         for (let s in p.said) { note(s, false); }
         p.said.clear();
         let said = p.complaints().join("\n");
@@ -774,7 +856,7 @@ class Editor {
         // La faute s'écrit un peu avant que le programme ne finisse : elle a pu arriver à l'image d'avant.
         let isWrong = clock() - wrongAt < 1;
         note(if (isWrong) "Le jeu s'est arrêté sur cette faute. La scène n'a pas changé." else "Le jeu s'est arrêté.", isWrong);
-        if (isWrong) { faults.all.pushAll(faultsIn(wrong)); docks.show(Panel.Faults); }
+        if (isWrong) { faults.all.pushAll(faultsIn(wrong)); docks.show(Pane.Faults); }
         stop();
     }
 
@@ -787,6 +869,7 @@ class Editor {
     method showCode(p: Page) {
         codes.front = p;
         p.isFocused = true;
+        stage.isInHand = false;
         screen.hold(false);
     }
 
@@ -952,7 +1035,7 @@ class Editor {
                 let said = readFile(folder + ".engine/build.txt") ?? "Le jeu ne se construit pas";
                 faults.all = faultsIn(said);
                 note(said, true);
-                if (faults.count() > 0) { docks.show(Panel.Faults); }
+                if (faults.count() > 0) { docks.show(Pane.Faults); }
                 return;
             }
             isBuilt = true;
@@ -1099,7 +1182,7 @@ class Editor {
         if (!screen.isHolding() && !ui.isWriting() && input.isDown(Key.Control) && input.wasPressed(Key.K)) { bar.find(this); return; }
         let isControl = input.isDown(Key.Control) && !input.isDown(Key.Alt);
         if (isControl && input.wasPressed(Key.S) && !ui.hasPopup()) { save(); return; }
-        if (isRunning() && stage.isGame && codes.front == null) { if (input.wasPressed(Key.Escape)) { if (screen.isHolding()) { screen.hold(false); } else { stop(); } } return; }
+        if (isRunning() && stage.isGame && codes.front == null) { if (input.wasPressed(Key.Escape)) { if (!stage.isInHand) { stop(); } else if (!play!.keepsEscape) { stage.isInHand = false; screen.hold(false); } } return; }
         if (ui.isWriting() || input.isMouseDown(MouseButton.Right)) { return; }
         if (isControl && input.wasPressed(Key.W)) { closeFront(); return; }
         if (codeInHand() != null) { return; }
@@ -1125,7 +1208,7 @@ class Editor {
     // Un fichier déposé dans la fenêtre rejoint le projet.
     private method drops() {
         for (let f in screen.dropped) {
-            let to = if (isImage(f)) "images/" else if (isModel(f)) "modeles/" else if (isSound(f)) "sons/" else "";
+            let to = if (isImage(f)) "images/" else if (isModel(f)) "modeles/" else if (isSound(f)) "sons/" else if (isFont(f)) "polices/" else "";
             if (to == "") { note("Je ne sais pas quoi faire de « ${f} »", true); continue; }
             createFolder(folder + to);
             let name = f.substring((f.lastIndexOf("/") ?? -1) + 1, f.length);

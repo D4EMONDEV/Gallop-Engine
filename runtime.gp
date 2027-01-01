@@ -11,6 +11,7 @@ import audio;
 import core;
 import native.vulkan;
 import platform.controls;
+import platform.input;
 import platform.screen;
 import render.front;
 import render.vulkan.device;
@@ -45,19 +46,23 @@ class Game {
     method rename(title: string) { screen.rename(title); }
     method quit() { screen.isOpen = false; }
 
-    // Joue jusqu'à ce que la fenêtre se ferme. Échap libère la souris, puis ferme ; un clic la reprend ; F11 remplit l'écran.
+    // Joue jusqu'à ce que la fenêtre se ferme, ou que le jeu le demande. Échap rend la souris, puis ferme, sauf si le jeu a un menu ; un clic la reprend ;
+    // F11 remplit l'écran. La souris se voit tant qu'il y a un bouton à cliquer.
     method run() {
-        screen.hold(true);
+        var isInHand = true;
         var last = clock();
-        while (screen.isOpen) {
+        draw();                             // les boutons ont leur place avant le premier clic
+        while (screen.isOpen && !world.isOver) {
             screen.read();
             let input = world.input;
-            if (input.wasPressed(Key.Escape)) { if (screen.isHolding()) { screen.hold(false); } else { quit(); } }
-            if (input.wasClicked(MouseButton.Left) && !screen.isHolding()) { screen.hold(true); }
+            if (input.wasPressed(Key.Escape) && !world.keepsEscape()) { if (isInHand && !world.freesMouse()) { isInHand = false; } else { quit(); } }
+            if (input.wasClicked(MouseButton.Left)) { isInHand = true; }
             if (input.wasPressed(Key.F11)) { screen.fill(!screen.isFilling()); }
             let now = clock();
             advance(world, min(now - last, LONGEST));
             last = now;
+            screen.hold(isInHand && !world.freesMouse());
+            screen.point(if (world.screens?.isOnButton() ?? false) Pointer.Hand else Pointer.Arrow);
             draw();
         }
         screen.hold(false);

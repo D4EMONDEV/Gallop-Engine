@@ -203,6 +203,23 @@ test "dix pièces prises d'un coup ne font pas dix fois plus de bruit" {
     check(r.mixer.count() == 3);
 }
 
+test "en pause, les sons du monde attendent, et la musique continue" {
+    let r = Room();
+    r.world.add("Cloche", vec(0, 0, -1)).add(AudioSource { file: "note.wav", isLooping: false });
+    r.world.playSound("note.wav");
+    r.wait(0.05);
+    check(r.mixer.count() == 2);
+    r.world.isPaused = true;
+    r.wait(0.5);
+    check(r.mixer.count() == 1);                        // la cloche, arrêtée au milieu
+    r.world.playSound("note.wav");                      // ce qui commence pendant la pause s'entend
+    r.wait(0.5);
+    check(r.mixer.count() == 1);
+    r.world.isPaused = false;
+    r.wait(0.5);
+    check(r.mixer.count() == 0);
+}
+
 // Un jeu entier, que l'on quitte au milieu d'un son. Sa fenêtre disparaît avant son monde : elle ne doit pas emporter les sons, que le monde rend ensuite.
 private method(int) leaveWhileItRings() {
     let folder = createTempFolder()!;

@@ -14,8 +14,9 @@ method(bool) isModel(f: string) { let l = f.toLower(); return l.endsWith(".glb")
 method(bool) isSound(f: string) { let l = f.toLower(); return l.endsWith(".wav") || l.endsWith(".ogg"); }
 method(bool) isCode(f: string) { return f.endsWith(".gp"); }
 // Ce qu'un réglage attend.
-enum Sort { Picture, Model, Sound }
-method(bool) isOf(f: string, s: Sort) { return match (s) { Picture => isImage(f); Model => isModel(f); Sound => isSound(f); }; }
+enum Sort { Picture, Model, Sound, Font, Scene }
+method(bool) isOf(f: string, s: Sort) { return match (s) { Picture => isImage(f); Model => isModel(f); Sound => isSound(f); Font => isFont(f); Scene => isScene(f); }; }
+method(bool) isFont(f: string) { return f.toLower().endsWith(".ttf"); }
 // Un texte que l'éditeur sait aussi montrer.
 method(bool) isPlainText(f: string) { return !isScene(f) && !isTemplate(f) && [".toml", ".md", ".txt", ".blocks", ".json", ".csv", ".glsl", ".vert", ".frag"].any(e => f.toLower().endsWith(e)); }
 

@@ -52,6 +52,10 @@ method(string[][string]) usualControls() {
     all["Accélérer"] = ["W", "Up", "Pad RT"];
     all["Freiner"] = ["S", "Down", "Pad LT"];
     all["Frein à main"] = ["Space", "Pad B"];
+    // Pour les menus : widgets.gp. On y choisit un bouton avec les commandes qui font avancer et tourner.
+    all["Pause"] = ["Escape", "P", "Pad Start"];
+    all["Valider"] = ["Return", "Space", "Pad A"];
+    all["Retour"] = ["Escape", "Backspace", "Pad B"];
     return all;
 }
 
