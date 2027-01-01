@@ -30,6 +30,21 @@ test "la première salle se joue" {
     });
 }
 
+test "la voiture de l'exemple se conduit au clavier" {
+    sample("conduite", r => {
+        r.ed.choose(r.named("Voiture"), false);
+        check(r.launch() && r.follow(20));
+        let from = r.ed.chosen()[0].worldPosition();
+        r.step(i => i.setKey(int('w'), 26, true, false));           // la touche en haut à gauche
+        check(r.until(() => r.ed.chosen()[0].worldPosition().z < from.z - 15));
+        check(abs(r.ed.chosen()[0].worldPosition().x - from.x) < 0.2);
+        // La caméra la suit.
+        r.ed.choose(r.named("Caméra"), false);
+        check(r.until(() => r.ed.chosen()[0].worldPosition().z < from.z - 15));
+        check(r.ed.isRunning() && r.journal() == "");
+    });
+}
+
 test "les sons des exemples se lisent tous" {
     for (let f in ["boite", "gagne", "lancer", "orgue"]) { check(readSound("samples/chamboule-tout/sons/${f}.ogg", true).strip(0)!.size > 1000); }
 }

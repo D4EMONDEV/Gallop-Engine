@@ -25,12 +25,12 @@ method(Spring) spring(often: double, damp: double, h: double) {
     return Spring { pull: w / a, mass: b / (1 + b), slack: 1 / (1 + b) };
 }
 
-// Ce qui tient deux masses ensemble autrement qu'en se touchant : une charnière, une corde.
+// Ce qui tient deux masses ensemble autrement qu'en se touchant : une suspension.
 abstract class Link {
     abstract method(Mass) first();
     abstract method(Mass) second();
     abstract method prepare(h: double);
-    abstract method warm();
+    abstract method warm(h: double);
     abstract method solve(h: double, isFirm: bool);
 }
 
@@ -48,7 +48,7 @@ class Solver {
         for (let i in 1..steps) {
             for (let m in masses) { if (m.isFree()) { fall(m, h, gravity); } }
             for (let c in contacts) { warm(c); }
-            for (let l in links) { l.warm(); }
+            for (let l in links) { l.warm(h); }
             for (let l in links) { l.solve(h, true); }
             for (let c in contacts) { hold(c, h, if (c.a.isFree() && c.b.isFree()) soft else firm, true); }
             for (let m in masses) {

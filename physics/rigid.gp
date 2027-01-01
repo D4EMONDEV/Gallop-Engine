@@ -11,7 +11,9 @@ import physics.piece;
 import physics.shapes;
 import physics.solver;
 import physics.tree;
+import physics.wheel;
 import scene;
+import vehicle;
 
 private let NEAR = 0.02;                    // on prépare un contact un peu avant que deux masses se touchent
 private let TOUCH = 0.005;                  // elles se touchent,
@@ -23,6 +25,7 @@ private let PATIENCE = 0.5;                 // au bout de ce temps
 private let STAY = 0.001;                   // deux masses qui ont bougé de moins que cela se touchent encore de la même façon
 private let SPOT = 0.04;                    // deux points plus proches que cela, d'un pas à l'autre, n'en font qu'un
 private let CRATE = 100.0;                  // ce que pèse un mètre cube, quand le jeu ne dit rien
+private let DEEP = 0.01;                    // ce qu'une masse très rapide peut entrer dans un mur, avant que le choc ne l'en fasse sortir
 private let LEAP = 1.0;                     // un objet que le jeu déplace de plus d'un mètre en un pas y saute, sans rien pousser
 
 // Un objet qui se touche, et tout ce qui en fait partie.
@@ -44,6 +47,7 @@ class Thing {
     var target: Vec3 = Vec3 { };            // où le jeu le mène, pendant ce pas
     var targetTurn: Turn = Turn { };
     var weight: double = 0;
+    var lowered: Vec3 = Vec3 { };           // de combien le jeu a décalé son centre de gravité
 }
 
 // Ce dont dépend la forme d'un morceau : s'il change, on le refait.
@@ -73,6 +77,9 @@ class Rigid implements Forces {
     private let solver: Solver = Solver { };
     private let found: Piece[] = [];
     private let facets: int[] = [];
+    private let body: Core = Core { };      // ce que l'on fait avancer : une masse très rapide,
+    private let probe: Core = Core { };     // une boule ou une gélule,
+    private let mover: Core = Core { };     // et l'un ou l'autre, là où il en est
     private let facet: Piece;               // le triangle d'un décor que l'on regarde
     private let walkers: Piece;             // une gélule d'essai
     private let events: Event[] = [];
@@ -83,7 +90,9 @@ class Rigid implements Forces {
     private var lastIsland: int = 0;
     private var owed: double = 0;
     private var age: int = 0;
-    let links: Link[] = [];
+    private let rollers: Roller[] = [];
+    private var idleWheels: WheelCollider[] = [];           // celles qui ne servent pas en ce moment
+    private let links: Link[] = [];         // ce qui tient des masses ensemble, à ce pas
     var searching: double = 0;              // ce qu'ont pris, en secondes, la recherche des chocs
     var solving: double = 0;                // et leur calcul
     var touches: int = 0;                   // combien de contacts
@@ -128,11 +137,40 @@ class Rigid implements Forces {
         things = all;
         thingOf = now;
         for (let t in all) { if (t.parts != t.next) { t.parts.clear(); t.parts.pushAll(t.next); build(t); } else { for (let i, p in t.parts) { if (lookOf(p).shape != t.looks[i].shape) { build(t); break; } } } }
+        findWheels(world);
     }
+
+    // Les roues, et la voiture de chacune.
+    private method findWheels(world: World) {
+        let before = rollers.copy();
+        rollers.clear();
+        idleWheels = [];
+        for (let w in world.group<WheelCollider>()) {
+            let t = if (w.isPlaying()) carOf(w) else null;
+            if (t == null) { idleWheels.push(w); continue; }
+            let known = before.find(r => r.wheel == w && r.whole == t);
+            if (known != null) { rollers.push(known); continue; }
+            for (let r in before) { if (r.wheel == w) { r.release(); } }
+            let r = Roller { wheel: w, whole: t };
+            r.settle(files);
+            rollers.push(r);
+            wake(t.mass);
+        }
+        for (let r in before) { if (idleWheels.contains(r.wheel)) { r.release(); } }
+        for (let r in rollers) { r.count = rollers.filter(o => o.whole == r.whole).length; }
+    }
+    private method(Thing?) carOf(w: WheelCollider) {
+        var e = w.entity().parent();
+        while (e != null) { if (let t = thingOf[e]) { if (t.body != null) { return t; } } e = e.parent(); }
+        return null;
+    }
+    method(Roller?) rollerOf(w: WheelCollider) { return rollers.find(r => r.wheel == w); }
 
     // Un composant que l'on vient d'éteindre ou de rallumer ne change pas le nombre d'objets.
     private method(bool) hasStirred() {
         for (let p in idle) { if (p.isPlaying()) { return true; } }
+        for (let w in idleWheels) { if (w.isPlaying() && carOf(w) != null) { return true; } }
+        for (let r in rollers) { if (!r.wheel.isPlaying()) { return true; } }
         for (let t in things) { for (let p in t.parts) { if (!p.isPlaying()) { return true; } } }
         return false;
     }
@@ -157,6 +195,7 @@ class Rigid implements Forces {
 
     private method forget(p: Piece) {
         for (let q in pairs) { if (q.a == p || q.b == p) { part(q); } }
+        for (let r in rollers) { if (r.ground == p) { r.ground = null; wake(r.whole.mass); } }
         pairs = pairs.filter(q => q.a != p && q.b != p);
         if (p.node >= 0) { treeOf(p).remove(p.node); p.node = -1; }
     }
@@ -216,7 +255,8 @@ class Rigid implements Forces {
         let w = Heft { };
         for (let p in pieces) { if (!p.isGhost) { if (let h = p.hull) { w.add(h); } else { w.add(p.ends[0], p.ends.last(), p.radius); } } }
         let m = t.mass;
-        t.center = w.middle();
+        t.lowered = b.centerOfMass;
+        t.center = w.middle().plus(t.worldTurn.back().apply(t.entity.pose().way(b.centerOfMass)));
         for (let i, p in pieces) {
             let shift = (q: Vec3) => q.minus(t.center);
             let moved = if (let h = p.hull) hullPiece(m, p.part, Hull(h.mould, h.points.map(shift)), if (p.sort == Sort.Box) p.half else null, p.radius)
@@ -275,7 +315,7 @@ class Rigid implements Forces {
             m.gravity = b.gravityScale;
             m.drag = b.drag;
             for (let p in m.pieces) { if (p.part is Collider(s)) { p.grip = s.friction; p.bounce = s.bounce; } }
-            if (b.mass > 0 && b.mass != t.weight) { build(t); }
+            if (b.mass > 0 && b.mass != t.weight || b.centerOfMass != t.lowered) { build(t); }
             if (isMoved) {
                 readPose(t);
                 m.turn = t.worldTurn;
@@ -521,10 +561,18 @@ class Rigid implements Forces {
             for (let p in m.pieces) { track(p, ahead); }
         }
 
+        for (let r in rollers) { if (r.hasToWake()) { wake(r.whole.mass); } }
+
         // Ce qui s'est éveillé peut en éveiller d'autres.
         var hasWoken = true;
         while (hasWoken) {
             hasWoken = false;
+            for (let r in rollers) {
+                if (r.age == age || r.whole.mass.isAsleep || !r.whole.mass.isFree()) { continue; }
+                r.age = age;
+                r.seek(this, time);
+                if (let g = r.ground) { if (g.mass.isFree() && g.mass.isAsleep) { wake(g.mass); } }
+            }
             for (let q in pairs) {
                 if (q.age == age || !q.isAwake()) { continue; }
                 let wasTouching = q.isTouching;
@@ -549,6 +597,8 @@ class Rigid implements Forces {
             if (!ma.isFree() && !mb.isFree() || ma.isAsleep || mb.isAsleep) { continue; }
             for (let c in q.contacts) { held.push(c); }
         }
+        links.clear();
+        for (let r in rollers) { if (r.age == age) { links.push(r); } }
         let middle = clock();
         solver.solve(moving, held, links, time, world.gravity);
         searching += middle - start;
@@ -559,6 +609,7 @@ class Rigid implements Forces {
             let m = t.mass;
             if (m.isMoving) { arrive(t); } else if (m.isFree() && !m.isAsleep) { land(t, time); }
         }
+        for (let r in rollers) { if (r.age == age) { r.show(time); } }
         rest(moving, time);
         tellAll(world);
     }
@@ -579,18 +630,38 @@ class Rigid implements Forces {
     private method land(t: Thing, seconds: double) {
         let m = t.mass;
         let way = vec(m.dx, m.dy, m.dz);
-        let far = way.length();
-        var part = 1.0;
-        if (far > 0.5 * m.thin) {
-            // Assez vite pour traverser un mur : on regarde ce qu'elle rencontre en chemin.
-            if (let c = sweep([m.place], 0.5 * m.thin, way.times(1 / far), far, m, true)) { part = min(1, c.far / far); }
-        }
-        m.place = m.place.plus(way.times(part));
+        // Assez vite pour traverser un mur : on regarde ce qu'elle rencontre en chemin.
+        m.place = m.place.plus(if (way.length() > 0.5 * m.thin) flown(m, way) else way);
         let turn = vec(m.ax, m.ay, m.az);
         let angle = turn.length();
         if (angle > 1e-12) { m.turn = m.turn.then(turnAround(turn, degrees(angle))).unit(); m.aim(); }
         for (let p in m.pieces) { p.settle(); }
         write(t);
+    }
+
+    // De combien une masse avance vraiment : ce que rien ne pousse l'arrête, et elle glisse le long.
+    private method(Vec3) flown(m: Mass, wanted: Vec3) {
+        var done = Vec3 { };
+        var left = wanted;
+        for (let turn in 1..4) {
+            let far = left.length();
+            if (far < 1e-6) { break; }
+            let way = left.times(1 / far);
+            var limit = far;
+            var side = Vec3 { };
+            for (let p in m.pieces) {
+                if (p.isGhost) { continue; }
+                let isRound = p.hull == null;                       // une boule ou une gélule rentre par son rayon
+                p.core(if (isRound) 0 else DEEP, body);
+                if (let c = cast(body, done, if (isRound) p.radius - DEEP else 0, way, limit, m, true)) { limit = c.far; side = c.side; }
+            }
+            done = done.plus(way.times(limit));
+            if (limit == far) { break; }
+            left = left.times(1 - limit / far);
+            left = left.minus(side.times(min(0, left.dot(side))));
+            if (left.dot(wanted) <= 0) { break; }                    // un coin
+        }
+        return done;
     }
 
     private method write(t: Thing) {
@@ -626,7 +697,10 @@ class Rigid implements Forces {
             if (a.isFree() && b.isFree()) { join(a, b); }
             else if (a.isMoving) { b.isCrowded = true; } else if (b.isMoving) { a.isCrowded = true; }
         }
-        for (let l in links) { if (l.first().isFree() && l.second().isFree()) { join(l.first(), l.second()); } }
+        for (let l in links) {
+            if (l.first().isFree() && l.second().isFree()) { join(l.first(), l.second()); }
+            else if (l.first().isMoving) { l.second().isCrowded = true; }
+        }
         for (let m in moving) {
             if (!m.isFree()) { continue; }
             let speed = m.vx * m.vx + m.vy * m.vy + m.vz * m.vz + (m.wx * m.wx + m.wy * m.wy + m.wz * m.wz) * m.wide * m.wide;
@@ -698,8 +772,15 @@ class Rigid implements Forces {
     // Ce que rencontre une boule (un seul point) ou une gélule (deux) qui avance dans cette direction, de longueur 1. Elle ignore cette masse, et les zones ;
     // `isHard` : ne s'arrête que sur ce que rien ne pousse.
     method(Cast?) sweep(ends: Vec3[], radius: double, way: Vec3, far: double, me: Mass?, isHard: bool) {
-        let middle = ends[0].plus(ends.last()).times(0.5);
-        let wide = radius + ends[0].distance(ends.last()) / 2;
+        probe.points = ends;
+        return cast(probe, Vec3 { }, radius, way, far, me, isHard);
+    }
+
+    // De même pour n'importe quel solide sans creux, décalé de `by` et gonflé de `radius`.
+    method(Cast?) cast(solid: Core, by: Vec3, radius: double, way: Vec3, far: double, me: Mass?, isHard: bool) {
+        let box = solid.box();
+        let middle = box.middle().plus(by);
+        let wide = radius + box.size().length() / 2;
         found.clear();
         still.along(middle, way, far, wide, found);
         lively.along(middle, way, far, wide, found);
@@ -716,23 +797,21 @@ class Rigid implements Forces {
                 for (let t in facets) {
                     for (let k in 0..2) { facet.points[k] = m.corners[t * 3 + k]; }
                     facet.core(0, clash.coreA);
-                    if (let c = advance(p, 0, ends, radius, way, limit)) { best = c; limit = c.far; }
+                    if (let c = advance(p, 0, solid, by, radius, way, limit)) { best = c; limit = c.far; }
                 }
                 continue;
             }
             p.core(0, clash.coreA);
-            if (let c = advance(p, rim(p), ends, radius, way, limit)) { best = c; limit = c.far; }
+            if (let c = advance(p, rim(p), solid, by, radius, way, limit)) { best = c; limit = c.far; }
         }
         return best;
     }
 
     // Avance d'autant que l'écart avec clash.coreA le permet, jusqu'à toucher.
-    private method(Cast?) advance(p: Piece, reach: double, ends: Vec3[], radius: double, way: Vec3, far: double) {
+    private method(Cast?) advance(p: Piece, reach: double, solid: Core, by: Vec3, radius: double, way: Vec3, far: double) {
         var t = 0.0;
         var last: Cast? = null;
-        let mover = clash.coreB;
-        mover.isRound = false;
-        mover.points = ends.copy();
+        mover.copy(solid, by);
         for (let turn in 1..32) {
             let g = clash.near.between(clash.coreA, mover);
             if (g.far == 0) { return last; }                        // au départ, il est déjà dedans : on en sort librement ; sinon, il vient d'y arriver
@@ -744,7 +823,7 @@ class Rigid implements Forces {
             t += gap / speed;
             if (t > far) { return null; }
             last = Cast { far: t, side: side, place: g.a.plus(side.times(reach)), piece: p };
-            for (let i, e in ends) { mover.points[i] = e.plus(way.times(t)); }
+            mover.copy(solid, by.plus(way.times(t)));
         }
         return null;
     }

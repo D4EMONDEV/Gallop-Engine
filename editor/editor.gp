@@ -30,6 +30,7 @@ import editor.steps;
 import editor.things;
 import links;
 import maths.space;
+import physics;
 import platform.controls;
 import platform.screen;
 import platform.system;
@@ -37,6 +38,7 @@ import platform.wire;
 import runtime.aim;
 import runtime.kinds;
 import scene;
+import vehicle;
 
 private let CHECK = 0.5;                    // tous les combien regarder si une source a changé, en secondes
 private let RESCUE = 20;                    // et mettre à l'abri ce qui n'est pas enregistré
@@ -290,7 +292,7 @@ class Editor {
 
     // Le menu des nouveaux objets.
     method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Objet modèle...", "Scène...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Objet modèle...", "Scène...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Voiture", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
             if (names[i] == "Objet modèle...") {
                 let all = files.filter(f => isTemplate(f));
@@ -336,11 +338,41 @@ class Editor {
                         e.position.y += 0.9;
                         e.get<Camera>()!.height = 0.7;
                     }
+                    "Voiture" => addCar(parent);
                     "Caméra" => { let e = added("Caméra", parent, vec(1, 1, 1), ["Camera"]); if (parent == null) { e.poseAs(posed(stage.camera.position, vec(stage.camera.pitch, stage.camera.yaw, 0), vec(1, 1, 1))); } }
                     else => { added("Objet", parent, vec(1, 1, 1), []); }
                 }
             });
         });
+    }
+
+    // Une voiture prête à rouler, que l'on habille ensuite : son corps, ce que l'on en voit, et quatre roues. Sa taille reste 1 : ses roues tourneraient de travers.
+    private method addCar(parent: Entity?) {
+        let car = added("Voiture", parent, vec(1, 1, 1), ["RigidBody", "VehicleController"]);
+        let b = car.get<RigidBody>()!;
+        b.shape = ColliderShape.Box;
+        b.size = vec(1.8, 0.5, 4);
+        b.center = vec(0, 0.55, 0);
+        b.mass = 1200;
+        b.centerOfMass = vec(0, -0.25, 0);
+        let piece = (name: string, at: Vec3, size: Vec3, kinds: string[], color: Color) => {
+            let e = added(name, car, size, kinds);
+            e.position = at;
+            e.get<Shape>()!.color = color;
+            return e;
+        };
+        piece("Carrosserie", vec(0, 0.55, 0), vec(1.8, 0.5, 4), ["Shape"], rgb(214, 60, 48)).get<Shape>()!.material = Material.Polished;
+        piece("Habitacle", vec(0, 1, 0.25), vec(1.5, 0.45, 1.9), ["Shape", "Collider"], rgb(40, 44, 52)).get<Shape>()!.material = Material.Polished;
+        for (let isFront in [true, false]) {
+            for (let isLeft in [true, false]) {
+                let name = "Roue ${if (isFront) "avant" else "arrière"} ${if (isLeft) "gauche" else "droite"}";
+                let e = piece(name, vec(if (isLeft) -0.85 else 0.85, 0.35, if (isFront) -1.3 else 1.3), vec(0.7, 0.25, 0.7), ["Shape", "WheelCollider"], rgb(30, 30, 32));
+                e.rotation = vec(0, 0, 90);
+                e.get<Shape>()!.form = Form.Cylinder;
+                e.get<WheelCollider>()!.isSteering = isFront;
+            }
+        }
+        choose(car, false);
     }
 
     // `at` : où dans le monde ; null, devant la caméra.

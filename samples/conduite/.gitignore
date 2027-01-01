@@ -1,0 +1,6 @@
+/conduite
+/main
+/*.exe
+/packages/
+/.engine/
+/captures/

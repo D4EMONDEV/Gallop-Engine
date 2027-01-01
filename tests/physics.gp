@@ -178,6 +178,36 @@ test "rien ne traverse un mur, même très vite" {
     }
 }
 
+test "un ballon très rapide rebondit dans une pièce sans entrer dans ses murs" {
+    for (let speed in [30.0, 60.0, 120.0]) {
+        for (let side in 0..5) {
+            let w = ground();
+            w.gravity = 0;
+            for (let axis in 0..2) {
+                for (let way in [-1.0, 1.0]) {
+                    let wall = w.add("Mur", vec(0, 10, 0).plus(along(axis, way * 5.02)));
+                    wall.scale = vec(11, 11, 11).plus(along(axis, -10.96));
+                    wall.add(Collider { bounce: 1, friction: 0 });
+                }
+            }
+            let ball = formed(w, Form.Sphere, vec(0, 10, 0), vec(1, 1, 1));
+            let b = ball.get<RigidBody>()!;
+            b.bounce = 1;
+            b.drag = 0;
+            b.friction = 0;
+            b.velocity = vec(cos(side * 1.1), 0.3 + side * 0.2, sin(side * 1.1)).unit().times(speed);
+            var deep = 0.0;
+            for (let i in 1..120) {
+                w.update(1.0 / 60);
+                let p = ball.position.minus(vec(0, 10, 0));
+                deep = max(deep, max(abs(p.x), max(abs(p.y), abs(p.z))) - 4.5);
+            }
+            check(deep < 0.05);
+            check(isNear(b.velocity.length(), speed, speed * 0.05));
+        }
+    }
+}
+
 test "un personnage tombe et se pousse sans jamais basculer" {
     let w = ground();
     let e = formed(w, Form.Cylinder, vec(0, 2, 0), vec(0.6, 1.8, 0.6));

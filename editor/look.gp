@@ -38,7 +38,7 @@ enum Face {
 enum Sign {
     Cube, Sun, Sky, Lamp, Spot, Camera, Player, Folder, File, Scene, Eye, Search, Plus, Close, Arrow, Move, Turn, Size, Globe, Magnet, Grid, Play, Pause, Stop,
     Code, Picture, Check, Down, Right, Fine, Warning, Wrong, Dots, Shape, Solid, Broom, Axes, Sound, Model, Undo, Redo, Empty,
-    Ball, Tube, Cone, Plane, Template, List, Up, Letters, Next, Into, Out, Fall, Zone, Pad
+    Ball, Tube, Cone, Plane, Template, List, Up, Letters, Next, Into, Out, Fall, Zone, Pad, Wheel, Steer
 
     method(string) path() {
         return match (this) {
@@ -47,6 +47,8 @@ enum Sign {
             Sky => "O9 9 3 M9 3.5 L9 4.5 M3.5 9 L4.5 9 M5 5 L5.8 5.8 M13 5 L12.3 5.8 M8 19 L17 19 L19 18 L20 16 L19 14 L17 13.2 L15.5 11.5 L13 11 L11 12 L10 14 L8 14.4 L6.6 16 L6.8 18 Z";
             Lamp => "M9 18 L15 18 M10 21 L14 21 M8.6 15 L7 12.6 L6.4 10 L7.2 7 L9.3 4.8 L12 4 L14.7 4.8 L16.8 7 L17.6 10 L17 12.6 L15.4 15 Z";
             Spot => "M9 3 L15 3 L16.5 9 L7.5 9 Z M7 12 L4 20 M12 12 L12 21 M17 12 L20 20";
+            Wheel => "O12 12 8.5 O12 12 3.2 M12 3.5 L12 8.8 M12 15.2 L12 20.5 M3.5 12 L8.8 12 M15.2 12 L20.5 12";
+            Steer => "O12 12 8.5 O12 12 2.2 M12 14.2 L12 20.5 M3.9 10 L10 11.3 M20.1 10 L14 11.3";
             Camera => "M3 7 L15 7 L15 17 L3 17 Z M15 11 L21 7.5 L21 16.5 L15 13";
             Player => "O12 5 2.4 M12 8 L12 14 M6.5 10 L17.5 10 M12 14 L8.5 21 M12 14 L15.5 21";
             Folder => "M3 6 L9.5 6 L11.5 8.5 L21 8.5 L21 19 L3 19 Z";

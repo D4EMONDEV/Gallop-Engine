@@ -1,8 +1,10 @@
-// Les traits du contour de ce qui se touche : un solide, un corps, une zone, un marcheur.
+// Les traits du contour de ce qui se touche : un solide, un corps, une zone, un marcheur, une roue.
 import asset.files;
 import maths.space;
 import physics;
+import physics.wheel;
 import scene;
+import vehicle;
 
 // Donne chacun de ses traits à `line`, dans le monde. Rien pour un décor de triangles immobile : son contour est ce que l'on voit déjà.
 method contourOf(p: Touchable, files: Files, line: (Vec3, Vec3) => void) {
@@ -56,6 +58,23 @@ method contourOf(p: Touchable, files: Files, line: (Vec3, Vec3) => void) {
             }
         }
     }
+}
+
+// D'une roue : son tour, et de combien elle peut monter et descendre.
+method contourOf(w: WheelCollider, files: Files, line: (Vec3, Vec3) => void) {
+    var car = w.entity();
+    while (car.get<RigidBody>() == null) { car = car.parent() ?? break; }
+    let pose = car.pose();
+    let up = pose.up.unit();
+    let ahead = pose.back.unit().times(-1);
+    let across = pose.right.unit().times(0.06);
+    let at = w.entity().worldPosition();
+    let r = radiusOf(w, up, files);
+    loop(at, ahead.times(r), up.times(r), line);
+    let top = at.plus(up.times(w.suspensionDistance));
+    let low = at.minus(up.times(min(w.suspensionDistance, w.sag())));
+    line(low, top);
+    for (let p in [low, top]) { line(p.minus(across), p.plus(across)); line(p.minus(ahead.times(0.06)), p.plus(ahead.times(0.06))); }
 }
 
 private let TURNS = 24;

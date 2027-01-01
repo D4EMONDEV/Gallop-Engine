@@ -2,7 +2,8 @@
 
 private let ORDER = ["core", "platform", "animation", "asset", "render", "ui", "scene", "physics", "audio", "engine", "runtime", "editor", "main"];
 // template.gp, links.gp, signals.gp et scene.gp ne vont pas les uns sans les autres : une scène contient des modèles et des signaux, et un modèle est un bout de scène.
-private method(int?) rankOf(module: string) { return ORDER.indexOf(if (module is "template" or "links" or "signals") "scene" else module); }
+// De même, les roues de vehicle.gp sont calculées par physics.
+private method(int?) rankOf(module: string) { return ORDER.indexOf(if (module is "template" or "links" or "signals") "scene" else if (module == "vehicle") "physics" else module); }
 private let ASIDE = ["packages", "samples", "tests", "benchmarks"];
 
 private method(string) start(path: string, mark: string) { return path.substring(0, path.indexOf(mark) ?? path.length); }

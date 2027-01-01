@@ -37,6 +37,19 @@ private method signals() {
     });
 }
 
+// Une voiture lancée vers le tremplin de l'exemple « conduite ».
+private method drive() {
+    sample("conduite", r => {
+        r.ed.choose(r.named("Voiture"), false);
+        r.launch();
+        r.step(i => i.setKey(int('w'), 26, true, false));
+        wait(r, () => r.ed.chosen()[0].worldPosition().z < 14, "la voiture n'avance pas");
+        r.step(i => i.setKey(int('d'), 7, true, false));
+        r.follow(22);
+        save(r, "voiture");
+    });
+}
+
 private method fault() {
     sample("premiere-salle", r => {
         writeFile(r.folder + "/distances.gp", "import engine;\n\nmethod(double) between(a: Entity, b: Entity) { return a.worldPosition().distance(b.worldPosition()); }\n");
@@ -69,6 +82,7 @@ private method steps() {
 method main() {
     stand();
     signals();
+    drive();
     fault();
     steps();
 }

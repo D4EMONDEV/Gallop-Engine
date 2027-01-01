@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 24 400 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 25 300 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 Depuis le 1er janvier 2027, le but est plus précis : **un vrai moteur de jeu, capable comme Unity et Godot**, et qui éprouve Gallop. Chaque bug et chaque manque du langage trouvé ici est noté dans [journal-gallop.md](journal-gallop.md).
@@ -19,7 +19,7 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
 | `ui` | les écrans d'un jeu : textes, boutons, barres | `ui` | textes et rectangles |
 | `scene`, `template`, `signals`, `links` | le monde, les objets, les composants, les scènes enregistrées, les modèles, ce qui relie les objets | `scene`, `serialization` | fait ; l'écriture des fichiers est dans le paquet `blocks` |
-| `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, sans les articulations |
+| `physics`, `vehicle` | chocs, corps, articulations, voitures, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, avec les voitures, sans les articulations |
 | `audio` | ce que l'on entend, et d'où | `audio` | fait, sans échos |
 | `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
 | `runtime` | la boucle d'un jeu, sa construction | `runtime` | fait |
@@ -40,7 +40,7 @@ Choisi le 1er janvier 2027, dans l'esprit de Rocket League. Sa première version
 | 1 | **Nos propres fichiers.** Fait le 1er janvier 2027. Les scènes, les modèles et les commandes ne sont plus en JSON, mais dans un texte court fait de blocs. Le paquet `blocks` les lit et les écrit ; il sert aussi aux sauvegardes d'un jeu | un stade se relit, se corrige à la main et se compare dans git |
 | 2 | **Les noms connus.** Fait le 1er janvier 2027. `position`, `rotation`, `scale`, `Collider`, `RigidBody`, `Trigger`, `Camera`, `Light`, `Model`, `AudioSource`, `CharacterController`, `instantiate`, `raycast`, `loadScene` | qui vient de Unity ou de Godot s'y retrouve |
 | 3 | **Des signaux**, que l'on branche dans l'éditeur ; un composant qui en désigne un autre ; une scène dans une scène. Fait le 1er janvier 2027 | le but prévient le score, qui prévient l'écran et les sons |
-| 4 | **Une physique de voiture** : roues et suspensions, rebonds et adhérence, un ballon rapide qui ne traverse jamais un mur, et les articulations qui manquaient | c'est le jeu |
+| 4 | **Une physique de voiture** : roues et suspensions, rebonds et adhérence, un ballon rapide qui ne traverse jamais un mur. Fait le 1er janvier 2027, avec l'exemple `samples/conduite`. **Restent les articulations** : une charnière, une corde. Et à régler dans le jeu : une voiture qui monte sur un mur courbe y perd beaucoup de vitesse | c'est le jeu |
 | 5 | **Les écrans** : menus, boutons, compteurs, qui se posent dans l'éditeur | le chronomètre, le score, la pause |
 | 6 | **Les particules**, le mélange des mouvements, les sons qui changent de hauteur | le turbo, le moteur, l'explosion d'un but |
 | 7 | **Les réglages du projet**, dans une fenêtre de l'éditeur et un fichier `projet.blocks` : le nom, l'icône et la version du jeu ; la scène de départ ; la taille de la fenêtre et le plein écran ; le nombre d'images par seconde et la synchronisation verticale ; le lissage des bords (aucun, FXAA, TAA), les ombres, le halo ; le pas de la physique et la pesanteur ; le volume ; les langues | aujourd'hui, la scène de départ est écrite dans `main.gp`, et le reste n'est pas réglable |

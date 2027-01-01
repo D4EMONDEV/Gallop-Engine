@@ -1,0 +1,351 @@
+scene 1
+
+sky {
+    sunHeight = 32
+    sunTurn = 215
+    ambient = 0.5
+}
+
+entity 1 "Sol" {
+    position = 0, -0.5, 0
+    scale = 160, 1, 160
+
+    Shape {
+        color = #6E7A6A
+        roughness = 0.9
+        hasGrid = true
+    }
+    Collider { }
+}
+
+entity 2 "Mur nord" {
+    position = 0, 3, -80.5
+    scale = 162, 6, 1
+
+    Shape {
+        color = #B8BEC6
+        roughness = 0.7
+    }
+    Collider { bounce = 0.6 }
+}
+
+entity 3 "Mur sud" {
+    position = 0, 3, 80.5
+    scale = 162, 6, 1
+
+    Shape {
+        color = #B8BEC6
+        roughness = 0.7
+    }
+    Collider { bounce = 0.6 }
+}
+
+entity 4 "Mur est" {
+    position = 80.5, 3, 0
+    scale = 1, 6, 160
+
+    Shape {
+        color = #B8BEC6
+        roughness = 0.7
+    }
+    Collider { bounce = 0.6 }
+}
+
+entity 5 "Mur ouest" {
+    position = -80.5, 3, 0
+    scale = 1, 6, 160
+
+    Shape {
+        color = #B8BEC6
+        roughness = 0.7
+    }
+    Collider { bounce = 0.6 }
+}
+
+entity 6 "Tremplin" {
+    position = 0, 1.0518, 14.0895
+    rotation = 12, 0, 0
+    scale = 8, 0.4, 12
+
+    Shape {
+        color = #D8893A
+        roughness = 0.7
+    }
+    Collider { }
+}
+
+entity 7 "Montée du pont" {
+    position = 28, 1.3659, 31.102
+    rotation = 10, 0, 0
+    scale = 7, 0.4, 18
+
+    Shape {
+        color = #4E7FB0
+        roughness = 0.7
+    }
+    Collider { }
+}
+
+entity 8 "Pont" {
+    position = 28, 2.9257, 10.2735
+    scale = 7, 0.4, 24
+
+    Shape {
+        color = #4E7FB0
+        roughness = 0.7
+    }
+    Collider { }
+}
+
+entity 9 "Descente du pont" {
+    position = 28, 1.3659, -10.5551
+    rotation = -10, 0, 0
+    scale = 7, 0.4, 18
+
+    Shape {
+        color = #4E7FB0
+        roughness = 0.7
+    }
+    Collider { }
+}
+
+entity 10 "Bosse" {
+    position = -28, -0.4, 30
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 11 "Bosse" {
+    position = -28, -0.4, 26
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 12 "Bosse" {
+    position = -28, -0.4, 22
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 13 "Bosse" {
+    position = -28, -0.4, 18
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 14 "Bosse" {
+    position = -28, -0.4, 14
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 15 "Bosse" {
+    position = -28, -0.4, 10
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 16 "Bosse" {
+    position = -28, -0.4, 6
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 17 "Bosse" {
+    position = -28, -0.4, 2
+    rotation = 0, 0, 90
+    scale = 1, 8, 1
+
+    Shape {
+        form = Cylinder
+        color = #C7B34A
+        roughness = 0.8
+    }
+    Collider { }
+}
+
+entity 18 "Caisse" {
+    position = -1.65, 0.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 19 "Caisse" {
+    position = -0.55, 0.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 20 "Caisse" {
+    position = 0.55, 0.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 21 "Caisse" {
+    position = 1.65, 0.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 22 "Caisse" {
+    position = -1.1, 1.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 23 "Caisse" {
+    position = 0, 1.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 24 "Caisse" {
+    position = 1.1, 1.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 25 "Caisse" {
+    position = -0.55, 2.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 26 "Caisse" {
+    position = 0.55, 2.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 27 "Caisse" {
+    position = 0, 3.5, -55
+
+    Shape {
+        color = #C48C54
+        roughness = 0.8
+    }
+    RigidBody { mass = 20 }
+}
+
+entity 28 "Ballon" {
+    position = -12, 1.5, 30
+    scale = 3, 3, 3
+
+    Shape {
+        form = Sphere
+        color = #F2F2F2
+        material = Polished
+    }
+
+    RigidBody {
+        friction = 0.4
+        bounce = 0.75
+        mass = 40
+    }
+}
+
+copy 29 "objets/voiture.prefab" {
+    name = Voiture
+    position = 0, 0, 55
+    ids = "2:50 3:51 4:52 5:53 6:54 7:55"
+}
+
+entity 49 "Caméra" {
+    position = 0, 2.6, 62
+
+    Camera { }
+
+    Follow {
+        car { entity = 29 }
+    }
+
+    Dashboard {
+        car { entity = 29 }
+    }
+}

@@ -14,6 +14,7 @@ import runtime.aim;
 import runtime.link;
 import runtime.view;
 import scene;
+import vehicle;
 
 enum Tool { Pick, Move, Turn, Size }
 
@@ -326,6 +327,9 @@ class Stage {
         if (let l = e.get<Light>()) { glow(ui, e, l, color); }
         if (let s = e.get<AudioSource>()) { if (s.range > 0) { globe(ui, e.worldPosition(), s.range, Ink.Violet.color()); } }
         for (let p in e.all()) { if (p is Touchable(t)) { contourOf(t, view.files, (a, b) => edge(ui, a, b, 1.3, (if (t is Trigger) Ink.Sky else Ink.Good).color())); } }
+        let wheels = if (let v = e.get<VehicleController>()) v.wheels() else [];
+        if (let w = e.get<WheelCollider>()) { wheels.push(w); }
+        for (let w in wheels) { contourOf(w, view.files, (a, b) => edge(ui, a, b, 1.3, Ink.Good.color())); }
         let pose = e.pose();
         var low = vec(-0.5, -0.5, -0.5);
         var high = vec(0.5, 0.5, 0.5);

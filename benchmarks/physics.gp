@@ -7,6 +7,7 @@ import physics.rigid;
 import platform.input;
 import runtime.kinds;
 import scene;
+import vehicle;
 
 method(World) ground() {
     let w = newWorld(Input { });
@@ -57,6 +58,17 @@ method heap(n: int, forms: Form[], seconds: double) {
         println("    par pas : chercher les chocs ${short(r.searching / steps)} ms, les résoudre ${short(r.solving / steps)} ms ; à la fin, ${r.touches} contacts et ${r.things.filter(t => t.mass.isFree() && !t.mass.isAsleep).length} objets éveillés");
     }
 }
+// Autant de voitures qui accélèrent et tournent.
+method race(n: int) {
+    let w = ground();
+    for (let i in 0..<n) {
+        let e = w.add("Voiture", vec((i % 10) * 8 - 40, 0, i / 10 * 12 - 60));
+        e.add(RigidBody { shape: ColliderShape.Box, size: vec(1.8, 0.5, 4), center: vec(0, 0.55, 0), mass: 1200, centerOfMass: vec(0, -0.2, 0) });
+        e.add(VehicleController { usesInput: false, throttle: 1, steering: 0.3 });
+        for (let z in [-1.3, 1.3]) { for (let x in [-0.8, 0.8]) { e.addChild("Roue", vec(x, 0.35, z)).add(WheelCollider { isSteering: z < 0 }); } }
+    }
+    measure(if (n == 1) "une voiture" else "${n} voitures", w, 5);
+}
 private method(double) short(seconds: double) { return round(seconds * 100000) / 100.0; }
 
 // Sans rien : tout. Sinon une sorte, box, ball, tube, cone ou mix, combien, et combien de secondes.
@@ -74,4 +86,5 @@ method main(args: string[]) {
     for (let y in 0..<20) { for (let x in 0..<20 - y) { thing(wall, Form.Box, vec(x * 1.05 + y * 0.525 - 10, 0.5 + y, 0), vec(1, 1, 1)); } }
     measure("une pyramide de 210 caisses", wall, 6);
     for (let n in [250, 500, 1000, 2000]) { heap(n, mix, 5); }
+    for (let n in [1, 10, 100]) { race(n); }
 }

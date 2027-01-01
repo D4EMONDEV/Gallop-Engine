@@ -20,6 +20,22 @@ class Core {
     var lowRadius: double = 0;              // et leurs rayons : celui du haut est nul pour un cône
     var highRadius: double = 0;
 
+    // Devient cet autre, décalé d'autant.
+    method copy(o: Core, by: Vec3) {
+        isRound = o.isRound;
+        if (isRound) { low = o.low.plus(by); high = o.high.plus(by); axis = o.axis; lowRadius = o.lowRadius; highRadius = o.highRadius; return; }
+        while (points.length > o.points.length) { points.pop(); }
+        for (let i, p in o.points) { if (i < points.length) { points[i] = p.plus(by); } else { points.push(p.plus(by)); } }
+    }
+
+    // La boîte droite où il tient.
+    method(Box) box() {
+        if (isRound) { let r = max(lowRadius, highRadius); let m = vec(r, r, r); return Box { low: low.low(high).minus(m), high: low.high(high).plus(m) }; }
+        var b = Box { low: points[0], high: points[0] };
+        for (let p in points) { b.low = b.low.low(p); b.high = b.high.high(p); }
+        return b;
+    }
+
     // Son point le plus loin dans cette direction.
     method(Vec3) tip(way: Vec3) {
         if (!isRound) { return points[farthest(points, way)]; }

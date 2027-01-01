@@ -38,7 +38,8 @@ class ControlsBox {
         let b = a.inner(20);
         ui.label(b.atTop(24), "Commandes du jeu", NORMAL, Ink.Text.color(), Face.Bold);
         ui.label(area(b.x, b.y + 24, b.width, 20), "Le code demande « Sauter », et le joueur choisit sa touche : input().wasPressed(\"Sauter\").", SMALL, Ink.Pale.color());
-        let names = all.keys();
+        // Celles du jeu d'abord : on y vient plus souvent qu'à celles que tous ont.
+        let names = all.keys().filter(n => usual[n] == null) + all.keys().filter(n => usual[n] != null);
         ui.scroll("controls", area(b.x, b.y + 56, b.width, b.height - 56 - 84), names.length * LINE, (offset, v) => {
             for (let i, name in names) {
                 let r = area(v.x, v.y + i * LINE - offset, v.width - 10, LINE - 4);
@@ -81,7 +82,7 @@ class ControlsBox {
             ui.explain(plus, "Ajouter une touche, un bouton de la souris ou de la manette");
             if (ui.mark(plus, Sign.Plus, 13, Ink.Blue.color()) && !isTaken) { wanted = name; since = clock(); }
         }
-        // Celles que tout jeu a servent à CharacterController : elles se règlent, sans s'effacer.
+        // Celles que tout jeu a servent à CharacterController et à VehicleController : elles se règlent, sans s'effacer.
         if (usual[name] != null) { return; }
         let bin = area(r.right() - 28, r.y + 5, 22, 22);
         ui.put("forget ${name}", bin);

@@ -12,6 +12,7 @@ import physics.rigid;
 import platform.controls;
 import scene;
 import signals;
+import vehicle;
 
 // Les composants de ce fichier, pour un monde qui doit savoir les lire ; et de quoi les faire bouger.
 method knowPhysics(world: World, files: Files) {
@@ -23,6 +24,7 @@ method knowPhysics(world: World, files: Files) {
     world.signal<Trigger>("exited", t => t.exited);
     world.know<CharacterController>("CharacterController");
     world.act<CharacterController, Vec3>("push", (c, way) => c.push(way));
+    knowVehicles(world);
     world.forces = Rigid(files);
 }
 
@@ -52,6 +54,7 @@ class RigidBody extends Collider {
     var mass: double = 0;                   // en kilos ; 0 : d'après sa taille, cent kilos par mètre cube, comme une caisse
     var gravityScale: double = 1;           // de -1 à 3 : 0 flotte, 2 tombe deux fois plus fort
     var drag: double = 0.05;                // de 0 à 5 : ce qui le ralentit dans l'air ; 1 comme une plume
+    var centerOfMass: Vec3 = Vec3 { };      // de combien son centre de gravité est décalé : plus bas, une voiture ne se renverse pas
     var freezeRotation: bool = false;       // il ne bascule ni ne tourne jamais de lui-même : un personnage
     var velocity: Vec3 = Vec3 { };          // en mètres par seconde
     var angularVelocity: Vec3 = Vec3 { };   // en degrés par seconde, autour de chaque direction

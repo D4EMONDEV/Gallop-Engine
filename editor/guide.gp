@@ -52,6 +52,7 @@ class Guide {
     method readEngine() {
         read("scene.gp", readFile(inside("../scene.gp"))!, true);
         read("physics.gp", readFile(inside("../physics.gp"))!, true);
+        read("vehicle.gp", readFile(inside("../vehicle.gp"))!, true);
         read("audio.gp", readFile(inside("../audio.gp"))!, true);
     }
 
@@ -311,7 +312,7 @@ test "un commentaire dit entre quoi un nombre se règle, et ce qu'il mesure" {
 test "le guide connaît les composants du moteur" {
     let g = Guide { };
     g.readEngine();
-    check(g.parts(true).map(k => k.name) == ["AudioSource", "Camera", "CharacterController", "Collider", "Light", "Model", "RigidBody", "Shape", "Trigger"]);
+    check(g.parts(true).map(k => k.name) == ["AudioSource", "Camera", "CharacterController", "Collider", "Light", "Model", "RigidBody", "Shape", "Trigger", "VehicleController", "WheelCollider"]);
     check(g.enums["Form"]!.length == 5);
     check(g.kinds["Sky"]!.fields[0].name == "isReal" && g.kinds["Sky"]!.fields.length == 9);
     check(g.field("CharacterController", "jump")!.help.contains("6"));

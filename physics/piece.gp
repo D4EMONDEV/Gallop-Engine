@@ -60,6 +60,11 @@ class Mass {
         wz += xz * t.x + yz * t.y + zz * t.z;
     }
 
+    // De combien elle se laisse tourner par un effort de ce côté.
+    method(double) yielding(t: Vec3) {
+        return t.x * (xx * t.x + xy * t.y + xz * t.z) + t.y * (xy * t.x + yy * t.y + yz * t.z) + t.z * (xz * t.x + yz * t.y + zz * t.z);
+    }
+
     // À refaire quand elle a tourné : ce qui résiste, vu du monde.
     method aim() {
         if (ease == 0) { return; }

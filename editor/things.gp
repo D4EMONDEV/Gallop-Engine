@@ -7,6 +7,7 @@ import editor.look;
 import editor.panels;
 import physics;
 import scene;
+import vehicle;
 
 // Une ligne de la liste, et où poser les objets que l'on déplace.
 private struct Row { entity: Entity; depth: int; }
@@ -220,6 +221,8 @@ struct Look { sign: Sign; ink: Ink; }
 method(Look) lookOf(e: Entity) {
     if (e.lost != null) { return Look { sign: Sign.Warning, ink: Ink.Bad }; }
     if (e.get<CharacterController>() != null) { return Look { sign: Sign.Player, ink: Ink.Good }; }
+    if (e.get<VehicleController>() != null) { return Look { sign: Sign.Steer, ink: Ink.Good }; }
+    if (e.get<WheelCollider>() != null) { return Look { sign: Sign.Wheel, ink: Ink.Steel }; }
     if (let l = e.get<Light>()) { return Look { sign: if (l.spotAngle > 0) Sign.Spot else Sign.Lamp, ink: Ink.Yellow }; }
     if (e.get<Camera>() != null) { return Look { sign: Sign.Camera, ink: Ink.Violet }; }
     if (e.get<Model>() != null) { return Look { sign: Sign.Model, ink: Ink.Red }; }
@@ -236,14 +239,14 @@ method(Look) lookOf(e: Entity) {
 method(Sign) signOf(kind: string) {
     return match (kind) {
         "Shape" => Sign.Shape; "Model" => Sign.Model; "Light" => Sign.Lamp; "Collider" => Sign.Solid; "Camera" => Sign.Camera; "CharacterController" => Sign.Player;
-        "RigidBody" => Sign.Fall; "Trigger" => Sign.Zone; "AudioSource" => Sign.Sound;
+        "RigidBody" => Sign.Fall; "Trigger" => Sign.Zone; "AudioSource" => Sign.Sound; "WheelCollider" => Sign.Wheel; "VehicleController" => Sign.Steer;
         else => Sign.Code;
     };
 }
 method(Ink) inkOf(kind: string) {
     return match (kind) {
         "Shape" => Ink.Blue; "Model" => Ink.Red; "Light" => Ink.Yellow; "Collider" => Ink.Good; "Camera" => Ink.Violet; "CharacterController" => Ink.Good;
-        "RigidBody" => Ink.Good; "Trigger" => Ink.Sky; "AudioSource" => Ink.Violet;
+        "RigidBody" => Ink.Good; "Trigger" => Ink.Sky; "AudioSource" => Ink.Violet; "WheelCollider", "VehicleController" => Ink.Good;
         else => Ink.Sky;
     };
 }

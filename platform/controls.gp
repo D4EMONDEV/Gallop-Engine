@@ -24,7 +24,7 @@ private let STICK_LABELS = ["manche ←", "manche →", "manche ↑", "manche �
 private let MICE = ["", "Mouse Left", "Mouse Middle", "Mouse Right", "Mouse 4", "Mouse 5"];
 private let MOUSE_LABELS = ["", "clic gauche", "clic du milieu", "clic droit", "bouton 4", "bouton 5"];
 
-// Celles qu'un jeu a toujours, et dont se sert CharacterController.
+// Celles qu'un jeu a toujours, et dont se servent CharacterController et VehicleController.
 let AHEAD = "Avancer";
 let BACK = "Reculer";
 let LEFT = "Gauche";
@@ -48,6 +48,10 @@ method(string[][string]) usualControls() {
     all[LOOK_RIGHT] = ["Pad Look Right"];
     all[LOOK_UP] = ["Pad Look Up"];
     all[LOOK_DOWN] = ["Pad Look Down"];
+    // Pour une voiture : vehicle.gp.
+    all["Accélérer"] = ["W", "Up", "Pad RT"];
+    all["Freiner"] = ["S", "Down", "Pad LT"];
+    all["Frein à main"] = ["Space", "Pad B"];
     return all;
 }
 

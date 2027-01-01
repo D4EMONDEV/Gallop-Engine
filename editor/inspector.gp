@@ -47,14 +47,17 @@ private method(string?) nameOf(name: string, owner: string) {
         "hasShadows" => "Ombres"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
         "spotAngle" => "Faisceau"; "range" => "Portée"; "shape" => "Contour"; "friction" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
         "drag" => "Frein de l'air"; "freezeRotation" => "Ne tourne pas"; "velocity" => "Vitesse"; "angularVelocity" => "Tourne à";
-        "entered" => "Quand on entre"; "exited" => "Quand on sort"; "volume" => "Volume"; "isLooping" => "En boucle"; "isOn" => "Allumé";
+        "entered" => "Quand on entre"; "exited" => "Quand on sort"; "volume" => "Volume"; "centerOfMass" => "Poids décalé de"; "isDriven" => "Motrice"; "isSteering" => "Directrice"; "radius" => "Rayon";
+        "suspensionDistance" => "Débattement"; "stiffness" => "Raideur"; "damping" => "Amorti"; "motorTorque" => "Moteur"; "brakeTorque" => "Freins"; "steerAngle" => "Braquage";
+        "maxSpeed" => "Vitesse max"; "acceleration" => "Accélération"; "braking" => "Freinage"; "hasTractionControl" => "Antipatinage"; "usesInput" => "Le joueur conduit";
+        "throttle" => "Pédale"; "steering" => "Volant"; "handbrake" => "Frein à main"; "isLooping" => "En boucle"; "isOn" => "Allumé";
         else => null;
     };
 }
 private method(string?) kindName(name: string) {
     return match (name) {
         "Shape" => "Forme"; "Model" => "Fichier 3D"; "Light" => "Lumière"; "Collider" => "Collision"; "Camera" => "Caméra"; "CharacterController" => "Personnage";
-        "RigidBody" => "Corps rigide"; "Trigger" => "Zone"; "AudioSource" => "Son";
+        "RigidBody" => "Corps rigide"; "Trigger" => "Zone"; "AudioSource" => "Son"; "WheelCollider" => "Roue"; "VehicleController" => "Conduite";
         else => null;
     };
 }

@@ -12,7 +12,7 @@ cd Gallop-Engine
 gallop run
 ```
 
-ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- samples/premiere-salle` ouvre un exemple, et `gallop run -- samples/chamboule-tout` un autre.
+ouvre les derniers jeux, et de quoi en commencer un. `gallop run -- ~/Jeux/labyrinthe` ouvre celui-là directement ; `gallop run -- samples/premiere-salle` ouvre un exemple, et `samples/chamboule-tout` et `samples/conduite` en sont deux autres.
 
 ![Un stand de fête dans l'éditeur : une balle vient de renverser une pile de boîtes](docs/images/chamboule-tout.png)
 
@@ -144,6 +144,8 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | `Light` | une lumière qui éclaire tout autour, ou un projecteur : sa force, sa couleur, son faisceau, sa portée, et si elle fait de l'ombre |
 | `Collider` | ce qui arrête les autres : un mur, un sol, une porte que le jeu déplace |
 | `RigidBody` | ce qui tombe, roule, s'empile et se pousse |
+| `WheelCollider` | une roue et sa suspension, sous un `RigidBody` |
+| `VehicleController` | le volant, l'accélérateur et les freins d'une voiture |
 | `Trigger` | un endroit qui n'arrête rien, mais sait qui y entre et qui en sort |
 | `Camera` | la caméra |
 | `AudioSource` | un son que l'on entend de là : une rivière, une radio, la musique |
@@ -260,7 +262,39 @@ class Mine extends Component {
 - **Ce que le jeu déplace** emmène ce qu'il porte et pousse ce qu'il touche : un ascenseur, une porte, un tapis roulant.
 - **Ce qui ne bouge plus s'endort**, et ne coûte plus rien jusqu'à ce qu'on y touche.
 
+- **Ce qui va très vite** ne traverse ni un mur, ni un sol, ni une porte : un ballon lancé à 300 mètres par seconde dans une pièce aux murs de 5 centimètres y reste. Un petit objet aussi rapide peut encore passer à travers un autre
+  que l'on peut pousser, comme une caisse.
+
 La physique est écrite en Gallop, dans `physics/`, sans aucune bibliothèque. Il n'y a pas encore de charnières ni de cordes.
+
+### Les voitures
+
+« Objet, Ajouter..., Voiture » en pose une qui roule tout de suite : une carrosserie, un habitacle et quatre roues. On la conduit au clavier, avec ZQSD ou les flèches, et Espace pour le frein à main ; ou à la manette, avec les gâchettes et le manche gauche.
+
+![Une voiture qui s'envole d'un tremplin, dans l'éditeur, à 80 kilomètres à l'heure](docs/images/voiture.png)
+
+Une voiture est un `RigidBody` qui porte des objets munis d'un `WheelCollider`. Chacun se place là où la roue se tient quand la voiture est posée ; le moteur la fait ensuite monter, descendre, tourner et braquer. Il en faut quatre pour une
+voiture, mais trois ou six marchent aussi. `samples/conduite` a un tremplin, un pont, des bosses et un gros ballon à pousser.
+
+```gallop
+import engine;
+
+// Un turbo, et la fumée des pneus.
+class Turbo extends Component {
+    override method update(seconds: double) {
+        let car = entity().get<VehicleController>() ?? return;
+        car.maxSpeed = if (input().isDown("Courir")) 50 else 30;
+        for (let wheel in car.wheels()) {
+            if (wheel.slip() > 3) { say("ça fume sous ${wheel.entity().name}"); }
+        }
+    }
+}
+```
+
+- **`VehicleController`** : `maxSpeed`, `acceleration`, `braking`, `steerAngle`. Sans `hasTractionControl`, les roues patinent et se bloquent. Sans `usesInput`, c'est le jeu qui conduit, par `throttle`, `steering` et `handbrake`.
+- **`WheelCollider`** : ce que la suspension a de course, de raideur et d'amorti, et ce que le pneu accroche. Une roue dit si elle touche (`isGrounded()`), sur quoi (`ground()`), ce qu'elle porte (`load()`) et de combien elle glisse (`slip()`).
+- **`centerOfMass`**, dans le `RigidBody`, descend le poids de la voiture : plus il est bas, moins elle se renverse.
+- **Une voiture garée** ne glisse pas, même sur une pente de 30 degrés, et s'endort comme le reste.
 
 ### Les commandes
 
@@ -341,6 +375,8 @@ Et la physique, pour des caisses, des boules, des tubes et des cônes jetés en 
 
 Une fois posés, ils ne coûtent presque plus rien : une pyramide de 210 caisses prend 0,3 ms par pas en se posant, puis 0,02. Un seul cœur du processeur calcule tout. C'est `benchmarks/physics.gp`.
 
+Une voiture qui roule coûte 0,01 ms par pas, et 100 voitures 1,5 ms. Ces deux mesures viennent d'un autre PC, plus rapide : 1 000 objets en tas y prennent 6,8 ms.
+
 Les sons placés dans la scène coûtent 0,2 ms par image pour 10 à la fois, 0,4 pour 50 et 1,5 pour 200 : c'est `benchmarks/sounds.gp`.
 
 Dans l'éditeur, en 1440 × 860, un jeu neuf se montre en 8 ms par image, et avec 1 000 formes en 10 ms. Avec 5 000, le jeu prend plus de temps, et l'éditeur garde le sien : il montre l'image d'avant en attendant la suivante. `gallop run
@@ -364,6 +400,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
 | `signals.gp`, `links.gp` | les signaux ; ce que le monde sait de chaque classe, et les objets qui se désignent par leur numéro |
 | `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
+| `vehicle.gp` | les roues et la conduite ; le calcul des suspensions et des pneus est dans `physics/wheel.gp` |
 | `audio.gp` | ce que l'on entend, de quel côté et de combien |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
 | `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
@@ -375,7 +412,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 231 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 248 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

@@ -3,6 +3,7 @@ import editor.docks;
 import maths.space;
 import scene;
 import tests.robot;
+import vehicle;
 
 test "choisir, déplacer, annuler, refaire" {
     robot(r => {
@@ -227,4 +228,23 @@ test "les menus : chercher un objet, annuler, tout choisir, et regarder d'un aut
 
 test "un jeu neuf a déjà les paquets du moteur : il se construit sans Internet" {
     robot(r => { for (let p in ["maths", "native"]) { check(fileExists("${r.folder}/packages/${p}/.gallop") && readFile(r.folder + "/gallop.lock")!.contains("[${p}]")); } });
+}
+
+test "une voiture se pose depuis le menu, et roule tout de suite" {
+    robot(r => {
+        let before = r.ed.world.all().length;
+        r.ed.askObject(200, 200, null);
+        r.wait(2);
+        r.tap("menu Voiture");
+        r.wait(3);
+        let car = r.named("Voiture");
+        let wheels = car.get<VehicleController>()!.wheels();
+        check(r.ed.world.all().length == before + 7 && r.ed.chosen() == [car]);
+        check(wheels.map(w => w.isSteering) == [true, true, false, false] && wheels[0].entity().name == "Roue avant gauche");
+        check(r.launch() && r.follow(30));
+        let from = r.ed.chosen()[0].worldPosition();
+        r.step(i => i.setKey(int('w'), 26, true, false));
+        check(r.until(() => r.ed.chosen()[0].worldPosition().distance(from) > 2));
+        check(r.journal() == "");
+    });
 }
