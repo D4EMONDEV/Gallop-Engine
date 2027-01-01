@@ -9,15 +9,15 @@ test "jouer ne change pas la scène, et montre où en est le jeu" {
         let text = r.ed.world.toText();
         r.tap("object Cube");
         check(r.launch() && r.ed.isRunning());
-        check(r.until(() => r.named("Cube").turn.y > 30));
+        check(r.until(() => r.named("Cube").rotation.y > 30));
         // Régler pendant que l'on joue : le jeu en tient compte, et rien d'autre ne change.
         r.tap("1 speed");
         r.type("0");
         r.key(13);
         check(r.follow(3) && r.speed() == 0);
-        let turn = r.named("Cube").turn.y;
+        let turn = r.named("Cube").rotation.y;
         check(r.follow(5));
-        check(r.named("Cube").turn.y == turn && turn > 30 && r.named("Cube").place == vec(0, 1, -2));
+        check(r.named("Cube").rotation.y == turn && turn > 30 && r.named("Cube").position == vec(0, 1, -2));
         if (let p = getEnv("PHOTO")) { r.photo(p); }
         r.key(F5);
         check(!r.ed.isRunning() && r.ed.world.toText() == text);
@@ -36,7 +36,7 @@ test "pendant le jeu, sa caméra se quitte et ses objets se choisissent, s'ajout
         r.control('d');
         check(r.names() == "Sol, Cube, Cube, Joueur" && r.ed.chosen()[0].id < 0);
         check(r.follow(5));
-        check(r.ed.chosen()[0].turn.y > 0);                                 // la copie tourne : elle est donc bien dans le jeu
+        check(r.ed.chosen()[0].rotation.y > 0);                             // la copie tourne : elle est donc bien dans le jeu
         r.key(DELETE);
         check(r.follow(5) && r.names() == "Sol, Cube, Joueur");
         r.key(F5);
@@ -51,7 +51,7 @@ test "une faute du jeu n'arrête que lui, une boucle sans fin aussi, et le journ
         var later = 5;
         // Change le jeu, et attend qu'il soit reconstruit.
         let become = (line: string) => {
-            writeFile(source, right.replace("entity().turn.y += speed * seconds;", line));
+            writeFile(source, right.replace("entity().rotation.y += speed * seconds;", line));
             setFileDate(source, now().addSeconds(later));
             later += 5;
         };
@@ -72,10 +72,10 @@ test "une faute du jeu n'arrête que lui, une boucle sans fin aussi, et le journ
             writeFile(r.folder + "/.engine/ask", toJson(Ask { number: 1, memory: "", size: 0, width: 64, height: 64, scale: 1, seconds: 0.1 }) + "\n");
             check(runProgram("sh", ["-c", "cd \"$1\" && timeout -s KILL 5 .engine/game --editor .engine/play.scene < .engine/ask", "sh", r.folder]) == 0);
         }
-        become("entity().turn.y += sped * seconds;");
+        become("entity().rotation.y += sped * seconds;");
         r.key(F5);
         check(r.until(() => r.journal().contains("« sped »")) && !r.ed.isRunning());
-        become("entity().turn.y += speed * seconds;");
+        become("entity().rotation.y += speed * seconds;");
         check(r.launch());
     });
 }
@@ -83,7 +83,7 @@ test "une faute du jeu n'arrête que lui, une boucle sans fin aussi, et le journ
 test "un champ ajouté à un composant arrive dans l'éditeur, qui n'a rien perdu" {
     robot(r => {
         r.tap("object Cube");
-        r.pull("place 0", 50, 0);
+        r.pull("position 0", 50, 0);
         r.tap("1 speed");
         r.type("45");
         r.key(13);
@@ -93,7 +93,7 @@ test "un champ ajouté à un composant arrive dans l'éditeur, qui n'a rien perd
         let part = () => r.ed.world.dataOf(r.named("Cube").all().last());
         check(r.until(() => part().fields()["height"] != null));
         check(toJson(part()) == "{\"isActive\":true,\"height\":2.5,\"speed\":45.0}");
-        check(r.named("Cube").place.x == 1 && r.ed.isChosen(r.named("Cube")) && r.ed.guide.field("Spin", "height")!.type == "double");
+        check(r.named("Cube").position.x == 1 && r.ed.isChosen(r.named("Cube")) && r.ed.guide.field("Spin", "height")!.type == "double");
         r.control('z');
         check(toJson(part()) == "{\"isActive\":true,\"height\":2.5,\"speed\":90}");
     });

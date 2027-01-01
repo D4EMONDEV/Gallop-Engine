@@ -7,27 +7,27 @@ import scene;
 // Donne chacun de ses traits à `line`, dans le monde. Rien pour un décor de triangles immobile : son contour est ce que l'on voit déjà.
 method contourOf(p: Touchable, files: Files, line: (Vec3, Vec3) => void) {
     let e = p.entity();
-    if (p is Walker(w)) {
+    if (p is CharacterController(w)) {
         let radius = min(w.body.x, w.body.z) / 2;
-        pill(e.worldPlace(), vec(radius, 0, 0), vec(0, max(w.body.y / 2, radius), 0), vec(0, 0, radius), radius, line);
+        pill(e.worldPosition(), vec(radius, 0, 0), vec(0, max(w.body.y / 2, radius), 0), vec(0, 0, radius), radius, line);
         return;
     }
     if (p is Skin(s)) {
-        var form = s.outline;
-        var middle = s.middle;
+        var form = s.shape;
+        var middle = s.center;
         var size = s.size;
-        if (form == Outline.Same) {
-            form = Outline.Box;
+        if (form == ColliderShape.Same) {
+            form = ColliderShape.Box;
             if (let shape = e.get<Shape>()) {
                 match (shape.form) {
-                    Ball => form = Outline.Ball;
-                    Tube => form = Outline.Tube;
-                    Cone => form = Outline.Cone;
+                    Sphere => form = ColliderShape.Sphere;
+                    Cylinder => form = ColliderShape.Cylinder;
+                    Cone => form = ColliderShape.Cone;
                     Plane => size.y = 0;
                     else => { }
                 }
-            } else if (let f = e.get<Figure>()) {
-                if (p is Solid && !(p is Body)) { return; }
+            } else if (let f = e.get<Model>()) {
+                if (p is Collider && !(p is RigidBody)) { return; }
                 let m = files.model(f.file) ?? return;
                 middle = middle.plus(vec(0, m.height / 2, 0).scaled(size));
                 size = size.scaled(vec(m.width, m.height, m.depth));
@@ -39,8 +39,8 @@ method contourOf(p: Touchable, files: Files, line: (Vec3, Vec3) => void) {
         let y = pose.up.times(size.y / 2);
         let z = pose.back.times(size.z / 2);
         match (form) {
-            Ball => { loop(at, x, y, line); loop(at, y, z, line); loop(at, x, z, line); }
-            Tube => {
+            Sphere => { loop(at, x, y, line); loop(at, y, z, line); loop(at, x, z, line); }
+            Cylinder => {
                 loop(at.plus(y), x, z, line);
                 loop(at.minus(y), x, z, line);
                 for (let v in [x, z, x.times(-1), z.times(-1)]) { line(at.plus(v).plus(y), at.plus(v).minus(y)); }
@@ -49,7 +49,7 @@ method contourOf(p: Touchable, files: Files, line: (Vec3, Vec3) => void) {
                 loop(at.minus(y), x, z, line);
                 for (let v in [x, z, x.times(-1), z.times(-1)]) { line(at.plus(v).minus(y), at.plus(y)); }
             }
-            Pill => { pill(at, x, y, z, min(x.length(), z.length()), line); }
+            Capsule => { pill(at, x, y, z, min(x.length(), z.length()), line); }
             else => {
                 let corner = (i: int) => at.plus(x.times(if ((i & 1) == 0) -1 else 1)).plus(y.times(if ((i & 2) == 0) -1 else 1)).plus(z.times(if ((i & 4) == 0) -1 else 1));
                 for (let i in 0..7) { for (let bit in [1, 2, 4]) { if ((i & bit) == 0) { line(corner(i), corner(i | bit)); } } }

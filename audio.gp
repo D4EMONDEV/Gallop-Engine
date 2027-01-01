@@ -1,4 +1,4 @@
-// Ce que l'on entend d'un monde : les haut-parleurs que l'on y pose, et les sons que font les composants. Le premier œil est aussi l'oreille.
+// Ce que l'on entend d'un monde : les haut-parleurs que l'on y pose, et les sons que font les composants. La première caméra est aussi l'oreille.
 //
 //     class Coin extends Component {
 //         override method touched(other: Entity) { playSound("sons/pièce.ogg"); entity().remove(); }
@@ -10,11 +10,11 @@ import platform.sound;
 import scene;
 
 // Un son posé dans le monde : un moteur, une rivière, une musique. Il commence avec le jeu, à moins de l'éteindre.
-class Speaker extends Component {
+class AudioSource extends Component {
     var file: string = "";                  // sons/rivière.ogg
     var volume: double = 1;                 // de 0 à 1
-    var tone: double = 1;                   // sa hauteur, de 0.1 à 4 : 2, une octave plus haut et deux fois plus vite
-    var reach: double = 20;                 // jusqu'où on l'entend, en mètres ; 0 : partout pareil, comme une musique
+    var pitch: double = 1;                  // sa hauteur, de 0.1 à 4 : 2, une octave plus haut et deux fois plus vite
+    var range: double = 20;                 // jusqu'où on l'entend, en mètres ; 0 : partout pareil, comme une musique
     var isLooping: bool = true;             // il recommence sans fin
     var isOn: bool = true;
     private var turns: int = 0;
@@ -55,7 +55,7 @@ private class Playing {
         this.from = from;
         isPlaced = from != null && reach > 0;
         voice = Voice(reel, isPlaced, isLooping);
-        if (from != null) { place = from.worldPlace(); }
+        if (from != null) { place = from.worldPosition(); }
     }
 }
 
@@ -64,7 +64,7 @@ class Mixer implements Sounds {
     private var output: Output? = null;     // ouvert au premier son
     private var isBroken: bool = false;     // cet ordinateur ne fait pas de son
     private var short: Playing[] = [];      // ce que playSound a demandé
-    private let long: Playing[Speaker] = [];
+    private let long: Playing[AudioSource] = [];
     var isMuted: bool = false;              // rien ne s'entend, et rien n'est lu : pour les essais, et pour qui veut le silence dans l'éditeur
 
     constructor(files: Files) { this.files = files; }
@@ -96,7 +96,7 @@ class Mixer implements Sounds {
         let out = output ?? return;
         out.loud(if (isMuted) 0 else world.volume);
         out.hold(false);
-        let eyes = world.every<Eye>();
+        let eyes = world.every<Camera>();
         let ear = if (eyes.length > 0) eyes[0] else null;
         for (let p in short) { tend(p, out, ear, seconds); }
         for (let p in long.values()) { tend(p, out, ear, seconds); }
@@ -108,32 +108,32 @@ class Mixer implements Sounds {
     // Donne à chaque haut-parleur le son qu'il demande.
     private method follow(world: World) {
         for (let p in long.values()) { p.isSeen = false; }
-        for (let s in world.group<Speaker>()) {
+        for (let s in world.group<AudioSource>()) {
             if (!s.isPlaying() || !s.isOn || s.file == "") { continue; }
             var p = long[s];
-            if (p != null && (p.file != s.file || p.starts != s.starts() || p.isPlaced != (s.reach > 0))) { p = null; }
+            if (p != null && (p.file != s.file || p.starts != s.starts() || p.isPlaced != (s.range > 0))) { p = null; }
             if (p == null) {
-                p = started(s.file, s.entity(), s.volume, s.reach, s.isLooping) ?? continue;
+                p = started(s.file, s.entity(), s.volume, s.range, s.isLooping) ?? continue;
                 p.starts = s.starts();
                 long[s] = p;
             }
             p.isSeen = true;
             p.volume = s.volume;
-            p.reach = s.reach;
+            p.reach = s.range;
             p.voice.isLooping = s.isLooping;
-            p.voice.tune(s.tone);
+            p.voice.tune(s.pitch);
             if (p.voice.isDone()) { s.isOn = false; p.isSeen = false; }
         }
         for (let s in long.keys()) { if (!long[s]!.isSeen) { long.remove(s); } }
     }
 
-    private method tend(p: Playing, out: Output, ear: Eye?, seconds: double) {
+    private method tend(p: Playing, out: Output, ear: Camera?, seconds: double) {
         p.age += seconds;
-        if (let e = p.from) { if (!e.isGone && e.isHome()) { p.place = e.worldPlace(); } }
+        if (let e = p.from) { if (!e.isGone && e.isHome()) { p.place = e.worldPosition(); } }
         var left = p.volume;
         var right = p.volume;
         if (p.isPlaced) {
-            let sides = if (ear == null) [0.0, 0.0] else heard(p.place, p.reach, ear.place(), ear.entity().pose().right.unit());
+            let sides = if (ear == null) [0.0, 0.0] else heard(p.place, p.reach, ear.position(), ear.entity().pose().right.unit());
             left *= sides[0];
             right *= sides[1];
         }
@@ -162,6 +162,6 @@ method(double[]) heard(place: Vec3, reach: double, here: Vec3, right: Vec3) {
 }
 
 method knowSounds(w: World, files: Files) {
-    w.know<Speaker>("Speaker");
+    w.know<AudioSource>("AudioSource");
     w.sounds = Mixer(files);
 }

@@ -129,6 +129,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 74 | sous Windows, un programme à la mémoire abîmée s'arrêtait sans un mot | `gallop run` rendait 116. C'est ainsi que s'est montré le défaut du son à la fermeture ; il a fallu une image mémoire et `cdb` pour le trouver. Gallop dit maintenant pourquoi — **corrigé** |
 | 75 | un objet ne devient un `Json` qu'en passant par un texte : `parseJson(toJson(x))` | `fromJson<T>(json)` existe, et pas l'inverse. Enregistrer une scène le fait pour chaque composant : 0,4 s pour 100 000 objets, dont une bonne part à écrire du texte pour le relire aussitôt | aucun : cela marche, en plus lent |
 | 76 | dans un `Json`, le cas d'un enum et un texte sont la même chose | le paquet `blocks` ne peut pas savoir si `Box` est une forme ou un mot | un mot qui commence par une majuscule, sans espace ni accent, s'écrit sans guillemets ; les deux se relisent pareil |
+| 77 | renommer un nom courant est lent : 21 s pour `Entity.place`, et 19 s pour trois `Hit.place` | Gallop réanalyse en entier, l'un après l'autre, chaque programme où le mot se trouve, essais et exemples compris, même s'il y désigne autre chose | aucun : 50 noms ont pris quatre minutes et demie |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -142,6 +143,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 58 | `t.insertAt(0, 5)` | « int[] » n'a pas de méthode « insertAt » ; rien sur `insert`, alors que `removeAt` existe — **corrigé** |
 | 59 | `Ink.Hot`, quand deux fichiers importés ont un `Ink` | un cadre entier à chaque emploi du nom, jusqu'à vingt, et les autres erreurs ne se voient plus — **corrigé** : une seule fois, avec les autres lignes, et cela vaut pour toutes les erreurs |
 | 70 | `t.slice(12, 5)`, en croyant donner un début et un nombre | « « slice(12, 5) » sort du tableau, qui a 34 éléments » : aucun des deux n'en sort. Il manquait de dire que la fin, 5, vient avant le début, 12 — **corrigé** : il propose aussi `t.slice(12, 17)` |
+| 78 | `r.key(F9)`, où l'on attend un `int` et où `F9` n'existe pas | « Solution : écris « Key.F9 » » : ce n'est pas un `int`, et le suivre donne une autre erreur |
 
 Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 
@@ -163,4 +165,6 @@ Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce 
 - **Lire et écrire un format à soi** : le paquet `blocks`, 400 lignes sans ses essais, relit une scène de 100 000 objets en 0,27 s, deux fois plus vite que l'ancien JSON, parce que le texte est trois fois plus court. Lire un texte lettre par
   lettre, `text[pos]`, va aussi vite que lire des octets, accents compris. Annuler un changement, c'est relire toute la scène, et cela ne se voit pas.
 - **Deux paquets, un même nom** : `engine.Lamp` et `scene.Lamp` cohabitent dans un fichier.
+- **Renommer** : 50 noms de l'API, près de 950 endroits dans 78 fichiers, par `gallop lsp`. Tout s'est construit du premier coup, et les photos des jeux sont les mêmes à l'octet près. Un nom qui tomberait sur un autre est refusé, en
+  disant lequel. Il ne restait à la main que les noms écrits dans des textes, des commentaires et des scènes.
 - **Les messages d'import** : « ce nom vient de screen.gp, ajoute « import screen; » ».

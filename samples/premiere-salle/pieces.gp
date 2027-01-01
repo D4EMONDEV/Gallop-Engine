@@ -4,14 +4,14 @@ import engine;
 // Tourne sur lui-même.
 class Spin extends Component {
     var speed: double = 90;                 // en degrés par seconde
-    override method update(seconds: double) { entity().turn.y += speed * seconds; }
+    override method update(seconds: double) { entity().rotation.y += speed * seconds; }
 }
 
 // Une pièce : elle disparaît quand le joueur la touche.
 class Coin extends Component {
     override method update(seconds: double) {
         let player = world().find("Joueur") ?? return;
-        if (player.worldPlace().minus(entity().worldPlace()).length() < 1.1) { entity().remove(); }
+        if (player.worldPosition().minus(entity().worldPosition()).length() < 1.1) { entity().remove(); }
     }
 }
 
@@ -19,12 +19,12 @@ class Coin extends Component {
 class Return extends Component {
     var depth: double = -20;                // jusqu'où il tombe
     private var from: Vec3 = Vec3 { };
-    override method start() { from = entity().place; }
+    override method start() { from = entity().position; }
     override method update(seconds: double) {
         let me = entity();
-        if (me.place.y > depth) { return; }
-        me.place = from;
-        me.get<Walker>()?.push(Vec3 { });
+        if (me.position.y > depth) { return; }
+        me.position = from;
+        me.get<CharacterController>()?.push(Vec3 { });
     }
 }
 

@@ -11,7 +11,7 @@ import runtime.kinds;
 import runtime.view;
 import scene;
 
-class Spin extends Component { override method update(seconds: double) { entity().turn.y += 90 * seconds; } }
+class Spin extends Component { override method update(seconds: double) { entity().rotation.y += 90 * seconds; } }
 
 method(double) mid(t: double[]) { t.sort(); return round(t[t.length / 2] * 100) / 100.0; }
 
@@ -25,7 +25,7 @@ method main(args: string[]) {
         seedRandom(3);
         let w = newWorld(Input { });
         w.add("Sol", vec(0, -0.5, 0)).add(Shape { });
-        let forms = [Form.Box, Form.Ball, Form.Tube, Form.Cone];
+        let forms = [Form.Box, Form.Sphere, Form.Cylinder, Form.Cone];
         let side = sqrt(n) * 1.6;
         for (let i in 0..<n) {
             let e = w.add("Objet ${i}", vec((random() - 0.5) * side, 0.5, -random() * side));
@@ -35,7 +35,7 @@ method main(args: string[]) {
         w.sky.hasShadows = !mode.contains("sans ombre");
         if (mode.contains("sans ciel")) { w.sky.isReal = false; w.sky.halo = 0; }
         let view = View(front);
-        let c = Camera { place: vec(0, side / 6 + 2, 6), pitch: -20 };
+        let c = Viewpoint { position: vec(0, side / 6 + 2, 6), pitch: -20 };
         let step: double[] = []; let make: double[] = []; let whole: double[] = [];
         for (let i in 0..<50) {
             let a = clock();

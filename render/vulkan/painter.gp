@@ -94,8 +94,8 @@ class Painter {
     private let blank: Skin;
     private let dresses: Dress[int] = [];
     private let bare: Dress;                // sans aucune image, comme presque tous
-    private let meshes: Mesh[Model] = [];
-    private var lastModel: Model? = null;   // le dernier demandé, et ce que la carte en sait : souvent le même que le suivant
+    private let meshes: Mesh[ModelData] = [];
+    private var lastModel: ModelData? = null; // le dernier demandé, et ce que la carte en sait : souvent le même que le suivant
     private var lastMesh: Mesh? = null;
     private let skins: Skin[Image] = [];
     private let paints: Paint[int] = [];
@@ -198,7 +198,7 @@ class Painter {
         return k;
     }
 
-    private method(Mesh) meshOf(m: Model) {
+    private method(Mesh) meshOf(m: ModelData) {
         if (lastModel == m) { if (let x = lastMesh) { return x; } }
         let x = meshes[m] ?? {
             let made = Mesh(card, m, nextId());
@@ -365,14 +365,14 @@ class Painter {
             if (!sight.sees(item.pose.place, item.reach)) { hidden.push(item); }
             else {
                 let size = item.reach / pixel;
-                let far = item.pose.place.minus(f.camera.place).dot(front);
+                let far = item.pose.place.minus(f.camera.position).dot(front);
                 if (size >= SIMPLE * far) { sort(item, Seen.Near, groups, solid, through); } else if (size >= SIMPLEST * far) { small.push(item); } else { tiny.push(item); }
             }
         }
         for (let item in small) { sort(item, Seen.Small, groups, solid, through); }
         for (let item in tiny) { sort(item, Seen.Tiny, groups, solid, through); }
         if (f.hasShadows) { for (let item in hidden) { if (item.isLit && item.glassy < 0) { sort(item, Seen.Hidden, groups, solid, through); } } }
-        through.sortDownBy(p => p.item.pose.place.minus(f.camera.place).dot(front));
+        through.sortDownBy(p => p.item.pose.place.minus(f.camera.position).dot(front));
         for (let p in through) { add(p.item, p.part, p.number, p.dress, p.bone, true, Seen.Near, [], clear); }
     }
     private method sort(item: Item, seen: Seen, groups: Batch[int], solid: Batch[], through: Piece[]) {
@@ -450,7 +450,7 @@ class Painter {
 
     // Les réglages de cette image : voir frame.glsl.
     private method(float[]) settingsOf(f: Frame, width: int, height: int) {
-        let e = f.camera.place;
+        let e = f.camera.position;
         let front = f.camera.front();
         let right = f.camera.right();
         let top = f.camera.up();

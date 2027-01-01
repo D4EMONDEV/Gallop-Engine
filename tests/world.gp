@@ -10,7 +10,7 @@ import scene;
 
 private class Spin extends Component {
     var speed: double = 90;
-    override method update(seconds: double) { entity().turn.y += speed * seconds; }
+    override method update(seconds: double) { entity().rotation.y += speed * seconds; }
 }
 private class FastSpin extends Spin { var boost: double = 2; }
 private class Counter extends Component {
@@ -37,15 +37,15 @@ private method(World) emptyWorld() {
 private method(World) ground() {
     let w = emptyWorld();
     let floor = w.add("Sol", vec(0, -0.5, 0));
-    floor.size = vec(20, 1, 20);
-    floor.add(Solid { });
+    floor.scale = vec(20, 1, 20);
+    floor.add(Collider { });
     return w;
 }
 
 private method(Entity) walker(w: World, place: Vec3) {
     let e = w.add("Joueur", place);
-    e.add(Walker { });
-    e.add(Eye { height: 0.7 });
+    e.add(CharacterController { });
+    e.add(Camera { height: 0.7 });
     return e;
 }
 
@@ -78,11 +78,11 @@ test "les calculs de vecteurs" {
 }
 
 test "une caméra sait où se voit un point, et retrouve sa direction" {
-    let c = Camera { place: vec(1, 2, 3), yaw: 40, pitch: -20 };
+    let c = Viewpoint { position: vec(1, 2, 3), yaw: 40, pitch: -20 };
     let p = vec(-6, 1, -9);
     let seen = c.onImage(p, 800, 600)!;
-    check(isNear(c.toward(seen.x, seen.y, 800, 600), p.minus(c.place).unit()));
-    check(c.onImage(c.place.minus(c.front()), 800, 600) == null);
+    check(isNear(c.toward(seen.x, seen.y, 800, 600), p.minus(c.position).unit()));
+    check(c.onImage(c.position.minus(c.front()), 800, 600) == null);
 }
 
 test "une pose se défait" {
@@ -95,13 +95,13 @@ test "une pose se défait" {
 test "un objet porté suit celui qui le porte" {
     let w = emptyWorld();
     let a = w.add("Bras", vec(10, 0, 0));
-    a.turn.y = 90;
-    a.size = vec(2, 2, 2);
-    let b = a.carry("Main", vec(1, 0, 0));
-    check(isNear(b.worldPlace(), vec(10, 0, -2)));
+    a.rotation.y = 90;
+    a.scale = vec(2, 2, 2);
+    let b = a.addChild("Main", vec(1, 0, 0));
+    check(isNear(b.worldPosition(), vec(10, 0, -2)));
     b.moveTo(vec(10, 5, 0));
-    check(isNear(b.place, vec(0, 2.5, 0)));
-    b.turn = vec(10, 20, 30);
+    check(isNear(b.position, vec(0, 2.5, 0)));
+    b.rotation = vec(10, 20, 30);
     let before = b.pose();
     w.put(b, null, null);
     b.poseAs(before);
@@ -123,7 +123,7 @@ test "un composant se retrouve par sa classe" {
     check(e.get<Shape>() == null);
     check(w.kindOf(e.get<Spin>()!) == "FastSpin");      // sa vraie classe, et non celle dont elle hérite
     w.update(0.5);
-    check(e.turn.y == 90);
+    check(e.rotation.y == 90);
 }
 
 test "un composant commence une seule fois" {
@@ -135,7 +135,7 @@ test "un composant commence une seule fois" {
 
 test "un objet retiré disparaît du monde, avec ceux qu'il porte" {
     let w = ground();
-    w.find("Sol")!.carry("Caillou", vec(0, 1, 0));
+    w.find("Sol")!.addChild("Caillou", vec(0, 1, 0));
     w.find("Sol")!.remove();
     w.update(0.01);
     check(w.find("Sol") == null);
@@ -146,29 +146,29 @@ test "on tombe sur le sol, et l'on s'y arrête" {
     let w = ground();
     let e = walker(w, vec(0, 5, 0));
     pass(w, 3);
-    check(abs(e.place.y - 0.9) < 0.002);
-    check(e.get<Walker>()!.isOnGround());
+    check(abs(e.position.y - 0.9) < 0.002);
+    check(e.get<CharacterController>()!.isOnGround());
 }
 
 test "même très rapide, on ne traverse pas le sol" {
     let w = ground();
     let e = walker(w, vec(0, 50, 0));
-    e.get<Walker>()!.push(vec(0, -5000, 0));
+    e.get<CharacterController>()!.push(vec(0, -5000, 0));
     pass(w, 1);
-    check(abs(e.place.y - 0.9) < 0.002);
+    check(abs(e.position.y - 0.9) < 0.002);
 }
 
 test "un mur arrête, et l'on glisse le long" {
     let w = ground();
     let wall = w.add("Mur", vec(0, 1, -3));
-    wall.size = vec(20, 2, 1);
-    wall.add(Solid { });
+    wall.scale = vec(20, 2, 1);
+    wall.add(Collider { });
     let e = walker(w, vec(0, 0.9, 0));
-    e.turn.y = 30;                                      // de biais, vers la gauche
+    e.rotation.y = 30;                                  // de biais, vers la gauche
     w.input.setKey(119, 26, true, false);
     pass(w, 2);
-    check(abs(e.place.z - (-2.5 + 0.3)) < 0.002);
-    check(e.place.x < -1);
+    check(abs(e.position.z - (-2.5 + 0.3)) < 0.002);
+    check(e.position.x < -1);
 }
 
 test "un saut lève d'un mètre, et l'on retombe" {
@@ -180,17 +180,17 @@ test "un saut lève d'un mètre, et l'on retombe" {
     w.input.setKey(32, 44, false, false);
     w.input.forget();                                   // l'image suivante
     var top = 0.0;
-    for (let i in 1..60) { w.update(1.0 / 60); top = max(top, e.place.y); }
+    for (let i in 1..60) { w.update(1.0 / 60); top = max(top, e.position.y); }
     check(top - 0.9 > 0.85 && top - 0.9 < 1.05);
-    check(abs(e.place.y - 0.9) < 0.002);
+    check(abs(e.position.y - 0.9) < 0.002);
 }
 
 test "une scène se garde et se relit" {
     let w = ground();
     w.sky.fog = 0.1;
     let e = w.add("Pièce", vec(1, 2, 3));
-    e.add(Shape { form: Form.Ball, color: Color.Gold });
-    e.carry("Reflet", vec(0, 1, 0)).add(Spin { speed: 45 });
+    e.add(Shape { form: Form.Sphere, color: Color.Gold });
+    e.addChild("Reflet", vec(0, 1, 0)).add(Spin { speed: 45 });
     let text = w.toText();
     let other = emptyWorld();
     other.fromText(text);
@@ -205,9 +205,9 @@ private method(string) refusal(text: string) { try { emptyWorld().fromText(text)
 test "une scène ne garde que ce qui a été réglé, et se corrige à la main" {
     let w = emptyWorld();
     let e = w.add("Pièce", vec(1, 2.5, -3));
-    e.add(Shape { form: Form.Ball, color: rgb(255, 200, 0) });
+    e.add(Shape { form: Form.Sphere, color: rgb(255, 200, 0) });
     e.add(Spin { });
-    e.carry("Reflet", vec(0, 0, 0)).turn = vec(0, 90, 0);
+    e.addChild("Reflet", vec(0, 0, 0)).rotation = vec(0, 90, 0);
     check(w.toText() == """
         scene 1
         sky { }
@@ -216,7 +216,7 @@ test "une scène ne garde que ce qui a été réglé, et se corrige à la main" 
             position = 1, 2.5, -3
 
             Shape {
-                form = Ball
+                form = Sphere
                 color = #FFC800
             }
             Spin { }
@@ -225,15 +225,15 @@ test "une scène ne garde que ce qui a été réglé, et se corrige à la main" 
         }
 
         """);
-    w.fromText("scene 1\n// écrit à la main\nentity 7 \"Cube\" { Shape { tiles = 2 }; Spin { speed = 1.5 } }");
-    check(w.find("Cube")!.id == 7 && w.find("Cube")!.get<Shape>()!.tiles == 2 && w.find("Cube")!.get<Spin>()!.speed == 1.5 && w.sky.fog == Sky { }.fog);
+    w.fromText("scene 1\n// écrit à la main\nentity 7 \"Cube\" { Shape { tiling = 2 }; Spin { speed = 1.5 } }");
+    check(w.find("Cube")!.id == 7 && w.find("Cube")!.get<Shape>()!.tiling == 2 && w.find("Cube")!.get<Spin>()!.speed == 1.5 && w.sky.fog == Sky { }.fog);
 }
 
 test "une scène qui ne se lit pas dit où, et pourquoi" {
     check(refusal("") == "cette scène ne se lit pas : il doit commencer par « scene 1 »");
     check(refusal("scene 999").contains("un moteur plus récent"));
     check(refusal("scene 1\nentity 1 \"A\" {\n").contains("ligne 2 : ce bloc n'est pas fermé"));
-    check(refusal("scene 1\nentity 1 \"A\" {\n  Shape { tiles = Box }\n}").contains("ligne 3, Shape : « tiles »"));
+    check(refusal("scene 1\nentity 1 \"A\" {\n  Shape { tiling = Box }\n}").contains("ligne 3, Shape : « tiling »"));
     check(refusal("scene 1\nentity 1 \"A\" { position = 3 }").contains("ligne 2 : « position » est un point"));
     check(refusal("scene 1\nentity \"A\" { }").contains("il manque le numéro"));
     check(refusal("scene 1\nShape { }").contains("ligne 2 : « Shape » n'est pas un objet"));
@@ -246,7 +246,7 @@ test "une scène qui ne se lit pas dit où, et pourquoi" {
 test "un objet se copie, avec d'autres numéros" {
     let w = emptyWorld();
     let e = w.add("Pièce", vec(1, 2, 3));
-    e.carry("Reflet", vec(0, 1, 0));
+    e.addChild("Reflet", vec(0, 1, 0));
     let copy = w.fromText(w.textOf(e), null, null, true);
     check(copy.name == "Pièce" && copy.id != e.id);
     check(w.all().map(x => x.id) == [1, 2, 3, 4]);
@@ -271,14 +271,14 @@ private class Gem extends Shape { var worth: int = 5; }
 test "un composant inconnu qui hérite d'une forme en montre une" {
     let w = emptyWorld();
     w.know<Gem>("Gem");
-    w.add("Rubis", vec(0, 0, -5)).add(Gem { form: Form.Ball, color: Color.Red, worth: 50 });
+    w.add("Rubis", vec(0, 0, -5)).add(Gem { form: Form.Sphere, color: Color.Red, worth: 50 });
     let text = w.toText();
     let other = newWorld(Input { });
     other.foreign = (kind, data) => Unknown(kind, data, fromJson<Shape>(data));
     other.foreignFresh = kind => w.dataOf(Gem { });
     other.fromText(text);
     let e = other.find("Rubis")!;
-    check(e.all()[0] is Unknown && e.get<Shape>()!.form == Form.Ball && other.every<Shape>().length == 1);
+    check(e.all()[0] is Unknown && e.get<Shape>()!.form == Form.Sphere && other.every<Shape>().length == 1);
     check(abs(hit(e, vec(0, 0, 0), vec(0, 0, -1), Files { })! - 4.5) < 1e-9);
     check(other.toText() == text);
     // Ses données se copient avant de se changer.
@@ -294,10 +294,10 @@ test "un rayon touche ce qui est devant lui" {
     check(abs(hit(e, vec(0, 0, 0), vec(0, 0, -1), v)! - 4.5) < 1e-9);
     check(hit(e, vec(0, 0, 0), vec(0, 0, 1), v) == null);
     check(hit(e, vec(0.6, 0, 0), vec(0, 0, -1), v) == null);
-    e.size = vec(2, 1, 1);
+    e.scale = vec(2, 1, 1);
     check(abs(hit(e, vec(0.6, 0, 0), vec(0, 0, -1), v)! - 4.5) < 1e-9);
-    e.get<Shape>()!.form = Form.Ball;
-    e.size = vec(1, 1, 1);
+    e.get<Shape>()!.form = Form.Sphere;
+    e.scale = vec(1, 1, 1);
     check(hit(e, vec(0.49, 0.49, 0), vec(0, 0, -1), v) == null);
 }
 
@@ -321,7 +321,7 @@ test "le monde sait toujours où il en est, quoi que l'on ajoute, retire ou reno
     a.name = "B";
     check(w.find("A") == null && w.find("B") == a);
     let old = w.add("Vieux", vec(0, 0, 0));
-    old.carry("Enfant", vec(0, 1, 0)).add(Bell { });
+    old.addChild("Enfant", vec(0, 1, 0)).add(Bell { });
     check(w.every<Bell>().length == 2 && w.find("Enfant") != null);
     let made = w.add("M", vec(0, 0, 0)).add(Maker { });
     w.update(0.01);
@@ -342,13 +342,13 @@ test "le monde sait toujours où il en est, quoi que l'on ajoute, retire ou reno
 test "une pose retenue suit ce qui change" {
     let w = newWorld(Input { });
     let a = w.add("A", vec(1, 2, 3));
-    let b = a.carry("B", vec(0, 0, 1));
+    let b = a.addChild("B", vec(0, 0, 1));
     check(b.pose().place == vec(1, 2, 4));
-    a.turn.y = 90;
+    a.rotation.y = 90;
     check(b.pose().place.minus(vec(2, 2, 3)).length() < 1e-9);
-    a.turn.y = 0;
-    a.size.z = 2;
-    a.place.x = 5;
+    a.rotation.y = 0;
+    a.scale.z = 2;
+    a.position.x = 5;
     check(b.pose().place == vec(5, 2, 5));
 }
 

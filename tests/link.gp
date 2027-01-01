@@ -20,20 +20,20 @@ test "le reflet suit les objets qui arrivent, s'en vont et changent de porteur" 
     let w = newWorld(Input { });
     let a = w.add("A", vec(0, 0, 0));
     let b = w.add("B", vec(1, 0, 0));
-    b.carry("Enfant", vec(0, 1, 0)).add(Shape { form: Form.Ball });
+    b.addChild("Enfant", vec(0, 1, 0)).add(Shape { form: Form.Sphere });
     let s = shadowOf(w);
     let there = Follower(w);
     let here = Follower(s);
     check(there.look(true).isEmpty());
     let same = () => { here.apply(sent(there.look(true))); return s.toText() == w.toText(); };
-    w.add("C", vec(2, 0, 0)).carry("Petit", vec(0, 0, 1));
+    w.add("C", vec(2, 0, 0)).addChild("Petit", vec(0, 0, 1));
     check(same());
     w.delete(b);
     check(same() && s.all().length == 3);
     w.put(w.find("Petit")!, a, null);
     check(same() && s.find("Petit")!.parent()?.name == "A");
-    a.add(Lamp { });                                // un composant de plus, pendant le jeu
-    check(same() && s.find("A")!.get<Lamp>() != null);
+    a.add(Light { });                               // un composant de plus, pendant le jeu
+    check(same() && s.find("A")!.get<Light>() != null);
     w.sky.fog = 0.5;
     check(same() && s.sky.fog == 0.5);
     w.put(a, w.find("C"), 0);                       // il emporte ceux qu'il porte
@@ -48,7 +48,7 @@ test "une autre scène remplace tout, même avec les mêmes numéros" {
     let there = Follower(w);
     let here = Follower(s);
     let other = newWorld(Input { });
-    other.add("Autre", vec(5, 0, 0)).add(Eye { });
+    other.add("Autre", vec(5, 0, 0)).add(Camera { });
     w.fromText(other.toText());
     here.apply(sent(there.look(true)));
     check(s.toText() == other.toText());
@@ -60,7 +60,7 @@ test "ce que l'éditeur ajoute au reflet arrive dans le jeu, sans confondre leur
     let s = shadowOf(w);
     let there = Follower(w);
     let here = Follower(s);
-    s.find("A")!.carry("De l'éditeur", vec(1, 0, 0));
+    s.find("A")!.addChild("De l'éditeur", vec(1, 0, 0));
     w.add("Du jeu", vec(3, 0, 0));                  // en même temps
     there.apply(sent(here.look(false)));
     check(a.children().map(e => e.name) == ["De l'éditeur"] && a.children()[0].id < 0);
@@ -72,8 +72,8 @@ test "un réglage ne change que ce qu'il touche" {
     let w = newWorld(Input { });
     let e = w.add("A", vec(0, 0, 0));
     e.add(Shape { });
-    let lamp = e.add(Lamp { });
-    e.add(Eye { });
+    let light = e.add(Light { });
+    e.add(Camera { });
     let s = shadowOf(w);
     let mine = s.find("A")!;
     let step = (act: () => void) => {
@@ -84,16 +84,16 @@ test "un réglage ne change que ce qu'il touche" {
         return c;
     };
     check(step(() => { }) == null);
-    e.place = vec(7, 0, 0);                         // le jeu le déplace pendant que l'on règle sa couleur
-    step(() => { let d = s.dataOf(mine.all()[0]); d.fields()["tiles"] = Json.Double(4); mine.replace(0, s.read("Shape", d)); });
-    check(e.get<Shape>()!.tiles == 4 && e.place.x == 7);
-    check(e.get<Lamp>()! == lamp);                  // les autres composants n'ont pas été refaits
+    e.position = vec(7, 0, 0);                      // le jeu le déplace pendant que l'on règle sa couleur
+    step(() => { let d = s.dataOf(mine.all()[0]); d.fields()["tiling"] = Json.Double(4); mine.replace(0, s.read("Shape", d)); });
+    check(e.get<Shape>()!.tiling == 4 && e.position.x == 7);
+    check(e.get<Light>()! == light);                // les autres composants n'ont pas été refaits
     step(() => mine.replace(1, null));
-    check(e.get<Lamp>() == null && e.all().length == 2);
-    step(() => { mine.add(Figure { file: "robot.glb" }); });
-    check(e.get<Figure>()!.file == "robot.glb");
-    step(() => { mine.name = "B"; mine.size = vec(2, 2, 2); });
-    check(e.name == "B" && e.size == vec(2, 2, 2) && e.place.x == 7);
+    check(e.get<Light>() == null && e.all().length == 2);
+    step(() => { mine.add(Model { file: "robot.glb" }); });
+    check(e.get<Model>()!.file == "robot.glb");
+    step(() => { mine.name = "B"; mine.scale = vec(2, 2, 2); });
+    check(e.name == "B" && e.scale == vec(2, 2, 2) && e.position.x == 7);
     // Et l'état du jeu revient dans le reflet.
     setState(s, mine, fromJson<State>(toJson(stateOf(w, e, true))));
     check(s.toText() == w.toText());

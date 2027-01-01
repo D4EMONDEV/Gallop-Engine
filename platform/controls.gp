@@ -24,7 +24,7 @@ private let STICK_LABELS = ["manche ←", "manche →", "manche ↑", "manche �
 private let MICE = ["", "Mouse Left", "Mouse Middle", "Mouse Right", "Mouse 4", "Mouse 5"];
 private let MOUSE_LABELS = ["", "clic gauche", "clic du milieu", "clic droit", "bouton 4", "bouton 5"];
 
-// Celles qu'un jeu a toujours, et dont se sert Walker.
+// Celles qu'un jeu a toujours, et dont se sert CharacterController.
 let AHEAD = "Avancer";
 let BACK = "Reculer";
 let LEFT = "Gauche";

@@ -44,7 +44,7 @@ struct Ask {
     height: int;
     scale: double;
     seconds: double;                        // 0 : le jeu est en pause
-    camera: Camera? = null;                 // null : par l'œil du joueur
+    camera: Viewpoint? = null;              // null : par la caméra du joueur
     touches: Touches = Touches { };
     isMuted: bool = false;
     chosen: int[] = [];                     // les objets dont l'éditeur veut l'état
@@ -138,16 +138,16 @@ class Follower {
 // --- L'état d'un objet ---
 
 method(State) stateOf(w: World, e: Entity, hasParts: bool) {
-    return State { id: e.id, name: e.name, place: e.place, turn: e.turn, size: e.size,
+    return State { id: e.id, name: e.name, place: e.position, turn: e.rotation, size: e.scale,
         parts: if (hasParts) e.all().map(p => PartState { kind: w.kindOf(p), data: w.dataOf(p) }) else null };
 }
 
 // Le met dans cet état.
 method setState(w: World, e: Entity, s: State) {
     e.name = s.name;
-    e.place = s.place;
-    e.turn = s.turn;
-    e.size = s.size;
+    e.position = s.place;
+    e.rotation = s.turn;
+    e.scale = s.size;
     let parts = s.parts ?? return;
     while (e.all().length > parts.length) { e.replace(e.all().length - 1, null); }
     for (let i, p in parts) {
@@ -180,9 +180,9 @@ method(Change?) changeOf(a: State, b: State) {
 // Fait ce changement, sauf ce qui n'a plus de sens : un composant qui n'est plus là.
 method applyChange(w: World, e: Entity, c: Change) {
     e.name = c.name ?? e.name;
-    e.place = c.place ?? e.place;
-    e.turn = c.turn ?? e.turn;
-    e.size = c.size ?? e.size;
+    e.position = c.place ?? e.position;
+    e.rotation = c.turn ?? e.rotation;
+    e.scale = c.size ?? e.scale;
     let isThere = (rank: int, kind: string) => rank < e.all().length && w.kindOf(e.all()[rank]) == kind;
     for (let p in c.parts) {
         match (p) {

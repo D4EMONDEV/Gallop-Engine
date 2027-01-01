@@ -449,7 +449,7 @@ class Page {
                 var to = from;
                 while (to < l.length && isNamed(l[to])) { to++; }
                 let name = l.substring(from, to);
-                // Le champ d'un autre objet : « entity().turn.y ».
+                // Le champ d'un autre objet : « entity().rotation.y ».
                 let chain = if (to < l.length && l[to] == '.' || chains.length >= MOST_CHAINS) "" else expressionAt(l, from);
                 if (chain.contains(".") && !chain.startsWith("this.") && !chains.contains(chain) && !text.isQuoted(placeAt(i, from + 1))) { chains.push(chain); glance(chain, i); }
                 let isField = from > 0 && l[from - 1] == '.' && !l.substring(0, from).endsWith("this.");

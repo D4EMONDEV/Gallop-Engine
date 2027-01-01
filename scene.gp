@@ -5,7 +5,7 @@
 //     // Tourne sur lui-même.
 //     class Spin extends Component {
 //         var speed: double = 90;                 // en degrés par seconde
-//         override method update(seconds: double) { entity().turn.y += speed * seconds; }
+//         override method update(seconds: double) { entity().rotation.y += speed * seconds; }
 //     }
 //
 // L'éditeur assemble les objets, et un jeu peut aussi le faire lui-même :
@@ -35,8 +35,8 @@ abstract class Component {
     // À chaque pas du jeu. `seconds` est toujours court, un soixantième de seconde au plus.
     method update(seconds: double) { }
 
-    // Un autre objet touche le sien, ou entre dans sa zone ; puis ne le touche plus. Il faut que les deux aient un Solid, un Body, une Zone ou un Walker, et
-    // que l'un des deux bouge : un Body ou un Walker.
+    // Un autre objet touche le sien, ou entre dans sa zone ; puis ne le touche plus. Il faut que les deux aient un Collider, un RigidBody, un Trigger ou un CharacterController, et
+    // que l'un des deux bouge : un RigidBody ou un CharacterController.
     method touched(other: Entity) { }
     method left(other: Entity) { }
 
@@ -53,9 +53,9 @@ abstract class Component {
 
     // Fait entendre ce fichier, .wav ou .ogg, là où est l'objet : playSound("sons/pièce.ogg"). S'il s'en va, le son finit où il était.
     method playSound(file: string) { playSound(file, 1); }
-    // `volume` : 1 pour le son tel quel, 0.5 deux fois moins fort. `reach` : jusqu'où on l'entend, en mètres ; 0, partout pareil.
+    // `volume` : 1 pour le son tel quel, 0.5 deux fois moins fort. `range` : jusqu'où on l'entend, en mètres ; 0, partout pareil.
     method playSound(file: string, volume: double) { playSound(file, volume, 30); }
-    method playSound(file: string, volume: double, reach: double) { world().sounds?.play(file, entity(), volume, reach); }
+    method playSound(file: string, volume: double, range: double) { world().sounds?.play(file, entity(), volume, range); }
 
     // --- Pour Entity ---
 
@@ -95,9 +95,9 @@ method(Component) shown(p: Component) { return if (p is Unknown(u)) u.twin ?? p 
 class Entity {
     let id: int;                            // le même dans le fichier de la scène, et pendant le jeu
     var name: string;
-    var place: Vec3;                        // son milieu, vu de l'objet qui le porte, ou du monde
-    var turn: Vec3 = Vec3 { };              // penché vers nous (x), tourné comme une toupie (y), penché sur le côté (z)
-    var size: Vec3 = Vec3 { x: 1, y: 1, z: 1 };
+    var position: Vec3;                     // son milieu, vu de l'objet qui le porte, ou du monde
+    var rotation: Vec3 = Vec3 { };          // penché vers nous (x), tourné comme une toupie (y), penché sur le côté (z)
+    var scale: Vec3 = Vec3 { x: 1, y: 1, z: 1 };
     var isGone: bool = false;
     var template: string = "";              // pour un exemplaire, le fichier de son modèle : objets/pièce.prefab
     var origin: int = 0;                    // le numéro, dans ce modèle, de l'objet dont il est la copie
@@ -116,7 +116,7 @@ class Entity {
         this.home = home;
         this.id = id;
         this.name = name;
-        this.place = place;
+        this.position = place;
     }
 
     method(World) world() { return home ?? throw EngineError { message: "« ${name} » n'est plus dans aucun monde" }; }
@@ -162,7 +162,7 @@ class Entity {
     }
 
     // Un nouvel objet, que celui-ci porte : il bouge et tourne avec lui.
-    method(Entity) carry(name: string, place: Vec3) { return world().add(name, place, this); }
+    method(Entity) addChild(name: string, place: Vec3) { return world().add(name, place, this); }
 
     // --- Son modèle ---
 
@@ -175,21 +175,21 @@ class Entity {
     // --- Où il est ---
 
     method(Pose) ownPose() {
-        if (place != knownPlace || turn != knownTurn || size != knownSize) {
-            known = posed(place, turn, size);
-            knownPlace = place;
-            knownTurn = turn;
-            knownSize = size;
+        if (position != knownPlace || rotation != knownTurn || scale != knownSize) {
+            known = posed(position, rotation, scale);
+            knownPlace = position;
+            knownTurn = rotation;
+            knownSize = scale;
         }
         return known;
     }
 
     // Dans le monde, une fois placé et tourné par tous ceux qui le portent.
     method(Pose) pose() { return if (let h = holder) h.pose().of(ownPose()) else ownPose(); }
-    method(Vec3) worldPlace() { return if (let h = holder) h.pose().point(place) else place; }
+    method(Vec3) worldPosition() { return if (let h = holder) h.pose().point(position) else position; }
 
     // Le met à cet endroit du monde.
-    method moveTo(where: Vec3) { place = if (let h = holder) h.pose().within(where) ?? place else where; }
+    method moveTo(where: Vec3) { position = if (let h = holder) h.pose().within(where) ?? position else where; }
 
     // Le met à cette pose du monde, quel que soit celui qui le porte.
     method poseAs(p: Pose) {
@@ -198,9 +198,9 @@ class Entity {
             let o = h.pose();
             own = Pose { right: o.backward(p.right) ?? return, up: o.backward(p.up) ?? return, back: o.backward(p.back) ?? return, place: o.within(p.place) ?? return };
         }
-        place = own.place;
-        size = vec(own.right.length(), own.up.length(), own.back.length());
-        turn = turnOf(own.right.unit(), own.up.unit(), own.back.unit());
+        position = own.place;
+        scale = vec(own.right.length(), own.up.length(), own.back.length());
+        rotation = turnOf(own.right.unit(), own.up.unit(), own.back.unit());
     }
 
     // Le retire du monde avec ceux qu'il porte, à la fin de ce pas de jeu.
@@ -244,9 +244,9 @@ struct Sky {
 // Ce que rencontre un rayon.
 struct Hit {
     entity: Entity;
-    place: Vec3;                            // en quel point,
-    side: Vec3;                             // vers où regarde la surface,
-    far: double;                            // et à quelle distance
+    point: Vec3;                            // en quel point,
+    normal: Vec3;                           // vers où regarde la surface,
+    distance: double;                       // et à quelle distance
 }
 
 // Ce qui fait tomber les objets et sait lesquels se touchent. physics.gp le donne au monde.
@@ -321,9 +321,9 @@ class World {
     constructor(input: Input) {
         this.input = input;
         know<Shape>("Shape");
-        know<Figure>("Figure");
-        know<Lamp>("Lamp");
-        know<Eye>("Eye");
+        know<Model>("Model");
+        know<Light>("Light");
+        know<Camera>("Camera");
     }
 
     // Écrit cette ligne dans le journal de l'éditeur, ou dans le terminal.
@@ -373,7 +373,7 @@ class World {
         return list;
     }
 
-    // Tous les composants de cette classe, ou qui suivent cette interface : world.every<Solid>().
+    // Tous les composants de cette classe, ou qui suivent cette interface : world.every<Collider>().
     method(T[]) every<T>() {
         let g = groupOf<T>();
         let found: T[] = [];
@@ -469,8 +469,8 @@ class World {
     method playSound(file: string, volume: double) { sounds?.play(file, null, volume, 0); }
 
     // Le premier objet que l'on rencontre en partant de là dans cette direction, à cent mètres au plus ; null s'il n'y en a pas. Seuls comptent ceux que l'on
-    // touche, avec un Solid, un Body ou un Walker. Qui part de dedans un objet ne le voit pas : world().ray(eye.worldPlace(), camera.front()).
-    method(Hit?) ray(from: Vec3, way: Vec3) { return ray(from, way, 100); }
+    // touche, avec un Collider, un RigidBody ou un CharacterController. Qui part de dedans un objet ne le voit pas : world().raycast(camera.position(), camera.view().front()).
+    method(Hit?) raycast(from: Vec3, way: Vec3) { return ray(from, way, 100); }
     method(Hit?) ray(from: Vec3, way: Vec3, far: double) { return forces?.ray(this, from, way, far); }
 
     // Les objets que l'on touche à moins de cette distance de là : ce que souffle une explosion.
@@ -487,8 +487,8 @@ class World {
         change();
     }
 
-    // Passe à cette scène à la fin de ce pas de jeu : world().open("scenes/niveau 2.scene").
-    method open(scene: string) { next = scene; }
+    // Passe à cette scène à la fin de ce pas de jeu : world().loadScene("scenes/niveau 2.scene").
+    method loadScene(scene: string) { next = scene; }
 
     // --- Les classes de composants ---
 
@@ -540,15 +540,15 @@ class World {
     private method(Block) blockOf(e: Entity, isWhole: bool) {
         if (!isWhole && (e.lost != null || e.head() == e)) { return copyBlock(e); }
         let b = Block { kind: "entity", id: e.id, name: e.name, fields: spotOf(e) };
-        if (e.size != vec(1, 1, 1)) { b.fields["scale"] = pointOf(e.size); }
+        if (e.scale != vec(1, 1, 1)) { b.fields["scale"] = pointOf(e.scale); }
         for (let p in partsOf(e)) { b.blocks.push(blockOf(p)); }
         for (let c in e.children()) { b.blocks.push(blockOf(c, isWhole)); }
         return b;
     }
     private static method(Json[string]) spotOf(e: Entity) {
         let all: Json[string] = [];
-        if (e.place != Vec3 { }) { all["position"] = pointOf(e.place); }
-        if (e.turn != Vec3 { }) { all["rotation"] = pointOf(e.turn); }
+        if (e.position != Vec3 { }) { all["position"] = pointOf(e.position); }
+        if (e.rotation != Vec3 { }) { all["rotation"] = pointOf(e.rotation); }
         return all;
     }
 
@@ -592,8 +592,8 @@ class World {
         lastId = max(lastId, id);
         if (b.kind == "copy") { return copied(b, id, isCopy); }
         let e = Entity(this, id, b.name ?? "", pointIn(b, "position") ?? Vec3 { });
-        e.turn = pointIn(b, "rotation") ?? e.turn;
-        e.size = pointIn(b, "scale") ?? e.size;
+        e.rotation = pointIn(b, "rotation") ?? e.rotation;
+        e.scale = pointIn(b, "scale") ?? e.scale;
         addAll(e, b, isCopy);
         return e;
     }
@@ -661,12 +661,12 @@ class World {
 
     // --- Les objets modèles : voir template.gp ---
 
-    // Un nouvel exemplaire de cet objet modèle : world().copyOf("objets/pièce.prefab", place).
-    method(Entity) copyOf(path: string, place: Vec3) { return copyOf(path, place, null); }
+    // Un nouvel exemplaire de cet objet modèle : world().instantiate("objets/pièce.prefab", place).
+    method(Entity) instantiate(path: string, place: Vec3) { return copyOf(path, place, null); }
     method(Entity) copyOf(path: string, place: Vec3, parent: Entity?) {
         let t = templateOf(path);
         let e = pieceOf(t, t.root, Copying { isNew: true }, path, null);
-        e.place = place;
+        e.position = place;
         settle(e, parent, null);
         return e;
     }
@@ -691,8 +691,8 @@ class World {
         let t = templateOf(path);
         let n = pieceOf(t, t.root, Copying { ids: [t.root.id: e.id] }, path, null);
         n.name = e.name;
-        n.place = e.place;
-        n.turn = e.turn;
+        n.position = e.position;
+        n.rotation = e.rotation;
         let parent = e.parent();
         let rank = rankOf(e);
         delete(e);
@@ -703,7 +703,7 @@ class World {
     // Garde cet objet dans ce fichier, avec ceux qu'il porte, comme modèle ; il en devient le premier exemplaire.
     method(Entity) toTemplate(e: Entity, path: string) {
         let w = workshop([]);
-        w.fromText(textOf(e), null, null, true).place = Vec3 { };
+        w.fromText(textOf(e), null, null, true).position = Vec3 { };
         w.writeTemplate(path);
         templates.remove(path);
         return again(e, path);
@@ -720,8 +720,8 @@ class World {
             isThere[p.origin] = true;
             if (changeOf(this, p, old) == null) { continue; }
             let o = t.pieces[p.origin] ?? continue;
-            if (p != e) { o.name = p.name; o.place = p.place; o.turn = p.turn; }
-            o.size = p.size;
+            if (p != e) { o.name = p.name; o.position = p.position; o.rotation = p.rotation; }
+            o.scale = p.scale;
             while (o.all().length > 0) { o.replace(o.all().length - 1, null); }
             for (let s in partsOf(p)) { o.add(w.read(s.kind, s.data)); }
             for (let c in p.children()) { if (c.head() != e) { w.fromText(textOf(c), o, null, true); } }
@@ -814,14 +814,14 @@ class World {
         } catch (wrong: EngineError) {
             if (!problems.contains(wrong.message)) { problems.push(wrong.message); }
             let left = Entity(this, id, "", Vec3 { });
-            left.size = pointIn(b, "scale") ?? left.size;
+            left.scale = pointIn(b, "scale") ?? left.scale;
             left.lost = b;
             left.template = path;
             e = left;
         }
         e!.name = (b.fields["name"] ?? Json.Null).text() ?? e!.name;
-        e!.place = pointIn(b, "position") ?? Vec3 { };
-        e!.turn = pointIn(b, "rotation") ?? Vec3 { };
+        e!.position = pointIn(b, "position") ?? Vec3 { };
+        e!.rotation = pointIn(b, "rotation") ?? Vec3 { };
         return e!;
     }
 
@@ -830,10 +830,10 @@ class World {
         let own = c.changes[o.id] ?? Block { };
         // Une copie prend d'autres numéros ; seul le premier objet a déjà reçu le sien.
         let known = if (c.isNew && head != null) null else c.ids[o.id];
-        let e = Entity(this, known ?? freshId(), (own.fields["name"] ?? Json.Null).text() ?? o.name, pointIn(own, "position") ?? o.place);
+        let e = Entity(this, known ?? freshId(), (own.fields["name"] ?? Json.Null).text() ?? o.name, pointIn(own, "position") ?? o.position);
         if (known != null) { lastId = max(lastId, known); }
-        e.turn = pointIn(own, "rotation") ?? o.turn;
-        e.size = pointIn(own, "scale") ?? o.size;
+        e.rotation = pointIn(own, "rotation") ?? o.rotation;
+        e.scale = pointIn(own, "scale") ?? o.scale;
         e.follow(head ?? e, o.id, template);
         if (!own.fields.contains("hasOwnParts")) {
             let parts = t.parts[o.id]!;
@@ -854,59 +854,59 @@ class World {
 
 // --- Ce qui se voit ---
 
-enum Form { Box, Ball, Tube, Cone, Plane }
+enum Form { Box, Sphere, Cylinder, Cone, Plane }
 
 // De quoi une forme est faite.
-enum Matter { Plain, Polished, Metal, Glass, Light }
+enum Material { Plain, Polished, Metal, Glass, Light }
 
 // Ce que l'on voit d'un objet : une forme d'un mètre, à la taille de l'objet.
 class Shape extends Component {
     var form: Form = Form.Box;
     var color: Color = Color.Rgb(200, 200, 205, 255);
-    var matter: Matter = Matter.Plain;
-    var rough: double = 0.2;                // de 0 à 1, un miroir ou tout mat : pour ce qui est poli, en métal ou en verre
-    var power: double = 3;                  // de 0 à 10, pour ce qui est fait de lumière : au-delà de 1, elle déborde
+    var material: Material = Material.Plain;
+    var roughness: double = 0.2;            // de 0 à 1, un miroir ou tout mat : pour ce qui est poli, en métal ou en verre
+    var emission: double = 3;               // de 0 à 10, pour ce qui est fait de lumière : au-delà de 1, elle déborde
     var hasGrid: bool = false;              // des lignes tous les mètres, pour voir les tailles
-    var picture: string = "";               // une image collée dessus : images/herbe.png
-    var tiles: double = 1;                  // combien de fois elle se répète
+    var texture: string = "";               // une image collée dessus : images/herbe.png
+    var tiling: double = 1;                 // combien de fois elle se répète
 }
 
 // Un modèle fait avec Blender ou un autre logiciel : .glb, .gltf ou .obj.
-class Figure extends Component {
+class Model extends Component {
     var file: string = "";                  // modeles/robot.glb
-    var motion: string = "";                // le mouvement qu'il fait, s'il est animé : Walk
-    var pace: double = 1;                   // à quelle vitesse
+    var animation: string = "";             // le mouvement qu'il fait, s'il est animé : Walk
+    var speed: double = 1;                  // à quelle vitesse
     private var time: double = 0;
 
-    override method update(seconds: double) { time += seconds * pace; }
+    override method update(seconds: double) { time += seconds * speed; }
 
     // Change de mouvement, et le reprend au début.
-    method play(name: string) { if (name != motion) { motion = name; time = 0; } }
+    method play(name: string) { if (name != animation) { animation = name; time = 0; } }
     method(double) moment() { return time; }
 }
 
 // Une lumière, qui éclaire tout autour d'elle ; ou un projecteur, qui éclaire vers le bas tant qu'on ne le tourne pas.
-class Lamp extends Component {
+class Light extends Component {
     var color: Color = Color.Rgb(255, 220, 170, 255);
-    var power: double = 3;                  // sa force à un mètre : deux fois plus loin, elle éclaire quatre fois moins
-    var beam: double = 0;                   // pour en faire un projecteur, de combien il s'ouvre, en degrés, de 0 à 160
-    var reach: double = 0;                  // jusqu'où elle éclaire, en mètres ; 0 : aussi loin que cela se voit
+    var intensity: double = 3;              // sa force à un mètre : deux fois plus loin, elle éclaire quatre fois moins
+    var spotAngle: double = 0;              // pour en faire un projecteur, de combien il s'ouvre, en degrés, de 0 à 160
+    var range: double = 0;                  // jusqu'où elle éclaire, en mètres ; 0 : aussi loin que cela se voit
     var hasShadows: bool = true;            // ce qu'elle éclaire fait de l'ombre
 
     method(Vec3) way() { return entity().pose().way(vec(0, -1, 0)).unit(vec(0, -1, 0)); }
 }
 
-// L'œil du joueur. Le premier du monde est celui qui sert.
-class Eye extends Component {
+// Ce que voit le joueur. La première du monde est celle qui sert.
+class Camera extends Component {
     var height: double = 0;                 // au-dessus du milieu de l'objet, en mètres
     var pitch: double = 0;                  // de combien il lève la tête, en degrés, de -89 à 89
-    var angle: double = 70;                 // ce qu'il voit de haut en bas, en degrés, de 20 à 120
+    var fieldOfView: double = 70;           // ce qu'il voit de haut en bas, en degrés, de 20 à 120
 
-    method(Vec3) place() { return entity().worldPlace().plus(vec(0, height, 0)); }
+    method(Vec3) position() { return entity().worldPosition().plus(vec(0, height, 0)); }
 
     // Ce qu'il voit, selon où est l'objet et de quel côté il est tourné.
-    method(Camera) camera() {
+    method(Viewpoint) view() {
         let b = entity().pose().back.unit();
-        return Camera { place: place(), yaw: degrees(atan2(b.x, b.z)), pitch: max(-89.9, min(89.9, degrees(asin(max(-1, min(1, -b.y)))) + pitch)), angle: angle };
+        return Viewpoint { position: position(), yaw: degrees(atan2(b.x, b.z)), pitch: max(-89.9, min(89.9, degrees(asin(max(-1, min(1, -b.y)))) + pitch)), fieldOfView: fieldOfView };
     }
 }

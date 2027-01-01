@@ -93,7 +93,7 @@ class Steps {
             }
             let last = area(b.x, b.y + rows.length * TALL - offset, b.width, TALL);
             if (isAdding) {
-                ui.field("watch", area(last.x + 4, last.y + 1, min(300, last.width - 8), TALL), "", "entity().place.y", s => { isAdding = false; if (s.trim() != "") { t.watchFor(s.trim()); } });
+                ui.field("watch", area(last.x + 4, last.y + 1, min(300, last.width - 8), TALL), "", "entity().position.y", s => { isAdding = false; if (s.trim() != "") { t.watchFor(s.trim()); } });
                 if (ui.input.wasPressed(Key.Escape)) { isAdding = false; }
                 return;
             }

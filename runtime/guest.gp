@@ -97,8 +97,8 @@ class Guest {
         if (t.chosen.length > 0) { if (let e = follower.find(t.chosen.last())) { tell(e, true); } }
         for (let id in t.chosen) { if (let e = follower.find(id)) { tell(e, false); } }
         if (t.camera != null) {
-            for (let l in world.group<Lamp>()) { tell(l.entity(), false); }
-            for (let l in world.group<Eye>()) { tell(l.entity(), false); }
+            for (let l in world.group<Light>()) { tell(l.entity(), false); }
+            for (let l in world.group<Camera>()) { tell(l.entity(), false); }
         }
         return all;
     }

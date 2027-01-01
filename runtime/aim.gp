@@ -15,8 +15,8 @@ method(double?) hit(e: Entity, from: Vec3, way: Vec3, files: Files) {
         let seen = shown(p);
         if (seen is Shape(s)) {
             if (s.form == Form.Plane) { low.y = -0.01; high.y = 0.01; }
-            isRound = s.form == Form.Ball;
-        } else if (seen is Figure(f)) {
+            isRound = s.form == Form.Sphere;
+        } else if (seen is Model(f)) {
             let m = files.model(f.file) ?? continue;
             low = vec(-m.width / 2, 0, -m.depth / 2);
             high = vec(m.width / 2, m.height, m.depth / 2);
@@ -51,7 +51,7 @@ struct Bounds {
         for (let p in e.all()) {
             let seen = shown(p);
             if (seen is Shape(s)) { let h = if (s.form == Form.Plane) 0.0 else 0.5; add(e.pose(), vec(-0.5, -h, -0.5), vec(0.5, h, 0.5)); }
-            else if (seen is Figure(f)) { let m = files.model(f.file) ?? continue; add(e.pose(), vec(-m.width / 2, 0, -m.depth / 2), vec(m.width / 2, m.height, m.depth / 2)); }
+            else if (seen is Model(f)) { let m = files.model(f.file) ?? continue; add(e.pose(), vec(-m.width / 2, 0, -m.depth / 2), vec(m.width / 2, m.height, m.depth / 2)); }
         }
         if (isAll) { for (let c in e.children()) { add(c, files, true); } }
     }
@@ -61,16 +61,16 @@ struct Bounds {
 method(double) bottomOf(e: Entity, files: Files) {
     var b = Bounds { };
     b.add(e, files, true);
-    return if (b.isEmpty()) e.worldPlace().y else b.low.y;
+    return if (b.isEmpty()) e.worldPosition().y else b.low.y;
 }
 
 // D'où regarder ce monde pour le voir en entier.
-method(Camera) wholeView(world: World, files: Files, angle: double) {
+method(Viewpoint) wholeView(world: World, files: Files, angle: double) {
     var b = Bounds { };
     for (let e in world.tops()) { b.add(e, files, true); }
-    let c = Camera { yaw: 35, pitch: -22, angle: angle };
+    let c = Viewpoint { yaw: 35, pitch: -22, fieldOfView: angle };
     let far = (if (b.isEmpty()) 1 else max(0.05, b.radius())) / sin(radians(angle) / 2) * 1.05;
-    return c with { place: (if (b.isEmpty()) vec(0, 0, 0) else b.middle()).minus(c.front().times(far)) };
+    return c with { position: (if (b.isEmpty()) vec(0, 0, 0) else b.middle()).minus(c.front().times(far)) };
 }
 
 private method(double?) toBall(at: Vec3, way: Vec3) {

@@ -13,13 +13,13 @@ class Files {
     var folder: string = "";                // celui du projet, d'où partent les chemins
     let problems: string[] = [];            // ce qui n'a pas pu se lire
     private let images: Kept<Image>[string] = [];
-    private let models: Kept<Model>[string] = [];
+    private let models: Kept<ModelData>[string] = [];
     private let sounds: Kept<Reel>[string] = [];
     private let flats: Kept<Reel>[string] = [];
 
     // null si ce fichier n'a pas pu se lire : `problems` dit pourquoi.
     method(Image?) image(path: string) { return known(images, path, whole => loadImage(whole)); }
-    method(Model?) model(path: string) { return known(models, path, whole => loadModel(whole)); }
+    method(ModelData?) model(path: string) { return known(models, path, whole => loadModel(whole)); }
 
     // `isFlat` : le même dans les deux oreilles, pour le placer dans l'espace.
     method(Reel?) sound(path: string, isFlat: bool) { return known(if (isFlat) flats else sounds, path, whole => readSound(whole, isFlat)); }
@@ -51,7 +51,7 @@ private class Kept<T> {
 }
 
 // L'objet de ce fichier : .glb ou .gltf, avec ses matières, ses os et ses mouvements ; ou .obj, avec les couleurs et les images de son fichier .mtl.
-method(Model) loadModel(path: string) {
+method(ModelData) loadModel(path: string) {
     let name = path.toLower();
     return if (name.endsWith(".glb") || name.endsWith(".gltf")) readGltf(path) else readObject(path);
 }

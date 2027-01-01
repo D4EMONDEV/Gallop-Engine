@@ -14,9 +14,9 @@ entity 1 "Pré" {
 
     Shape {
         color = #62844A
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 2 "Comptoir" {
@@ -25,9 +25,9 @@ entity 2 "Comptoir" {
 
     Shape {
         color = #96663E
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 3 "Tablette" {
@@ -36,9 +36,9 @@ entity 3 "Tablette" {
 
     Shape {
         color = #C49664
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 4 "Étagère" {
@@ -47,9 +47,9 @@ entity 4 "Étagère" {
 
     Shape {
         color = #C49664
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 5 "Pied" {
@@ -58,9 +58,9 @@ entity 5 "Pied" {
 
     Shape {
         color = #96663E
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 6 "Pied" {
@@ -69,9 +69,9 @@ entity 6 "Pied" {
 
     Shape {
         color = #96663E
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 7 "Fond" {
@@ -80,9 +80,9 @@ entity 7 "Fond" {
 
     Shape {
         color = #2C3E6E
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 8 "Côté" {
@@ -91,9 +91,9 @@ entity 8 "Côté" {
 
     Shape {
         color = #344A82
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 9 "Poteau" {
@@ -102,9 +102,9 @@ entity 9 "Poteau" {
 
     Shape {
         color = #96663E
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 10 "Côté" {
@@ -113,9 +113,9 @@ entity 10 "Côté" {
 
     Shape {
         color = #344A82
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 11 "Poteau" {
@@ -124,9 +124,9 @@ entity 11 "Poteau" {
 
     Shape {
         color = #96663E
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 entity 12 "Toit" {
@@ -139,7 +139,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #CE342E
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -149,7 +149,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #EEE8DC
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -159,7 +159,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #CE342E
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -169,7 +169,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #EEE8DC
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -178,7 +178,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #CE342E
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -188,7 +188,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #EEE8DC
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -198,7 +198,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #CE342E
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -208,7 +208,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #EEE8DC
-            rough = 0.9
+            roughness = 0.9
         }
     }
 
@@ -218,7 +218,7 @@ entity 12 "Toit" {
 
         Shape {
             color = #CE342E
-            rough = 0.9
+            roughness = 0.9
         }
     }
 }
@@ -228,10 +228,10 @@ entity 22 "Ampoule" {
     scale = 0.12, 0.12, 0.12
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #FFD678
-        matter = Light
-        power = 4
+        material = Light
+        emission = 4
     }
 }
 
@@ -240,10 +240,10 @@ entity 23 "Ampoule" {
     scale = 0.12, 0.12, 0.12
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #FF966E
-        matter = Light
-        power = 4
+        material = Light
+        emission = 4
     }
 }
 
@@ -252,10 +252,10 @@ entity 24 "Ampoule" {
     scale = 0.12, 0.12, 0.12
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #8CDCFF
-        matter = Light
-        power = 4
+        material = Light
+        emission = 4
     }
 }
 
@@ -264,10 +264,10 @@ entity 25 "Ampoule" {
     scale = 0.12, 0.12, 0.12
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #FFD678
-        matter = Light
-        power = 4
+        material = Light
+        emission = 4
     }
 }
 
@@ -276,10 +276,10 @@ entity 26 "Ampoule" {
     scale = 0.12, 0.12, 0.12
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #FF966E
-        matter = Light
-        power = 4
+        material = Light
+        emission = 4
     }
 }
 
@@ -288,10 +288,10 @@ entity 27 "Ampoule" {
     scale = 0.12, 0.12, 0.12
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #8CDCFF
-        matter = Light
-        power = 4
+        material = Light
+        emission = 4
     }
 }
 
@@ -300,19 +300,19 @@ entity 28 "Ampoule" {
     scale = 0.12, 0.12, 0.12
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #FFD678
-        matter = Light
-        power = 4
+        material = Light
+        emission = 4
     }
 }
 
 entity 29 "Lumière du stand" {
     position = 0, 2.2, -1.6
 
-    Lamp {
+    Light {
         color = #FFDCAF
-        power = 6
+        intensity = 6
     }
 }
 
@@ -382,25 +382,25 @@ entity 42 "Par terre" {
     position = 0, 0.3, -5
     scale = 20, 0.6, 16
 
-    Zone { }
+    Trigger { }
     Ground { }
 }
 
 entity 43 "Orgue" {
     position = 5, 1.5, -3
 
-    Speaker {
+    AudioSource {
         file = "sons/orgue.ogg"
         volume = 0.45
-        reach = 25
+        range = 25
     }
 }
 
 entity 44 "Joueur" {
     position = 0, 0.9, 1.4
 
-    Walker { }
-    Eye { height = 0.7 }
+    CharacterController { }
+    Camera { height = 0.7 }
     Thrower { }
 }
 

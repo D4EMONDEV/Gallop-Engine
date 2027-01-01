@@ -11,15 +11,15 @@ import scene;
 method(World) ground() {
     let w = newWorld(Input { });
     let e = w.add("Sol", vec(0, -0.5, 0));
-    e.size = vec(200, 1, 200);
-    e.add(Solid { });
+    e.scale = vec(200, 1, 200);
+    e.add(Collider { });
     return w;
 }
 method(Entity) thing(w: World, form: Form, place: Vec3, size: Vec3) {
     let e = w.add("Objet", place);
-    e.size = size;
+    e.scale = size;
     e.add(Shape { form: form });
-    e.add(Body { });
+    e.add(RigidBody { });
     return e;
 }
 
@@ -49,7 +49,7 @@ method heap(n: int, forms: Form[], seconds: double) {
         let k = size();
         let form = forms[i % forms.length];
         let e = thing(w, form, vec((random() * 2 - 1) * wide, 1 + i * 0.12 / wide, (random() * 2 - 1) * wide), if (form == Form.Box) vec(k, size(), size()) else vec(k, k, k));
-        e.turn = vec(random() * 360, random() * 360, random() * 360);
+        e.rotation = vec(random() * 360, random() * 360, random() * 360);
     }
     measure("${n} objets en tas", w, seconds);
     if (w.forces is Rigid(r)) {
@@ -61,9 +61,9 @@ private method(double) short(seconds: double) { return round(seconds * 100000) /
 
 // Sans rien : tout. Sinon une sorte, box, ball, tube, cone ou mix, combien, et combien de secondes.
 method main(args: string[]) {
-    let mix = [Form.Box, Form.Box, Form.Ball, Form.Tube, Form.Cone].copy();
+    let mix = [Form.Box, Form.Box, Form.Sphere, Form.Cylinder, Form.Cone].copy();
     if (args.length > 1) {
-        let forms = match (args[0]) { "box" => [Form.Box].copy(); "ball" => [Form.Ball].copy(); "tube" => [Form.Tube].copy(); "cone" => [Form.Cone].copy(); else => mix; };
+        let forms = match (args[0]) { "box" => [Form.Box].copy(); "ball" => [Form.Sphere].copy(); "tube" => [Form.Cylinder].copy(); "cone" => [Form.Cone].copy(); else => mix; };
         heap(args[1].toInt() ?? 300, forms, if (args.length > 2) double(args[2].toInt() ?? 5) else 5);
         return;
     }

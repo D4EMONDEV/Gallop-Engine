@@ -17,7 +17,7 @@ struct Fault {
 //
 //     ╭─ Erreur ── spin.gp:9:13
 //     │
-//     │  entity().turn.y += sped * seconds;
+//     │  entity().rotation.y += sped * seconds;
 //     │                     ^^^^
 //     │  Je ne connais pas le nom « sped ».
 //     │
@@ -109,7 +109,7 @@ test "les cadres de Gallop deviennent une liste de fautes" {
 
         ╭─ Erreur ── spin.gp:9:13
         │
-        │  entity().turn.y += sped * seconds;
+        │  entity().rotation.y += sped * seconds;
         │                     ^^^^
         │  Je ne connais pas le nom « sped », et cette
         │  phrase continue.

@@ -104,7 +104,7 @@ private class Reader {
         return rgb(part(1), part(2), part(3), alpha);
     }
 
-    method(Model) finish() {
+    method(ModelData) finish() {
         let b = Builder { };
         let parts: Part[] = [];
         let known: int[int] = [];                   // les coins déjà faits : chacun ne l'est qu'une fois
@@ -128,7 +128,7 @@ private class Reader {
             parts.push(Part { first: first, count: b.faces.length - first, color: if (m.picture == null) m.color else rgb(255, 255, 255, m.color.alpha()),
                 picture: m.picture });
         }
-        return Model(b.corners, b.faces, parts, [], null);
+        return ModelData(b.corners, b.faces, parts, [], null);
     }
 
     method(Vec3) faceSide(t: Triangle) {
@@ -155,7 +155,7 @@ private class Rounds {
     }
 }
 
-method(Model) readObject(path: string) {
+method(ModelData) readObject(path: string) {
     let lines = readLines(path) ?? throw EngineError { message: "impossible de lire « ${path} »" };
     let r = Reader { path: path, folder: path.substring(0, (path.lastIndexOf("/") ?? -1) + 1) };
     r.read(lines);

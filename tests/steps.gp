@@ -5,10 +5,8 @@ import editor.code.tracker;
 import editor.docks;
 import tests.robot;
 
-private let F9 = 0x40000042;
 private let F10 = 0x40000043;
 private let F11 = 0x40000044;
-private let SHIFT = 0x400000E1;
 
 private let SPIN = """
     import engine;
@@ -19,7 +17,7 @@ private let SPIN = """
         private var turns: int = 0;
         override method update(seconds: double) {
             let more = angle(seconds);
-            entity().turn.y += more;
+            entity().rotation.y += more;
             turns++;
         }
         private method(double) angle(seconds: double) {
@@ -88,7 +86,7 @@ test "un point rouge arrête le jeu, montre ce que vaut chaque nom, et l'on avan
         check(t.stops.length == 0);
         r.key(F5);
         check(r.until(() => r.ed.codes.front == null) && r.ed.isRunning() && !t.isHalted());
-        check(r.until(() => r.named("Cube").turn.y > 1) && !r.journal().contains("Erreur"));
+        check(r.until(() => r.named("Cube").rotation.y > 1) && !r.journal().contains("Erreur"));
         r.key(F5);
         check(!r.ed.isRunning() && r.ed.codes.front?.path == "spin.gp");
     });
@@ -140,7 +138,7 @@ test "un point peut attendre qu'une chose soit vraie, ou seulement écrire" {
         // Ce que l'on surveille se lit à chaque arrêt.
         r.tap("value this");                                                // replié, il laisse voir la suite
         r.tap("Surveiller");
-        r.type("entity().turn.y");
+        r.type("entity().rotation.y");
         r.key(13);
         r.wait(5);
         check(t.extras.length == 1 && t.extras[0]!.type == "double" && (t.extras[0]!.text.toDouble() ?? 0) > 0);
@@ -154,7 +152,7 @@ test "un point peut attendre qu'une chose soit vraie, ou seulement écrire" {
         r.ed.keep(false);
         let again = Robot(r.folder);
         let all = again.ed.codes.tracker;
-        check(all.stops.map(s => "${s.path}:${s.line} ${s.condition}${s.words}") == ["spin.gp:8 tour {turns} de {entity().name}", "spin.gp:9 turns == 3"] && all.watched == ["entity().turn.y"]);
+        check(all.stops.map(s => "${s.path}:${s.line} ${s.condition}${s.words}") == ["spin.gp:8 tour {turns} de {entity().name}", "spin.gp:9 turns == 3"] && all.watched == ["entity().rotation.y"]);
     });
 }
 

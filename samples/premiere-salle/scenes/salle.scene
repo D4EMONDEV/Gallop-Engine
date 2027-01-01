@@ -9,7 +9,7 @@ entity 1 "Sol" {
         color = #CEC8BC
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 2 "Mur du fond" {
@@ -20,7 +20,7 @@ entity 2 "Mur du fond" {
         color = #BA6C52
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 3 "Mur de gauche" {
@@ -31,7 +31,7 @@ entity 3 "Mur de gauche" {
         color = #BA6C52
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 4 "Mur de droite" {
@@ -42,7 +42,7 @@ entity 4 "Mur de droite" {
         color = #BA6C52
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 5 "Pièces" {
@@ -109,7 +109,7 @@ entity 6 "Marche 1" {
         color = #A0764C
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 8 "Marche 2" {
@@ -120,7 +120,7 @@ entity 8 "Marche 2" {
         color = #A0764C
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 10 "Marche 3" {
@@ -131,7 +131,7 @@ entity 10 "Marche 3" {
         color = #A0764C
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 12 "Marche 4" {
@@ -142,7 +142,7 @@ entity 12 "Marche 4" {
         color = #A0764C
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 14 "Marche 5" {
@@ -153,7 +153,7 @@ entity 14 "Marche 5" {
         color = #A0764C
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 16 "Marche 6" {
@@ -164,7 +164,7 @@ entity 16 "Marche 6" {
         color = #A0764C
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 18 "Balcon" {
@@ -175,7 +175,7 @@ entity 18 "Balcon" {
         color = #789682
         hasGrid = true
     }
-    Solid { }
+    Collider { }
 }
 
 entity 22 "Boule" {
@@ -183,12 +183,12 @@ entity 22 "Boule" {
     scale = 1.6, 1.6, 1.6
 
     Shape {
-        form = Ball
+        form = Sphere
         color = Red
-        matter = Polished
-        rough = 0.08
+        material = Polished
+        roughness = 0.08
     }
-    Solid { size = 0.75, 1, 0.75 }
+    Collider { size = 0.75, 1, 0.75 }
 }
 
 entity 23 "Boule" {
@@ -196,12 +196,12 @@ entity 23 "Boule" {
     scale = 1.6, 1.6, 1.6
 
     Shape {
-        form = Ball
+        form = Sphere
         color = LightBlue
-        matter = Glass
-        rough = 0.08
+        material = Glass
+        roughness = 0.08
     }
-    Solid { size = 0.75, 1, 0.75 }
+    Collider { size = 0.75, 1, 0.75 }
 }
 
 entity 24 "Boule" {
@@ -209,32 +209,32 @@ entity 24 "Boule" {
     scale = 1.6, 1.6, 1.6
 
     Shape {
-        form = Ball
+        form = Sphere
         color = White
-        matter = Metal
-        rough = 0.08
+        material = Metal
+        roughness = 0.08
     }
-    Solid { size = 0.75, 1, 0.75 }
+    Collider { size = 0.75, 1, 0.75 }
 }
 
 entity 25 "Lampe du balcon" {
     position = 10, 6.5, -10
     scale = 0.3, 0.3, 0.3
 
-    Lamp { power = 6 }
+    Light { intensity = 6 }
 
     Shape {
-        form = Ball
+        form = Sphere
         color = #FFD696
-        matter = Light
+        material = Light
     }
 }
 
 entity 26 "Joueur" {
     position = 0, 1, 9
 
-    Walker { }
-    Eye { height = 0.7 }
+    CharacterController { }
+    Camera { height = 0.7 }
     Return { }
     Score { }
 }

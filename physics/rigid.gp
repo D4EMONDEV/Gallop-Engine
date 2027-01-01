@@ -29,7 +29,7 @@ private let LEAP = 1.0;                     // un objet que le jeu déplace de p
 class Thing {
     let entity: Entity;
     let mass: Mass = Mass { };
-    let body: Body?;                        // null s'il ne tombe pas
+    let body: RigidBody?;                   // null s'il ne tombe pas
     let parts: Touchable[] = [];
     let next: Touchable[] = [];             // les mêmes, relus quand le monde change
     let looks: Look[] = [];
@@ -47,7 +47,7 @@ class Thing {
 }
 
 // Ce dont dépend la forme d'un morceau : s'il change, on le refait.
-private struct Look { size: Vec3; middle: Vec3; whole: Vec3; outline: Outline; form: Form?; shape: Shape?; }
+private struct Look { size: Vec3; middle: Vec3; whole: Vec3; outline: ColliderShape; form: Form?; shape: Shape?; }
 
 // Ce qu'un solide en mouvement rencontre.
 struct Cast {
@@ -92,7 +92,7 @@ class Rigid implements Forces {
         this.files = files;
         shapes = Shapes { files: files };
         let m = Mass { };
-        let none = Zone { };
+        let none = Trigger { };
         facet = hullPiece(m, none, Hull(triangleMould(), [vec(0, 0, 0), vec(1, 0, 0), vec(0, 1, 0)]), null, 0);
         walkers = roundPiece(m, none, [vec(0, 0, 0), vec(0, 1, 0)], 0.5);
     }
@@ -138,12 +138,12 @@ class Rigid implements Forces {
     }
 
     // Le corps dont ce solide fait partie : le sien, ou celui de l'objet le plus proche qui le porte.
-    private static method(Body?) bodyOf(p: Touchable) {
-        if (p is Body(b)) { return b; }
-        if (p is Walker) { return null; }
+    private static method(RigidBody?) bodyOf(p: Touchable) {
+        if (p is RigidBody(b)) { return b; }
+        if (p is CharacterController) { return null; }
         var e: Entity? = p.entity();
         while (e != null) {
-            if (let b = e.get<Body>()) { if (b.isPlaying()) { return b; } }
+            if (let b = e.get<RigidBody>()) { if (b.isPlaying()) { return b; } }
             e = e.parent();
         }
         return null;
@@ -183,7 +183,7 @@ class Rigid implements Forces {
         let pieces: Piece[] = [];
         for (let p in t.parts) {
             t.looks.push(lookOf(p));
-            if (p is Walker(w)) {
+            if (p is CharacterController(w)) {
                 let radius = min(w.body.x, w.body.z) / 2;
                 let half = max(0, w.body.y / 2 - radius);
                 let q = roundPiece(m, p, if (half > 0) [vec(0, -half, 0), vec(0, half, 0)] else [vec(0, 0, 0)], radius);
@@ -191,9 +191,9 @@ class Rigid implements Forces {
                 q.isLively = true;
                 pieces.push(q);
             } else if (p is Skin(s)) {
-                let q = shapes.make(m, s, t.world, t.worldTurn, !free && p is Solid) ?? continue;
-                q.isGhost = p is Zone;
-                if (p is Solid(solid)) { q.grip = solid.grip; q.bounce = solid.bounce; }
+                let q = shapes.make(m, s, t.world, t.worldTurn, !free && p is Collider) ?? continue;
+                q.isGhost = p is Trigger;
+                if (p is Collider(solid)) { q.grip = solid.friction; q.bounce = solid.bounce; }
                 q.isLively = free;
                 pieces.push(q);
             }
@@ -212,7 +212,7 @@ class Rigid implements Forces {
     }
 
     // Son centre de gravité, et ce qui résiste à le faire tourner. Ses morceaux sont ensuite comptés à partir de ce centre.
-    private method weigh(t: Thing, b: Body, pieces: Piece[]) {
+    private method weigh(t: Thing, b: RigidBody, pieces: Piece[]) {
         let w = Heft { };
         for (let p in pieces) { if (!p.isGhost) { if (let h = p.hull) { w.add(h); } else { w.add(p.ends[0], p.ends.last(), p.radius); } } }
         let m = t.mass;
@@ -227,7 +227,7 @@ class Rigid implements Forces {
         m.place = t.world.plus(t.worldTurn.apply(t.center));
         t.weight = if (b.mass > 0) b.mass else max(1e-3, w.volume * CRATE);
         m.ease = 1 / t.weight;
-        if (b.isUpright || w.volume <= 0) { m.local = [0.0; 6]; } else { let i = inverted(w.inertia(t.weight)); for (let k in 0..5) { m.local[k] = i[k]; } }
+        if (b.freezeRotation || w.volume <= 0) { m.local = [0.0; 6]; } else { let i = inverted(w.inertia(t.weight)); for (let k in 0..5) { m.local[k] = i[k]; } }
         m.aim();
         m.thin = 1e300;
         m.wide = 0;
@@ -244,24 +244,24 @@ class Rigid implements Forces {
     private static method(Look) lookOf(p: Touchable) {
         let e = p.entity();
         if (p is Skin(s)) {
-            let shape = if (s.outline == Outline.Same) e.get<Shape>() else null;
-            return Look { size: s.size, middle: s.middle, whole: e.size, outline: s.outline, form: shape?.form, shape: shape };
+            let shape = if (s.shape == ColliderShape.Same) e.get<Shape>() else null;
+            return Look { size: s.size, middle: s.center, whole: e.scale, outline: s.shape, form: shape?.form, shape: shape };
         }
-        return Look { size: if (p is Walker(w)) w.body else Vec3 { }, middle: Vec3 { }, whole: e.size, outline: Outline.Same, form: null, shape: null };
+        return Look { size: if (p is CharacterController(w)) w.body else Vec3 { }, middle: Vec3 { }, whole: e.scale, outline: ColliderShape.Same, form: null, shape: null };
     }
 
     // Sa forme dépend-elle encore de ce que l'on avait vu ?
     private static method(bool) isAlike(p: Touchable, l: Look) {
-        if (p.entity().size != l.whole) { return false; }
-        if (p is Skin(s)) { return s.size == l.size && s.middle == l.middle && s.outline == l.outline && l.shape?.form == l.form; }
-        return if (p is Walker(w)) w.body == l.size else true;
+        if (p.entity().scale != l.whole) { return false; }
+        if (p is Skin(s)) { return s.size == l.size && s.center == l.middle && s.shape == l.outline && l.shape?.form == l.form; }
+        return if (p is CharacterController(w)) w.body == l.size else true;
     }
 
     private static method readPose(t: Thing) {
         let e = t.entity;
-        t.place = e.place;
-        t.turn = e.turn;
-        t.world = e.worldPlace();
+        t.place = e.position;
+        t.turn = e.rotation;
+        t.world = e.worldPosition();
         t.worldTurn = turnOfEntity(e);
     }
 
@@ -270,11 +270,11 @@ class Rigid implements Forces {
         let e = t.entity;
         let m = t.mass;
         for (let i, p in t.parts) { if (!isAlike(p, t.looks[i])) { build(t); break; } }
-        let isMoved = e.place != t.place || e.turn != t.turn || e.parent() != null && (e.worldPlace().distance(t.world) > 1e-9 || differs(turnOfEntity(e), t.worldTurn));
+        let isMoved = e.position != t.place || e.rotation != t.turn || e.parent() != null && (e.worldPosition().distance(t.world) > 1e-9 || differs(turnOfEntity(e), t.worldTurn));
         if (let b = t.body) {
-            m.gravity = b.gravity;
+            m.gravity = b.gravityScale;
             m.drag = b.drag;
-            for (let p in m.pieces) { if (p.part is Solid(s)) { p.grip = s.grip; p.bounce = s.bounce; } }
+            for (let p in m.pieces) { if (p.part is Collider(s)) { p.grip = s.friction; p.bounce = s.bounce; } }
             if (b.mass > 0 && b.mass != t.weight) { build(t); }
             if (isMoved) {
                 readPose(t);
@@ -285,7 +285,7 @@ class Rigid implements Forces {
                 wake(m);
             }
             if (b.velocity != t.velocity) { m.vx = b.velocity.x; m.vy = b.velocity.y; m.vz = b.velocity.z; wake(m); }
-            if (b.spin != t.spin) { m.wx = radians(b.spin.x); m.wy = radians(b.spin.y); m.wz = radians(b.spin.z); wake(m); }
+            if (b.angularVelocity != t.spin) { m.wx = radians(b.angularVelocity.x); m.wy = radians(b.angularVelocity.y); m.wz = radians(b.angularVelocity.z); wake(m); }
             return;
         }
         if (!isMoved) { if (m.isMoving) { m.isMoving = false; m.stop(); } return; }
@@ -601,18 +601,18 @@ class Rigid implements Forces {
         if (let h = e.parent()) {
             e.moveTo(t.world);
             let back = turnOfEntity(h).back();
-            e.turn = m.turn.then(back).angles();
+            e.rotation = m.turn.then(back).angles();
         } else {
-            e.place = t.world;
-            e.turn = m.turn.angles();
+            e.position = t.world;
+            e.rotation = m.turn.angles();
         }
-        t.place = e.place;
-        t.turn = e.turn;
+        t.place = e.position;
+        t.turn = e.rotation;
         let b = t.body ?? return;
         b.velocity = vec(m.vx, m.vy, m.vz);
-        b.spin = vec(degrees(m.wx), degrees(m.wy), degrees(m.wz));
+        b.angularVelocity = vec(degrees(m.wx), degrees(m.wy), degrees(m.wz));
         t.velocity = b.velocity;
-        t.spin = b.spin;
+        t.spin = b.angularVelocity;
     }
 
     // --- Dormir ---
@@ -761,9 +761,9 @@ class Rigid implements Forces {
             let t = wholeOf(p) ?? continue;
             let b = t.body ?? continue;
             b.velocity = b.velocity.plus(vec(x, y, z).minus(t.velocity));
-            b.spin = b.spin.plus(vec(degrees(m.wx), degrees(m.wy), degrees(m.wz)).minus(t.spin));
+            b.angularVelocity = b.angularVelocity.plus(vec(degrees(m.wx), degrees(m.wy), degrees(m.wz)).minus(t.spin));
             t.velocity = b.velocity;
-            t.spin = b.spin;
+            t.spin = b.angularVelocity;
             break;
         }
     }
@@ -802,7 +802,7 @@ class Rigid implements Forces {
         refresh(world);
         let w = way.unit();
         let c = sweep([from], 0, w, far, null, false) ?? return null;
-        return Hit { entity: c.piece.whole ?? return null, place: from.plus(w.times(c.far)), side: c.side, far: c.far };
+        return Hit { entity: c.piece.whole ?? return null, point: from.plus(w.times(c.far)), normal: c.side, distance: c.far };
     }
 
     // Tous ceux dont un morceau est à moins de cette distance.
@@ -829,8 +829,8 @@ private method(bool) differs(a: Turn, b: Turn) { return abs(a.x * b.x + a.y * b.
 
 // Comment un objet est tourné dans le monde, avec tous ceux qui le portent.
 method(Turn) turnOfEntity(e: Entity) {
-    var t = turnBy(e.turn);
+    var t = turnBy(e.rotation);
     var p = e.parent();
-    while (p != null) { t = t.then(turnBy(p.turn)); p = p.parent(); }
+    while (p != null) { t = t.then(turnBy(p.rotation)); p = p.parent(); }
     return t;
 }

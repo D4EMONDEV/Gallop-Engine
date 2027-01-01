@@ -5,10 +5,10 @@ entity 1 "Pièce" {
     scale = 0.5, 0.08, 0.5
 
     Shape {
-        form = Tube
+        form = Cylinder
         color = Gold
-        matter = Metal
-        rough = 0.25
+        material = Metal
+        roughness = 0.25
     }
     Spin { speed = 140 }
     Coin { }

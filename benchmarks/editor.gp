@@ -15,7 +15,7 @@ private method measure(shapes: int) {
     openIn(ed);
     for (let i in 0..<shapes) {
         let e = ed.world.add("Forme", vec(i % 100 - 50, 0.5 + i / 10000, -(i / 100) % 100));
-        e.size = vec(0.5, 0.5, 0.5);
+        e.scale = vec(0.5, 0.5, 0.5);
         e.add(Shape { });
     }
     ed.ui.front.isUncapped = true;

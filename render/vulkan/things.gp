@@ -30,7 +30,7 @@ class Mesh {
     let id: int;
     var last: int = 0;                      // la dernière image où il a servi
 
-    constructor(card: Card, m: Model, id: int) {
+    constructor(card: Card, m: ModelData, id: int) {
         this.id = id;
         corners = stored(card, m.corners, FOR_CORNERS);
         let s = simpler(m, 8);

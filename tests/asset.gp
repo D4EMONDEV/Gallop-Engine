@@ -18,7 +18,7 @@ test "un modèle garde ses parties, ses couleurs et son image" {
     check(house.parts.filter(p => p.picture != null).length == 1);
 }
 
-private method(Model) modelOf(text: string) {
+private method(ModelData) modelOf(text: string) {
     let path = "${createTempFolder()!}/essai.obj";
     writeFile(path, text);
     return loadModel(path);
@@ -28,7 +28,7 @@ test "un fichier .obj écrit autrement" {
     let m = modelOf("v 0 0 0 1 0 0\nv 1 0 0\r\nv 1 1 0\n\tv 0 1 0\nf -4// -3// -2// -1//\ns off\no truc\nf 1 2 3\n");
     check(m.faces.length == 9 && m.parts.length == 1);
     // Sans « vn », une arête reste nette et un arrondi est lisse.
-    let sides = (m: Model) => (0..<m.corners.length by 8).map(i => "${round(double(m.corners[i + 3]) * 10)} ${round(double(m.corners[i + 4]) * 10)}");
+    let sides = (m: ModelData) => (0..<m.corners.length by 8).map(i => "${round(double(m.corners[i + 3]) * 10)} ${round(double(m.corners[i + 4]) * 10)}");
     let edge = sides(modelOf("v 0 0 0\nv 1 0 0\nv 0 0 1\nv 0 1 0\nf 1 2 3\nf 1 4 2\n"));
     check(edge[0] != edge[3]);
     let bend = sides(modelOf("v 0 0 0\nv 1 0 0\nv 1 0 1\nv 0 0 1\nv 2 -0.2 0\nv 2 -0.2 1\nf 1 4 3 2\nf 2 3 6 5\n"));
@@ -56,7 +56,7 @@ private method(string) coded(bytes: int[]) {
 }
 
 // Un fichier .gltf : un carré de 2 de côté, tourné vers nous, et ce qu'on y ajoute.
-private method(Model) squareOf(primitive: string, node: string, more: string, extra: double[]) {
+private method(ModelData) squareOf(primitive: string, node: string, more: string, extra: double[]) {
     let bytes: int[] = [];
     for (let x in [-1.0, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]) { bytes.pushLittleDouble(x, 4); }            // 0 : les coins
     for (let x in [0.0, 1, 1, 1, 1, 0, 0, 0]) { bytes.pushLittleDouble(x, 4); }                             // 48 : leur place sur l'image
@@ -96,7 +96,7 @@ test "un fichier .gltf : ses formes, ses matières et ses images" {
 test "les mouvements d'un fichier .gltf" {
     let moving = (kind: string, values: double[]) => squareOf(",\"indices\":2", "",
         ",\"animations\":[{\"name\":\"Go\",\"samplers\":[{\"input\":4,\"output\":5,\"interpolation\":\"${kind}\"}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}]}]", [1.0, 3] + values);
-    let where = (m: Model, t: double) => {
+    let where = (m: ModelData, t: double) => {
         let k = m.skeleton!;
         let pose: float[] = [];
         k.pose([Play { what: k.named("Go"), time: t, share: 1, isOnce: true }], pose);

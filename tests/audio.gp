@@ -78,7 +78,7 @@ private class Room {
         mixer = if (world.sounds is Mixer(m)) m else Mixer(files);
         world.sounds = mixer;
         writeTone(folder + "/note.wav", 0.2, 500);
-        world.add("Joueur", vec(0, 0, 0)).add(Eye { });
+        world.add("Joueur", vec(0, 0, 0)).add(Camera { });
     }
 
     // Laisse passer ce temps, pour de vrai.
@@ -88,7 +88,7 @@ private class Room {
 // Windows ne laisse pas lire un fichier que SDL écrit encore : là-bas, seul ce premier essai écoute, une fois la sortie fermée.
 private method(string) ringOnTheRight() {
     let r = Room();
-    r.world.add("Cloche", vec(3, 0, 0)).add(Speaker { file: "note.wav" });
+    r.world.add("Cloche", vec(3, 0, 0)).add(AudioSource { file: "note.wav" });
     r.wait(0.6);
     return r.recorder.path;
 }
@@ -102,24 +102,24 @@ test "un son vient du côté où il est, et de moins en moins fort" {
     if (onWindows()) { return; }
     let r = Room();
     let bell = r.world.add("Cloche", vec(3, 0, 0));
-    let s = bell.add(Speaker { file: "note.wav" });
+    let s = bell.add(AudioSource { file: "note.wav" });
     r.wait(0.15);
     r.recorder.forget();
     r.wait(0.3);
     let near = r.recorder.listen();
     check(near.right > 0.1 && near.right > near.left * 3 && near.left > 0);
-    bell.place = vec(-12, 0, 0);
+    bell.position = vec(-12, 0, 0);
     r.wait(0.3);
     r.recorder.forget();
     r.wait(0.3);
     let far = r.recorder.listen();
     check(far.left > far.right * 3 && far.left < near.right * 0.5);
-    bell.place = vec(0, 0, -40);                        // plus loin que l'on n'entend : il attend
+    bell.position = vec(0, 0, -40);                     // plus loin que l'on n'entend : il attend
     r.wait(0.4);
     r.recorder.forget();
     r.wait(0.2);
     check(r.recorder.listen().left == 0 && r.mixer.count() == 1);
-    bell.place = vec(0, 0, -1);                         // devant : des deux côtés pareil
+    bell.position = vec(0, 0, -1);                      // devant : des deux côtés pareil
     r.wait(0.3);
     r.recorder.forget();
     r.wait(0.2);
@@ -155,7 +155,7 @@ test "le son d'un objet qui s'en va finit, puis se tait" {
 
 test "un haut-parleur sans répétition s'éteint à la fin, et se rejoue" {
     let r = Room();
-    let s = r.world.add("Porte", vec(0, 0, -1)).add(Speaker { file: "note.wav", isLooping: false });
+    let s = r.world.add("Porte", vec(0, 0, -1)).add(AudioSource { file: "note.wav", isLooping: false });
     r.wait(0.05);
     check(s.isOn && r.mixer.count() == 1);
     r.wait(0.5);
@@ -179,7 +179,7 @@ test "en pause, le son s'arrête là où il en est" {
 test "la force de tout, et le silence" {
     if (onWindows()) { return; }
     let r = Room();
-    r.world.add("Musique", vec(0, 0, 0)).add(Speaker { file: "note.wav", reach: 0 });
+    r.world.add("Musique", vec(0, 0, 0)).add(AudioSource { file: "note.wav", range: 0 });
     r.wait(0.15);
     r.recorder.forget();
     r.wait(0.2);
@@ -212,7 +212,7 @@ private method(int) leaveWhileItRings() {
     g.view.files.folder = folder + "/";
     let mixer = if (g.world.sounds is Mixer(m)) m else Mixer(g.view.files);
     mixer.isMuted = false;                              // une fenêtre cachée se tait, d'habitude
-    g.world.add("Musique", vec(0, 0, 0)).add(Speaker { file: "note.wav", reach: 0 });
+    g.world.add("Musique", vec(0, 0, 0)).add(AudioSource { file: "note.wav", range: 0 });
     g.world.playSound("note.wav");
     for (let i in 1..3) { advance(g.world, 0.01); }
     return mixer.count();

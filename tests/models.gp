@@ -67,7 +67,7 @@ test "un modèle qui manque ne fait rien perdre" {
         let again = Robot(r.folder);
         check(again.named("Cube").lost != null && again.journal().contains("caisse"));
         again.ed.choose(again.named("Sol"), false);
-        again.ed.change("Déplacer", "", () => { again.named("Sol").place = vec(0, -1, 0); });
+        again.ed.change("Déplacer", "", () => { again.named("Sol").position = vec(0, -1, 0); });
         again.control('s');
         check(readFile(r.folder + "/scenes/depart.scene")!.contains("objets/caisse.prefab"));
         writeFile(r.folder + "/objets/caisse.prefab", model);
@@ -103,18 +103,18 @@ test "un curseur, et les réglages qui ne servent à rien ne se montrent pas" {
     robot(r => {
         r.tap("object Cube");
         let shape = () => r.named("Cube").get<Shape>()!;
-        let become = (m: Matter) => { r.ed.change("Changer la matière", "", () => { shape().matter = m; }); r.wait(1); };
-        become(Matter.Plain);
-        check(!r.sees("0 rough") && !r.sees("0 power") && !r.sees("0 tiles"));
-        become(Matter.Light);
-        check(!r.sees("0 rough") && r.sees("0 power"));
-        become(Matter.Polished);
-        check(r.sees("slide 0 rough") && !r.sees("0 power"));
-        let s = r.at("slide 0 rough");
+        let become = (m: Material) => { r.ed.change("Changer la matière", "", () => { shape().material = m; }); r.wait(1); };
+        become(Material.Plain);
+        check(!r.sees("0 roughness") && !r.sees("0 emission") && !r.sees("0 tiling"));
+        become(Material.Light);
+        check(!r.sees("0 roughness") && r.sees("0 emission"));
+        become(Material.Polished);
+        check(r.sees("slide 0 roughness") && !r.sees("0 emission"));
+        let s = r.at("slide 0 roughness");
         r.drag(s.x + s.width * 0.3, s.y + s.height / 2, s.right() + 80, s.y + s.height / 2);
-        check(shape().rough == 1);
+        check(shape().roughness == 1);
         r.control('z');
-        check(shape().rough < 1);
+        check(shape().roughness < 1);
     });
 }
 
@@ -147,7 +147,7 @@ test "les fichiers : leurs images, un dossier, une recherche, et tirer un modèl
         let to = r.seen(vec(2, 0, 2));
         r.drag(f.x + 40, f.y + 40, to.x, to.y);
         let made = r.ed.world.all().filter(e => e.name == "Cube");
-        check(made.length == 2 && made[1].place.minus(vec(2, made[1].place.y, 2)).length() < 0.6);
+        check(made.length == 2 && made[1].position.minus(vec(2, made[1].position.y, 2)).length() < 0.6);
         // La recherche ignore les dossiers, les accents et les majuscules.
         r.tap("find file");
         r.type("CAÎ");

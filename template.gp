@@ -1,6 +1,6 @@
 // Un objet modèle : un objet, avec ceux qu'il porte, gardé dans un fichier à lui, comme objets/pièce.prefab. On en pose autant d'exemplaires que l'on veut.
 //
-//     let coin = world().copyOf("objets/pièce.prefab", vec(0, 1, -3));
+//     let coin = world().instantiate("objets/pièce.prefab", vec(0, 1, -3));
 //
 // Une scène ne retient d'un exemplaire que ce qu'il a de différent : changer le modèle les change tous, sauf là où l'un d'eux a été réglé à part.
 import blocks;
@@ -33,7 +33,7 @@ class Template {
 //         gone = [3]                          // celui-ci a été effacé
 //
 //         change "Shape" { color = Gold }     // ce qu'un composant du modèle a de différent ; `change 1 "Shape"` : le deuxième de cette classe
-//         Solid { }                           // ce que l'exemplaire a en plus : des composants, et d'autres objets
+//         Collider { }                        // ce que l'exemplaire a en plus : des composants, et d'autres objets
 //
 //         piece 2 { position = 0, 2, 0 }      // de même pour un objet que porte le premier
 //     }
@@ -68,10 +68,10 @@ method(Block?) changeOf(world: World, e: Entity, t: Template) {
     let all = Block { kind: "piece", id: o.id };
     if (e.head() != e) {
         if (e.name != o.name) { all.fields["name"] = Json.Text(e.name); }
-        if (e.place != o.place) { all.fields["position"] = pointOf(e.place); }
-        if (e.turn != o.turn) { all.fields["rotation"] = pointOf(e.turn); }
+        if (e.position != o.position) { all.fields["position"] = pointOf(e.position); }
+        if (e.rotation != o.rotation) { all.fields["rotation"] = pointOf(e.rotation); }
     }
-    if (e.size != o.size) { all.fields["scale"] = pointOf(e.size); }
+    if (e.scale != o.scale) { all.fields["scale"] = pointOf(e.scale); }
     let now = world.partsOf(e);
     let before = t.parts[o.id]!;
     var isLike = now.length >= before.length;

@@ -86,11 +86,11 @@ class Lighting {
     }
 
     // Les lampes qui font de l'ombre : les plus grandes à l'écran d'abord, tant qu'il reste des images. Le numéro de la première image de chacune, ou -1.
-    private method(int[]) shadowed(f: Frame, all: Light[], shading: Batch[]) {
+    private method(int[]) shadowed(f: Frame, all: FrameLight[], shading: Batch[]) {
         let firsts = [-1; all.length];
         if (shading.length == 0) { return firsts; }
         let order = (0..<all.length).filter(i => all[i].hasShadows);
-        order.sortDownBy(i => all[i].end() / max(all[i].place.minus(f.camera.place).length(), 1));
+        order.sortDownBy(i => all[i].end() / max(all[i].place.minus(f.camera.position).length(), 1));
         for (let i in order) {
             let l = all[i];
             let sides = lampViews(l.place, l.way, l.opening(), l.end());
@@ -114,7 +114,7 @@ class Lighting {
     }
 
     // Une réserve trop petite est remplacée.
-    private method send(all: Light[], firsts: int[]) {
+    private method send(all: FrameLight[], firsts: int[]) {
         let numbers: float[] = [];
         for (let i, l in all) {
             let c = lightOf(l.color).times(l.power);

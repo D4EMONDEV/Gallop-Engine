@@ -93,7 +93,7 @@ struct Line { a: Vec3; b: Vec3; }
 class Piece {
     let sort: Sort;
     let mass: Mass;
-    let part: Component;                    // son Solid, son Body, sa Zone ou son Walker
+    let part: Component;                    // son Collider, son RigidBody, son Trigger ou son CharacterController
     var home: Entity? = null;               // l'objet qui a ce composant,
     var whole: Entity? = null;              // et celui qui tombe d'un seul morceau : la table, pour chacun de ses pieds
     var id: int = 0;

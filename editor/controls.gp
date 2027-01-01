@@ -81,7 +81,7 @@ class ControlsBox {
             ui.explain(plus, "Ajouter une touche, un bouton de la souris ou de la manette");
             if (ui.mark(plus, Sign.Plus, 13, Ink.Blue.color()) && !isTaken) { wanted = name; since = clock(); }
         }
-        // Celles que tout jeu a servent au Marcheur : elles se règlent, sans s'effacer.
+        // Celles que tout jeu a servent à CharacterController : elles se règlent, sans s'effacer.
         if (usual[name] != null) { return; }
         let bin = area(r.right() - 28, r.y + 5, 22, 22);
         ui.put("forget ${name}", bin);

@@ -23,10 +23,10 @@ private method(World) coins(folder: string) {
     let w = worldIn(folder);
     w.add("Sol", vec(0, 0, 0)).add(Shape { });
     let e = w.add("Pièce", vec(1, 2, 3));
-    e.size = vec(1, 0.1, 1);
-    e.add(Shape { form: Form.Tube });
+    e.scale = vec(1, 0.1, 1);
+    e.add(Shape { form: Form.Cylinder });
     e.add(Coin { });
-    e.carry("Reflet", vec(0, 1, 0)).add(Lamp { });
+    e.addChild("Reflet", vec(0, 1, 0)).add(Light { });
     w.toTemplate(e, "objets/pièce.prefab");
     return w;
 }
@@ -41,52 +41,52 @@ test "un objet devient un modèle, et son premier exemplaire" {
     let w = coins(createTempFolder()! + "/");
     let e = w.find("Pièce")!;
     check(e.template == "objets/pièce.prefab" && e.head() == e && !e.isPiece());
-    check(e.place == vec(1, 2, 3) && e.size == vec(1, 0.1, 1) && w.rankOf(e) == 1 && e.id == 2);
+    check(e.position == vec(1, 2, 3) && e.scale == vec(1, 0.1, 1) && w.rankOf(e) == 1 && e.id == 2);
     check(e.children()[0].isPiece() && e.children()[0].head() == e);
     // La scène ne retient que son nom, sa place et son modèle.
     let text = w.toText();
-    check(text.contains("objets/pièce.prefab") && !text.contains("Coin") && !text.contains("Lamp") && !text.contains("change") && !w.isDifferent(e));
+    check(text.contains("objets/pièce.prefab") && !text.contains("Coin") && !text.contains("Light") && !text.contains("change") && !w.isDifferent(e));
 }
 
 test "un exemplaire réglé à part garde ses différences, et suit son modèle pour le reste" {
     let w = coins(createTempFolder()! + "/");
     let a = w.find("Pièce")!;
-    let b = w.copyOf("objets/pièce.prefab", vec(5, 0, 0));
+    let b = w.instantiate("objets/pièce.prefab", vec(5, 0, 0));
     b.name = "Riche";
     b.get<Coin>()!.value = 50;
-    b.children()[0].place = vec(0, 2, 0);
-    b.add(Solid { });
-    b.carry("Étiquette", vec(0, 3, 0)).add(Shape { });
+    b.children()[0].position = vec(0, 2, 0);
+    b.add(Collider { });
+    b.addChild("Étiquette", vec(0, 3, 0)).add(Shape { });
     let text = w.toText();
     let ids = w.all().map(e => e.id);
 
     // On change le modèle, comme le ferait l'éditeur dans son onglet.
     let m = worldIn(w.folder);
     m.loadTemplate("objets/pièce.prefab");
-    check(m.tops().length == 1 && m.all().length == 2 && m.find("Pièce")!.place == vec(0, 0, 0));
+    check(m.tops().length == 1 && m.all().length == 2 && m.find("Pièce")!.position == vec(0, 0, 0));
     let c = m.find("Pièce")!.get<Coin>()!;
     c.speed = 180;
     c.value = 2;
-    m.find("Pièce")!.size = vec(2, 0.2, 2);
-    m.find("Reflet")!.place = vec(0, 9, 0);
+    m.find("Pièce")!.scale = vec(2, 0.2, 2);
+    m.find("Reflet")!.position = vec(0, 9, 0);
     m.find("Reflet")!.name = "Lueur";
-    m.find("Pièce")!.carry("Ombre", vec(0, -1, 0));
+    m.find("Pièce")!.addChild("Ombre", vec(0, -1, 0));
     m.writeTemplate("objets/pièce.prefab");
     w.refresh();
 
     let x = w.find("Pièce")!;
     let y = w.find("Riche")!;
-    check(x.get<Coin>()!.speed == 180 && x.get<Coin>()!.value == 2 && x.size == vec(2, 0.2, 2));
-    check(y.get<Coin>()!.speed == 180 && y.get<Coin>()!.value == 50 && y.size == vec(2, 0.2, 2) && y.get<Solid>() != null);
+    check(x.get<Coin>()!.speed == 180 && x.get<Coin>()!.value == 2 && x.scale == vec(2, 0.2, 2));
+    check(y.get<Coin>()!.speed == 180 && y.get<Coin>()!.value == 50 && y.scale == vec(2, 0.2, 2) && y.get<Collider>() != null);
     check(x.children().map(e => e.name) == ["Lueur", "Ombre"] && y.children().map(e => e.name) == ["Lueur", "Ombre", "Étiquette"]);
-    check(x.children()[0].place.y == 9 && y.children()[0].place.y == 2);
+    check(x.children()[0].position.y == 9 && y.children()[0].position.y == 2);
     // Les objets d'avant ont toujours le même numéro.
     check(ids.all(id => w.find(id) != null) && x.id == a.id && y.id == b.id);
     // Et la scène relue ailleurs est la même.
     check(again(w).toText() == w.toText());
     check(again(w).all().map(e => e.id) == w.all().map(e => e.id));
     // Elle ne dit que ce qui est différent.
-    check(text.contains("value = 50") && !text.contains("speed") && !text.contains("Lamp"));
+    check(text.contains("value = 50") && !text.contains("speed") && !text.contains("Light"));
 }
 
 test "effacer une pièce d'un exemplaire, ou en retirer un composant, est une différence" {
@@ -97,20 +97,20 @@ test "effacer une pièce d'un exemplaire, ou en retirer un composant, est une di
     let n = again(w).find("Pièce")!;
     check(n.children().length == 0 && n.all().length == 1 && n.get<Coin>() != null);
     let r = w.renew(e);
-    check(r.children().length == 1 && r.all().length == 2 && r.id == e.id && r.place == vec(1, 2, 3) && w.rankOf(r) == 1);
+    check(r.children().length == 1 && r.all().length == 2 && r.id == e.id && r.position == vec(1, 2, 3) && w.rankOf(r) == 1);
 }
 
 test "un exemplaire apprend ses différences à son modèle" {
     let w = coins(createTempFolder()! + "/");
-    let b = w.copyOf("objets/pièce.prefab", vec(5, 0, 0));
+    let b = w.instantiate("objets/pièce.prefab", vec(5, 0, 0));
     b.name = "Riche";
     b.get<Coin>()!.value = 50;
-    b.carry("Étiquette", vec(0, 3, 0)).add(Shape { });
+    b.addChild("Étiquette", vec(0, 3, 0)).add(Shape { });
     w.delete(b.children()[0]);
     let taught = w.teach(b);
     check(taught.name == "Riche" && taught.id == b.id && taught.children().map(e => e.name) == ["Étiquette"]);
     let a = w.find("Pièce")!;
-    check(a.get<Coin>()!.value == 50 && a.children().map(e => e.name) == ["Étiquette"] && a.place == vec(1, 2, 3));
+    check(a.get<Coin>()!.value == 50 && a.children().map(e => e.name) == ["Étiquette"] && a.position == vec(1, 2, 3));
     check(!w.toText().contains("change") && !w.toText().contains("gone"));
     // Détaché, il ne suit plus rien.
     w.detach(taught);
@@ -119,11 +119,11 @@ test "un exemplaire apprend ses différences à son modèle" {
 
 test "ce qu'un exemplaire a de différent se lit dans la scène" {
     let w = coins(createTempFolder()! + "/");
-    let b = w.copyOf("objets/pièce.prefab", vec(5, 0, 0));
+    let b = w.instantiate("objets/pièce.prefab", vec(5, 0, 0));
     b.get<Coin>()!.value = 50;
-    b.size = vec(2, 2, 2);
-    b.add(Shape { tiles: 3 });                                          // une deuxième forme
-    b.children()[0].get<Lamp>()!.power = 12;
+    b.scale = vec(2, 2, 2);
+    b.add(Shape { tiling: 3 });                                         // une deuxième forme
+    b.children()[0].get<Light>()!.intensity = 12;
     check(w.isDifferent(b) && w.textOf(b) == """
         copy ${b.id} "objets/pièce.prefab" {
             name = "Pièce"
@@ -132,18 +132,18 @@ test "ce qu'un exemplaire a de différent se lit dans la scène" {
             ids = "3:${b.children()[0].id}"
 
             change "Coin" { value = 50 }
-            Shape { tiles = 3 }
+            Shape { tiling = 3 }
 
             piece 3 {
-                change "Lamp" { power = 12 }
+                change "Light" { intensity = 12 }
             }
         }
 
         """.replace("3:", "${b.children()[0].origin}:").replace("piece 3", "piece ${b.children()[0].origin}"));
     // Le modèle gagne un composant avant les autres : les changements retrouvent le leur.
-    writeFile(w.folder + "objets/pièce.prefab", readFile(w.folder + "objets/pièce.prefab")!.replaceFirst("    Shape", "    Solid { }\n    Shape"));
+    writeFile(w.folder + "objets/pièce.prefab", readFile(w.folder + "objets/pièce.prefab")!.replaceFirst("    Shape", "    Collider { }\n    Shape"));
     let c = again(w).find(b.id)!;
-    check(c.get<Coin>()!.value == 50 && c.get<Solid>() != null && c.all().filter(p => p is Shape).length == 2);
+    check(c.get<Coin>()!.value == 50 && c.get<Collider>() != null && c.all().filter(p => p is Shape).length == 2);
 }
 
 test "un modèle se sert d'un autre, et jamais de lui-même" {
@@ -157,8 +157,8 @@ test "un modèle se sert d'un autre, et jamais de lui-même" {
     let p = c.children()[0];
     check(p.template == "objets/pièce.prefab" && p.head() == c && p.isPiece() && p.children()[0].head() == c);
     check(readFile(w.folder + "objets/coffre.prefab")!.contains("objets/pièce.prefab"));
-    p.children()[0].get<Lamp>()!.power = 12;
-    check(again(w).find("Coffre")!.children()[0].children()[0].get<Lamp>()!.power == 12);
+    p.children()[0].get<Light>()!.intensity = 12;
+    check(again(w).find("Coffre")!.children()[0].children()[0].get<Light>()!.intensity == 12);
 
     // Changer la pièce change celle du coffre, sauf sa valeur.
     let m = worldIn(w.folder);
@@ -188,12 +188,12 @@ test "sans son modèle, un exemplaire ne perd rien" {
     check(other.problems == ["le modèle « objets/pièce.prefab » manque"]);
     let e = other.find("Pièce")!;
     check(e.lost != null && e.all().length == 0);
-    e.place = vec(7, 7, 7);
+    e.position = vec(7, 7, 7);
     let kept = other.toText();
     moveFile(w.folder + "ailleurs.prefab", w.folder + "objets/pièce.prefab");
     let back = worldIn(w.folder);
     back.fromText(kept);
-    check(back.find("Pièce")!.get<Coin>()!.value == 50 && back.find("Pièce")!.place == vec(7, 7, 7) && back.find("Reflet") != null);
+    check(back.find("Pièce")!.get<Coin>()!.value == 50 && back.find("Pièce")!.position == vec(7, 7, 7) && back.find("Reflet") != null);
     // Le modèle n'est pas lisible.
     writeFile(w.folder + "objets/pièce.prefab", "prefab 1\nentity 1 { rien");
     let last = worldIn(w.folder);
@@ -207,7 +207,7 @@ test "l'éditeur reçoit entiers les exemplaires qu'un jeu crée" {
     mirror.fromText("scene 1");
     let mine = Follower(w);
     let theirs = Follower(mirror);
-    w.copyOf("objets/pièce.prefab", vec(5, 0, 0)).name = "Riche";
+    w.instantiate("objets/pièce.prefab", vec(5, 0, 0)).name = "Riche";
     theirs.apply(mine.look(true));
     check(mirror.find("Riche")!.get<Coin>() != null && mirror.find("Riche")!.children().length == 1 && mirror.problems.length == 0);
 }
@@ -233,7 +233,7 @@ test "un monde qui s'en va emporte ses modèles, même l'un dans l'autre" {
         let other = worldIn(folder);
         other.know<Counted>("Counted");
         other.fromText(w.toText());
-        check(other.every<Counted>().length == 1 && other.copyOf("objets/grand.prefab", vec(1, 0, 0)).children().length == 1);
+        check(other.every<Counted>().length == 1 && other.instantiate("objets/grand.prefab", vec(1, 0, 0)).children().length == 1);
     };
     make();
     check(Mark.left == 0);

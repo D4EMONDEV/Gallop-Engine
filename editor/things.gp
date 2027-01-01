@@ -205,15 +205,15 @@ class Things {
 struct Look { sign: Sign; ink: Ink; }
 method(Look) lookOf(e: Entity) {
     if (e.lost != null) { return Look { sign: Sign.Warning, ink: Ink.Bad }; }
-    if (e.get<Walker>() != null) { return Look { sign: Sign.Player, ink: Ink.Good }; }
-    if (let l = e.get<Lamp>()) { return Look { sign: if (l.beam > 0) Sign.Spot else Sign.Lamp, ink: Ink.Yellow }; }
-    if (e.get<Eye>() != null) { return Look { sign: Sign.Camera, ink: Ink.Violet }; }
-    if (e.get<Figure>() != null) { return Look { sign: Sign.Model, ink: Ink.Red }; }
+    if (e.get<CharacterController>() != null) { return Look { sign: Sign.Player, ink: Ink.Good }; }
+    if (let l = e.get<Light>()) { return Look { sign: if (l.spotAngle > 0) Sign.Spot else Sign.Lamp, ink: Ink.Yellow }; }
+    if (e.get<Camera>() != null) { return Look { sign: Sign.Camera, ink: Ink.Violet }; }
+    if (e.get<Model>() != null) { return Look { sign: Sign.Model, ink: Ink.Red }; }
     if (let s = e.get<Shape>()) {
-        return Look { sign: match (s.form) { Box => Sign.Cube; Ball => Sign.Ball; Tube => Sign.Tube; Cone => Sign.Cone; Plane => Sign.Plane; }, ink: Ink.Red };
+        return Look { sign: match (s.form) { Box => Sign.Cube; Sphere => Sign.Ball; Cylinder => Sign.Tube; Cone => Sign.Cone; Plane => Sign.Plane; }, ink: Ink.Red };
     }
-    if (e.get<Speaker>() != null) { return Look { sign: Sign.Sound, ink: Ink.Violet }; }
-    if (e.get<Zone>() != null) { return Look { sign: Sign.Zone, ink: Ink.Sky }; }
+    if (e.get<AudioSource>() != null) { return Look { sign: Sign.Sound, ink: Ink.Violet }; }
+    if (e.get<Trigger>() != null) { return Look { sign: Sign.Zone, ink: Ink.Sky }; }
     if (e.children().length > 0) { return Look { sign: Sign.Folder, ink: Ink.Steel }; }
     return if (e.all().length > 0) Look { sign: Sign.Code, ink: Ink.Sky } else Look { sign: Sign.Empty, ink: Ink.Steel };
 }
@@ -221,15 +221,15 @@ method(Look) lookOf(e: Entity) {
 // Ceux des composants du moteur.
 method(Sign) signOf(kind: string) {
     return match (kind) {
-        "Shape" => Sign.Shape; "Figure" => Sign.Model; "Lamp" => Sign.Lamp; "Solid" => Sign.Solid; "Eye" => Sign.Camera; "Walker" => Sign.Player;
-        "Body" => Sign.Fall; "Zone" => Sign.Zone; "Speaker" => Sign.Sound;
+        "Shape" => Sign.Shape; "Model" => Sign.Model; "Light" => Sign.Lamp; "Collider" => Sign.Solid; "Camera" => Sign.Camera; "CharacterController" => Sign.Player;
+        "RigidBody" => Sign.Fall; "Trigger" => Sign.Zone; "AudioSource" => Sign.Sound;
         else => Sign.Code;
     };
 }
 method(Ink) inkOf(kind: string) {
     return match (kind) {
-        "Shape" => Ink.Blue; "Figure" => Ink.Red; "Lamp" => Ink.Yellow; "Solid" => Ink.Good; "Eye" => Ink.Violet; "Walker" => Ink.Good;
-        "Body" => Ink.Good; "Zone" => Ink.Sky; "Speaker" => Ink.Violet;
+        "Shape" => Ink.Blue; "Model" => Ink.Red; "Light" => Ink.Yellow; "Collider" => Ink.Good; "Camera" => Ink.Violet; "CharacterController" => Ink.Good;
+        "RigidBody" => Ink.Good; "Trigger" => Ink.Sky; "AudioSource" => Ink.Violet;
         else => Ink.Sky;
     };
 }

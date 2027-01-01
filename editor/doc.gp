@@ -15,14 +15,14 @@ private struct Before { what: string; key: string; scene: string; chosen: int[];
 struct SavedDoc {
     path: string = "";
     content: string = "";                   // ce qu'il contenait, s'il n'est pas enregistré ; vide s'il l'est
-    camera: Camera = Camera { place: vec(9, 7, 13), yaw: 35, pitch: -22 };
+    camera: Viewpoint = Viewpoint { position: vec(9, 7, 13), yaw: 35, pitch: -22 };
     chosen: int[] = [];
 }
 
 class Doc {
     let world: World;
     var path: string;                       // scenes/depart.scene, objets/pièce.prefab ; vide pour une scène qui n'a pas encore de nom
-    var camera: Camera = Camera { place: vec(9, 7, 13), yaw: 35, pitch: -22 };
+    var camera: Viewpoint = Viewpoint { position: vec(9, 7, 13), yaw: 35, pitch: -22 };
     var chosen: int[] = [];                 // les objets choisis
     var isChanged: bool = false;            // depuis qu'il a été enregistré
     var edits: int = 0;                     // combien de fois il a changé

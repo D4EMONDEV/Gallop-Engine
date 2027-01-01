@@ -20,14 +20,14 @@ method advance(world: World, seconds: double) {
 
 // Montre un monde comme le voit le joueur, dans ce cadre, avec ce que ses composants écrivent par-dessus.
 method play(world: World, view: View, front: Front, scale: double, x: double, y: double, width: double, height: double) {
-    let eyes = world.every<Eye>();
+    let eyes = world.every<Camera>();
     if (eyes.length == 0) {
-        let text = "Personne ne regarde : il faut un objet avec un œil (Eye)";
+        let text = "Personne ne regarde : il faut un objet avec une caméra (Camera)";
         front.rect(x, y, width, height, Color.Black);
         front.text(x + (width - front.textWidth(text, 16 * scale)) / 2, y + height / 2, text, 16 * scale, Color.Gray);
         return;
     }
-    view.draw(world, eyes[0].camera(), x, y, width, height);
+    view.draw(world, eyes[0].view(), x, y, width, height);
     front.clip(x, y, width, height);
     let hud = Hud { width: width / scale, height: height / scale,
         write: (a, b, text, size, color) => front.text(x + a * scale, y + b * scale, text, size * scale, color),

@@ -26,7 +26,7 @@ private class Studio {
     }
 
     method(Canvas) see(action: (Frame) => void) {
-        let f = Frame { camera: Camera { place: vec(0, 0, 5), angle: 50 }, sun: vec(0, 0, 1) };
+        let f = Frame { camera: Viewpoint { position: vec(0, 0, 5), fieldOfView: 50 }, sun: vec(0, 0, 1) };
         action(f);
         front.begin(SIDE, SIDE);
         front.sheet(painter.draw(f, SIDE, SIDE), 0, 0);
@@ -63,7 +63,7 @@ test "une forme est à sa place, et ce qui est devant cache ce qui est derrière
 
 test "chaque forme se dessine, et tourne" {
     let s = Studio();
-    let filled = (m: Model, turn: Vec3) => {
+    let filled = (m: ModelData, turn: Vec3) => {
         let c = s.see(f => { f.add(m, posed(Vec3 { }, turn, vec(2, 2, 2)), Color.White).glow(1); });
         return c.pixels().filter(p => p & 0xFF > 128).length;
     };
@@ -78,7 +78,7 @@ test "chaque forme se dessine, et tourne" {
 test "une forme fait de l'ombre, sauf si elle brille" {
     let s = Studio();
     let under = (isLit: bool, hasShadows: bool) => light(s.see(f => {
-        f.camera = Camera { place: vec(0, 6, 0.01), pitch: -89.9, angle: 50 };
+        f.camera = Viewpoint { position: vec(0, 6, 0.01), pitch: -89.9, fieldOfView: 50 };
         f.sun = vec(1, 1, 0);
         f.hasShadows = hasShadows;
         f.add(cubeModel(), at(0, -0.5, 0, 6, 1, 6), Color.White);
@@ -154,7 +154,7 @@ test "une lampe éclaire ce qui est près d'elle, de sa couleur" {
         f.ambient = 0;
         f.sun = vec(0, 0, -1);
         f.add(cubeModel(), at(0, 0, 0, 3, 3, 0.1), Color.White);
-        if (isOn) { f.lights.pushAll([Light { place: vec(-1, 0, 0.6), power: 0.3, color: Color.Red }, Light { place: vec(1, 0, 0.6), power: 0.3, color: Color.Green }]); }
+        if (isOn) { f.lights.pushAll([FrameLight { place: vec(-1, 0, 0.6), power: 0.3, color: Color.Red }, FrameLight { place: vec(1, 0, 0.6), power: 0.3, color: Color.Green }]); }
     });
     let c = see(true);
     let left = c.colorAt(28, 50); let right = c.colorAt(72, 50);
@@ -164,17 +164,17 @@ test "une lampe éclaire ce qui est près d'elle, de sa couleur" {
 
 test "un projecteur n'éclaire que devant lui, et une lampe, pas plus loin que sa portée" {
     let s = Studio();
-    let see = (l: Light) => s.see(f => {
+    let see = (l: FrameLight) => s.see(f => {
         f.ambient = 0;
         f.sun = vec(0, 0, -1);
         f.add(cubeModel(), at(0, 0, 0, 3.6, 3.6, 0.1), Color.White);
         f.lights.push(l);
     });
-    let beam = see(Light { place: vec(0.9, 0, 2), power: 4, color: Color.White, way: vec(0, 0, -1), beam: 40 });
+    let beam = see(FrameLight { place: vec(0.9, 0, 2), power: 4, color: Color.White, way: vec(0, 0, -1), beam: 40 });
     check(light(beam.colorAt(70, 50)) > 400 && light(beam.colorAt(30, 50)) == 0 && light(beam.colorAt(70, 88)) == 0);
-    let short = see(Light { place: vec(0, 0, 0.5), power: 1, color: Color.White, reach: 1 });
+    let short = see(FrameLight { place: vec(0, 0, 0.5), power: 1, color: Color.White, reach: 1 });
     check(light(short.colorAt(50, 50)) > 500 && light(short.colorAt(80, 50)) == 0);
-    check(light(see(Light { place: vec(0, 0, 0.5), power: 1, color: Color.White }).colorAt(80, 50)) > 100);
+    check(light(see(FrameLight { place: vec(0, 0, 0.5), power: 1, color: Color.White }).colorAt(80, 50)) > 100);
 }
 
 test "des centaines de lampes éclairent chacune sa place" {
@@ -185,7 +185,7 @@ test "des centaines de lampes éclairent chacune sa place" {
         f.add(cubeModel(), at(0, 0, 0, 3.6, 3.6, 0.1), Color.White);
         for (let i in 0..<900) {
             let x = i % 30; let y = i / 30;
-            f.lights.push(Light { place: vec(-1.74 + x * 0.12, -1.74 + y * 0.12, 0.1), power: 0.004, color: if (x < 15) Color.Red else Color.Blue, reach: 0.3 });
+            f.lights.push(FrameLight { place: vec(-1.74 + x * 0.12, -1.74 + y * 0.12, 0.1), power: 0.004, color: if (x < 15) Color.Red else Color.Blue, reach: 0.3 });
         }
     });
     for (let y in 14..86 by 8) {
@@ -199,18 +199,18 @@ test "des centaines de lampes éclairent chacune sa place" {
 test "une lampe et un projecteur font de l'ombre, sauf si on ne veut pas" {
     let s = Studio();
     // Une plaque cache le milieu du mur.
-    let see = (l: Light) => s.see(f => {
-        f.camera = Camera { place: vec(0, 3, 4), pitch: -37, angle: 50 };
+    let see = (l: FrameLight) => s.see(f => {
+        f.camera = Viewpoint { position: vec(0, 3, 4), pitch: -37, fieldOfView: 50 };
         f.ambient = 0;
         f.sun = vec(0, 0, -1);
         f.add(cubeModel(), at(0, 0, 0, 6, 6, 0.1), Color.White);
         f.add(cubeModel(), at(0, 0, 1, 1, 1, 0.1), Color.White);
         f.lights.push(l);
     });
-    let c = Camera { place: vec(0, 3, 4), pitch: -37, angle: 50 };
+    let c = Viewpoint { position: vec(0, 3, 4), pitch: -37, fieldOfView: 50 };
     let lightAt = (from: Canvas, p: Vec3) => { let a = c.onImage(p, SIDE, SIDE)!; return light(from.colorAt(round(a.x), round(a.y))); };
     for (let beam in [0.0, 60.0]) {
-        var l = Light { place: vec(0, 0, 3), power: 6, color: Color.White, way: vec(0, 0, -1), beam: beam };
+        var l = FrameLight { place: vec(0, 0, 3), power: 6, color: Color.White, way: vec(0, 0, -1), beam: beam };
         let shot = see(l);
         check(lightAt(shot, vec(0, 0.6, 0.05)) == 0 && lightAt(shot, vec(0, 1.1, 0.05)) > 300);
         l.hasShadows = false;
@@ -262,7 +262,7 @@ test "une image trouée fait une ombre trouée" {
     i.rect(0, 0, 4, 8, Color.White);
     i.isSmooth = false;
     let c = s.see(f => {
-        f.camera = Camera { place: vec(0, 5, 0.01), pitch: -89.9, angle: 50 };
+        f.camera = Viewpoint { position: vec(0, 5, 0.01), pitch: -89.9, fieldOfView: 50 };
         f.sun = vec(1, 1, 0);
         f.add(sheetModel(), at(0, 0, 0, 4, 1, 4), Color.White);
         f.add(sheetModel(), at(1.5, 1, 0, 1.6, 1, 1.6), Color.White).picture = i;
@@ -275,7 +275,7 @@ test "un personnage prend la pose de ses mouvements" {
     let r = loadModel(inside("files/robot.glb"));
     check(r.animations() == ["Idle", "Walk", "Run", "Jump", "Wave"]);
     check(r.duration("Walk") == 1 && abs(r.duration("Run") - 0.6) < 0.0001 && abs(r.height - 1.85) < 0.01);
-    let see = (act: (Item) => void) => s.see(f => { f.camera = Camera { place: vec(0, 1, 4), angle: 50 }; f.background = Color.White; act(f.add(r, Pose { }, Color.White)); }).pixels();
+    let see = (act: (Item) => void) => s.see(f => { f.camera = Viewpoint { position: vec(0, 1, 4), fieldOfView: 50 }; f.background = Color.White; act(f.add(r, Pose { }, Color.White)); }).pixels();
     let still = see(i => { });
     check(see(i => i.play("Wave", 0)) != still && see(i => i.play("Walk", 0.25)) == see(i => i.play("Walk", 5.25)));
     var message = "";

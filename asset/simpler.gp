@@ -14,7 +14,7 @@ class Simpler {
 
 // Le modèle est coupé en `cells` tranches, dans chaque sens. Tous les coins d'un même petit cube qui regardent du même côté n'en font plus qu'un : celui qui est
 // le plus près de leur milieu.
-method(Simpler) simpler(m: Model, cells: int) {
+method(Simpler) simpler(m: ModelData, cells: int) {
     let found = Simpler { };
     let size = max(m.reach, 1e-9) * 2 / cells;
     for (let p in m.parts) {
@@ -58,10 +58,10 @@ method(Simpler) simpler(m: Model, cells: int) {
     return found;
 }
 
-private method(Vec3) placeOf(m: Model, corner: int) { let k = corner * 8; return vec(double(m.corners[k]), double(m.corners[k + 1]), double(m.corners[k + 2])); }
+private method(Vec3) placeOf(m: ModelData, corner: int) { let k = corner * 8; return vec(double(m.corners[k]), double(m.corners[k + 1]), double(m.corners[k + 2])); }
 
 // Le petit cube où est ce coin, et de quel côté il regarde : sans cela, l'arête d'une boîte deviendrait ronde.
-private method(int) keyOf(m: Model, corner: int, size: double, cells: int) {
+private method(int) keyOf(m: ModelData, corner: int, size: double, cells: int) {
     let k = corner * 8;
     var key = 0;
     for (let i in 0..2) { key = key * (cells + 1) + max(0, min(cells, floor((double(m.corners[k + i]) + m.reach) / size))); }

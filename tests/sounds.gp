@@ -14,7 +14,7 @@ test "poser un son dans la scène, le choisir et l'écouter" {
         r.tap("menu Son");
         let e = r.named("Son");
         let kind = e.all()[0];
-        check(kind is Speaker && r.ed.isChosen(e));
+        check(kind is AudioSource && r.ed.isChosen(e));
         check(!r.sees("hear"));                         // il n'a pas encore de fichier
         // Sans aucun son dans le projet, l'éditeur dit quoi faire.
         r.tap("choose 0 file");
@@ -22,7 +22,7 @@ test "poser un son dans la scène, le choisir et l'écouter" {
         give(r, "cloche.ogg");
         r.tap("choose 0 file");
         r.tap("menu sons/cloche.ogg");
-        check(e.get<Speaker>()!.file == "sons/cloche.ogg");
+        check(e.get<AudioSource>()!.file == "sons/cloche.ogg");
         r.tap("hear");
         check(r.ed.hearing.isPlaying("sons/cloche.ogg"));
         r.tap("hear");
@@ -42,7 +42,7 @@ test "un fichier de son s'écoute d'un double clic, et se tire dans la scène" {
         let a = r.at("file sons/vent.ogg");
         let b = r.ed.stage.place;
         r.drag(a.x + 40, a.y + 40, b.x + b.width / 2, b.y + b.height / 2);
-        check(r.named("vent").get<Speaker>()!.file == "sons/vent.ogg");
+        check(r.named("vent").get<AudioSource>()!.file == "sons/vent.ogg");
     });
 }
 

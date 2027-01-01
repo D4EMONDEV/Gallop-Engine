@@ -27,7 +27,7 @@ struct Call { id: int; name: string; path: string; line: int; isOurs: bool; }
 // Ce que vaut un nom, et ce qu'il contient.
 class Value {
     let name: string;
-    let path: string;                       // « this.turn.x » : pour le retrouver au prochain arrêt
+    let path: string;                       // « this.rotation.x » : pour le retrouver au prochain arrêt
     let type: string;
     let text: string;
     let code: int;                          // de quoi demander ce qu'il contient ; 0 s'il ne contient rien
@@ -455,7 +455,7 @@ test "un nombre se lit sans ses dernières décimales" {
         "1.2345678e-20": "1.2345678e-20", "12345678.123": "12345678.123"]) { if (rounded(a) != b) { println("${a} : ${rounded(a)}"); } check(rounded(a) == b); }
 }
 
-// Ce que l'on montre dans cette ligne : le nom qui est là, et ce dont il est un champ. « entity().turn.y », la souris sur « y » ; vide s'il n'y a pas de nom.
+// Ce que l'on montre dans cette ligne : le nom qui est là, et ce dont il est un champ. « entity().rotation.y », la souris sur « y » ; vide s'il n'y a pas de nom.
 method(string) expressionAt(line: string, column: int) {
     let isIn = (i: int) => i >= 0 && i < line.length && isNamed(line[i]);
     if (!isIn(column)) { return ""; }
@@ -478,9 +478,9 @@ method(string) expressionAt(line: string, column: int) {
 method(bool) isNamed(c: char) { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'; }
 
 test "l'expression que montre la souris" {
-    let line = "    entity().turn.y += speed * this.bag.coins[2] - floor(x1);";
+    let line = "    entity().rotation.y += speed * this.bag.coins[2] - floor(x1);";
     let at = (word: string) => expressionAt(line, line.indexOf(word)!);
-    check(at("y +=") == "entity().turn.y" && at("turn") == "entity().turn" && at("speed") == "speed" && at("eed") == "speed");
+    check(at("y +=") == "entity().rotation.y" && at("rotation") == "entity().rotation" && at("speed") == "speed" && at("eed") == "speed");
     check(at("coins") == "this.bag.coins" && at("bag") == "this.bag" && at("this") == "this");
     check(at("entity") == "" && at("floor") == "" && at("2]") == "" && at("* ") == "" && at("x1") == "x1");
     check(expressionAt("a.b().c", 6) == "" && expressionAt("", 0) == "" && expressionAt("x", 0) == "x" && expressionAt("x", 1) == "");

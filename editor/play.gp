@@ -75,8 +75,8 @@ class Play {
     method hear(input: Input, x: double, y: double) { pad.absorb(input, x, y); }
     method hearNothing() { pad.release(); }
 
-    // Quand le jeu a répondu, lui demande l'image suivante, de cette taille. `camera` : null pour l'œil du joueur.
-    method ask(width: int, height: int, scale: double, seconds: double, camera: Camera?, chosen: int[]) {
+    // Quand le jeu a répondu, lui demande l'image suivante, de cette taille. `camera` : null pour celle du joueur.
+    method ask(width: int, height: int, scale: double, seconds: double, camera: Viewpoint?, chosen: int[]) {
         if (!isHeld) { passed = min(passed + seconds, 0.1); }
         if (askedAt != null || width < 1 || height < 1) { return; }
         let size = width * height * 4;

@@ -95,7 +95,7 @@ Un double clic sur un fichier `.gp`, un clic sur une erreur ou sur le nom d'un c
 
 - **Seulement le code du jeu** : « Entrer » ne mène jamais dans le moteur, et à la fin d'une méthode que le moteur appelle, le jeu continue jusqu'au prochain point.
 - **Un clic droit sur un point** lui donne une condition, `turns == 3`, ou un message à écrire dans le journal, `vitesse : {speed}`, sans arrêter le jeu.
-- **La souris sur un nom** dit ce qu'il vaut. « Surveiller autre chose » garde sous les yeux ce que l'on veut, comme `entity().turn.y`.
+- **La souris sur un nom** dit ce qu'il vaut. « Surveiller autre chose » garde sous les yeux ce que l'on veut, comme `entity().rotation.y`.
 - **Une faute** arrête le jeu sur sa ligne, avant qu'il ne finisse : on voit donc d'où elle vient.
 - **Une boucle sans fin** se retrouve avec « Voir où il en est ».
 - On peut continuer d'écrire pendant ce temps : les points et l'arrêt suivent leurs lignes.
@@ -123,7 +123,7 @@ class Spin extends Component {
     var speed: double = 90;                 // en degrés par seconde
 
     override method update(seconds: double) {
-        entity().turn.y += speed * seconds;
+        entity().rotation.y += speed * seconds;
     }
 }
 ```
@@ -136,17 +136,17 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | Composant | |
 |---|---|
 | `Shape` | ce que l'on voit : un cube, une boule, un cylindre, un cône ou un sol, sa couleur, sa matière, une image collée dessus |
-| `Figure` | un fichier 3D, `.glb`, `.gltf` ou `.obj`, et son animation |
-| `Lamp` | une lampe qui éclaire tout autour, ou un projecteur : sa force, sa couleur, son faisceau, sa portée, et si elle fait de l'ombre |
-| `Solid` | ce qui arrête les autres : un mur, un sol, une porte que le jeu déplace |
-| `Body` | ce qui tombe, roule, s'empile et se pousse |
-| `Zone` | un endroit qui n'arrête rien, mais sait qui y entre et qui en sort |
-| `Eye` | la caméra |
-| `Speaker` | un son que l'on entend de là : une rivière, une radio, la musique |
-| `Walker` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
+| `Model` | un fichier 3D, `.glb`, `.gltf` ou `.obj`, et son animation |
+| `Light` | une lumière qui éclaire tout autour, ou un projecteur : sa force, sa couleur, son faisceau, sa portée, et si elle fait de l'ombre |
+| `Collider` | ce qui arrête les autres : un mur, un sol, une porte que le jeu déplace |
+| `RigidBody` | ce qui tombe, roule, s'empile et se pousse |
+| `Trigger` | un endroit qui n'arrête rien, mais sait qui y entre et qui en sort |
+| `Camera` | la caméra |
+| `AudioSource` | un son que l'on entend de là : une rivière, une radio, la musique |
+| `CharacterController` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
 
-Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().copyOf("objets/piece.prefab", place)` pose un exemplaire d'un modèle,
-`world().open("scenes/niveau 2.scene")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
+Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().instantiate("objets/piece.prefab", place)` pose un exemplaire d'un modèle,
+`world().loadScene("scenes/niveau 2.scene")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
@@ -168,9 +168,9 @@ entity 2 "Comptoir" {
 
     Shape {
         color = #96663E
-        rough = 0.8
+        roughness = 0.8
     }
-    Solid { }
+    Collider { }
 }
 
 copy 33 "objets/boite.prefab" {
@@ -183,15 +183,15 @@ copy 33 "objets/boite.prefab" {
 
 - **Seul ce que vous avez réglé est écrit.** Le reste suit la classe du composant : si vous y changez une valeur de départ, tous les objets qui ne l'ont pas réglée à part la suivent.
 - **Un exemplaire d'un modèle** (`copy`) ne dit que ce qu'il a de différent : `change` pour un composant du modèle, `piece` pour un objet qu'il porte.
-- **Une faute se dit**, avec sa ligne : « ligne 12, Shape : « tiles » devrait être un double ».
+- **Une faute se dit**, avec sa ligne : « ligne 12, Shape : « tiling » devrait être un double ».
 - Une `//` commence un commentaire, que l'éditeur ne garde pas quand il enregistre.
 
 Le paquet `blocks` lit et écrit ces fichiers. Un jeu peut s'en servir pour la partie du joueur : `gallop add blocks`, puis `writeFile("partie.blocks", toBlocks(partie))`.
 
 ### Ce qui tombe
 
-Un `Body` tombe et se pose, sans une ligne de code. Son contour est celui de la forme que l'on voit, ou une boîte autour d'un fichier 3D ; on peut en choisir un autre. S'il porte d'autres objets qui ont un `Solid`, le tout tombe d'un seul
-morceau : une table et ses pieds. Un décor `.glb` immobile, avec un `Solid`, arrête par ses vrais triangles.
+Un `RigidBody` tombe et se pose, sans une ligne de code. Son contour est celui de la forme que l'on voit, ou une boîte autour d'un fichier 3D ; on peut en choisir un autre. S'il porte d'autres objets qui ont un `Collider`, le tout tombe d'un seul
+morceau : une table et ses pieds. Un décor `.glb` immobile, avec un `Collider`, arrête par ses vrais triangles.
 
 ```gallop
 import engine;
@@ -199,9 +199,9 @@ import engine;
 // Une mine : elle attend qu'on la touche, et souffle tout ce qui est à moins de quatre mètres.
 class Mine extends Component {
     override method touched(other: Entity) {
-        let middle = entity().worldPlace();
+        let middle = entity().worldPosition();
         for (let e in world().near(middle, 4)) {
-            if (let body = e.get<Body>()) { body.push(e.worldPlace().minus(middle).unit().times(9)); }
+            if (let body = e.get<RigidBody>()) { body.push(e.worldPosition().minus(middle).unit().times(9)); }
         }
         entity().remove();
     }
@@ -209,8 +209,8 @@ class Mine extends Component {
 ```
 
 - **`touched(other)` et `left(other)`** disent à chacun des deux qui le touche, une fois au début et une fois à la fin. Il faut que l'un des deux bouge.
-- **`world().ray(place, way)`** rend le premier objet que rencontre un rayon, en quel point et à quelle distance ; **`world().near(place, 4)`**, ceux qui tombent ou qui arrêtent, à moins de quatre mètres.
-- **`body.push(way)`** lui ajoute de la vitesse, et `body.push(way, at)` le frappe à un endroit : il tourne aussi. `velocity`, `spin`, `mass`, `bounce`, `grip` se règlent dans l'éditeur ou pendant le jeu.
+- **`world().raycast(place, way)`** rend le premier objet que rencontre un rayon, en quel point et à quelle distance ; **`world().near(place, 4)`**, ceux qui tombent ou qui arrêtent, à moins de quatre mètres.
+- **`body.push(way)`** lui ajoute de la vitesse, et `body.push(way, at)` le frappe à un endroit : il tourne aussi. `velocity`, `angularVelocity`, `mass`, `bounce`, `friction` se règlent dans l'éditeur ou pendant le jeu.
 - **Ce que le jeu déplace** emmène ce qu'il porte et pousse ce qu'il touche : un ascenseur, une porte, un tapis roulant.
 - **Ce qui ne bouge plus s'endort**, et ne coûte plus rien jusqu'à ce qu'on y touche.
 
@@ -222,7 +222,7 @@ Un jeu demande une commande, et non une touche : `input().isDown("Sauter")` tant
 
 ![La fenêtre « Commandes du jeu » : chaque commande, et les touches, boutons et manches qui la donnent](docs/images/commandes.png)
 
-« Projet, Commandes du jeu... » les montre et les change : on clique sur +, puis on appuie sur ce que l'on veut. Elles se gardent dans `commandes.blocks`. Avancer, reculer, sauter, courir et regarder y sont déjà, et `Walker` s'en sert ; le
+« Projet, Commandes du jeu... » les montre et les change : on clique sur +, puis on appuie sur ce que l'on veut. Elles se gardent dans `commandes.blocks`. Avancer, reculer, sauter, courir et regarder y sont déjà, et `CharacterController` s'en sert ; le
 jeu ajoute les siennes, comme « Lancer ». Une commande qui n'existe pas arrête le jeu, en disant lesquelles existent.
 
 `input().strength("Avancer")` dit de combien, de 0 à 1 : un manche à moitié poussé fait marcher deux fois moins vite. Les touches se retiennent par leur place : ce qui est « W » sur un clavier américain est « Z » sur un clavier français, au
@@ -234,10 +234,10 @@ même endroit.
 playSound("sons/boite.ogg");                        // de là où est l'objet, une fois
 playSound("sons/boite.ogg", 0.5);                   // deux fois moins fort
 world().playSound("sons/gagne.ogg");                // partout pareil
-entity().get<Speaker>()?.stop();
+entity().get<AudioSource>()?.stop();
 ```
 
-Un son s'entend du côté où il est, et de moins en moins fort en s'éloignant ; ce sont les oreilles de l'`Eye`. Ce qui dure est un `Speaker`, posé dans la scène : son volume, sa hauteur, jusqu'où il porte, et s'il recommence. À 0 mètre, sa
+Un son s'entend du côté où il est, et de moins en moins fort en s'éloignant ; ce sont les oreilles de la `Camera`. Ce qui dure est une `AudioSource`, posée dans la scène : son volume, sa hauteur, jusqu'où il porte, et s'il recommence. À 0 mètre, sa
 portée est partout : une musique. « Projet, Jouer sans le son » le coupe dans l'éditeur, et un bouton, à côté du nom d'un son, le fait écouter sans jouer.
 
 Il lit les `.wav` et les `.ogg`. Le lecteur de `.ogg` est écrit en Gallop, comme le reste : une minute se décode en 0,1 s, au fur et à mesure.
@@ -321,7 +321,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
 | `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
-| `benchmarks/` | de quoi mesurer sa vitesse |
+| `benchmarks/` | de quoi mesurer sa vitesse, et refaire les images de l'éditeur que montre cette page (`photos.gp`) |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
 | `editor/fonts/` | Inter et JetBrains Mono, libres sous la licence SIL OFL, jointe |
 | `shaders/`, `samples/`, `tests/`, `docs/` | |

@@ -10,16 +10,16 @@ test "choisir, déplacer, annuler, refaire" {
         r.tap("object Cube");
         check(r.ed.chosen().map(e => e.name) == ["Cube"]);
         let id = r.named("Cube").id;
-        let from = r.named("Cube").place;
+        let from = r.named("Cube").position;
         // La flèche rouge, à droite du cube.
         let tip = r.seen(from.plus(vec(1, 0, 0)));
         r.drag(tip.x, tip.y, tip.x + 60, tip.y + 18);
-        let to = r.named("Cube").place;
+        let to = r.named("Cube").position;
         check(to.x > from.x + 0.5 && to.y == from.y && to.z == from.z);
         r.control('z');
-        check(r.named("Cube").place == from && r.named("Cube").id == id && r.ed.isChosen(r.named("Cube")));
+        check(r.named("Cube").position == from && r.named("Cube").id == id && r.ed.isChosen(r.named("Cube")));
         r.control('y');
-        check(r.named("Cube").place == to);
+        check(r.named("Cube").position == to);
         // Un clic dans le vide ne garde rien.
         r.click(r.ed.stage.place.x + 80, r.ed.stage.place.y + 20);
         check(r.ed.chosen().length == 0);
@@ -58,18 +58,18 @@ test "renommer, dupliquer, effacer" {
 
 test "ranger un objet dans un autre, sans qu'il bouge" {
     robot(r => {
-        r.named("Sol").place = vec(3, 1, 0);
-        r.named("Sol").turn = vec(0, 90, 0);
+        r.named("Sol").position = vec(3, 1, 0);
+        r.named("Sol").rotation = vec(0, 90, 0);
         r.wait(1);
-        let from = r.named("Cube").worldPlace();
+        let from = r.named("Cube").worldPosition();
         r.bring("object Cube", "object Sol", 0.5);
         check(r.named("Cube").parent() == r.named("Sol"));
-        check(r.named("Cube").worldPlace().minus(from).length() < 1e-9);
+        check(r.named("Cube").worldPosition().minus(from).length() < 1e-9);
         check(r.names() == "Sol, Cube, Joueur");
         // Et l'en ressortir, au-dessus du sol.
         r.bring("object Cube", "object Sol", 0.1);
         check(r.names() == "Cube, Sol, Joueur" && r.named("Cube").parent() == null);
-        check(r.named("Cube").worldPlace().minus(from).length() < 1e-9);
+        check(r.named("Cube").worldPosition().minus(from).length() < 1e-9);
         // Un objet ne peut pas entrer dans ce qu'il porte.
         r.control('z');
         r.bring("object Sol", "object Cube", 0.5);
@@ -81,20 +81,20 @@ test "régler un nombre, un choix et un composant du jeu" {
     robot(r => {
         r.tap("object Cube");
         // La place selon x : la tirer, puis l'écrire.
-        r.pull("place 0", 50, 0);
-        check(r.named("Cube").place.x == 1);
-        r.tap("place 0");
+        r.pull("position 0", 50, 0);
+        check(r.named("Cube").position.x == 1);
+        r.tap("position 0");
         r.type("2,5");
         r.key(13);
-        check(r.named("Cube").place.x == 2.5);
+        check(r.named("Cube").position.x == 2.5);
         r.control('z');
         r.control('z');
-        check(r.named("Cube").place.x == 0);
+        check(r.named("Cube").position.x == 0);
         // La forme : la liste s'ouvre dessous.
         r.tap("0 form");
         check(r.ed.ui.hasPopup());
         r.tap("menu Boule");
-        check(r.named("Cube").get<Shape>()!.form == Form.Ball && !r.ed.ui.hasPopup());
+        check(r.named("Cube").get<Shape>()!.form == Form.Sphere && !r.ed.ui.hasPopup());
         // Spin n'est connu que du jeu : sa vitesse est le seul champ de son cadre.
         check(r.speed() == 90);
         r.tap("1 speed");
@@ -111,7 +111,7 @@ test "ajouter un objet, puis enregistrer et rouvrir" {
         r.tap("Ajouter un objet");
         check(r.ed.ui.hasPopup());
         r.tap("menu Boule");
-        check(r.names() == "Sol, Cube, Joueur, Boule" && r.named("Boule").get<Shape>()!.form == Form.Ball);
+        check(r.names() == "Sol, Cube, Joueur, Boule" && r.named("Boule").get<Shape>()!.form == Form.Sphere);
         r.control('s');
         let again = Robot(r.folder);
         check(again.names() == "Sol, Cube, Joueur, Boule");
@@ -124,9 +124,9 @@ test "ajouter un projecteur, qui éclaire vers le bas ou du côté où on le tou
         r.tap("Ajouter un objet");
         r.tap("menu Projecteur");
         let e = r.named("Projecteur");
-        let l = e.get<Lamp>()!;
-        check(l.beam == 45 && l.hasShadows && e.place.y == 4 && l.way().minus(vec(0, -1, 0)).length() < 1e-9);
-        e.turn = vec(90, 0, 0);
+        let l = e.get<Light>()!;
+        check(l.spotAngle == 45 && l.hasShadows && e.position.y == 4 && l.way().minus(vec(0, -1, 0)).length() < 1e-9);
+        e.rotation = vec(90, 0, 0);
         check(l.way().minus(vec(0, 0, -1)).length() < 1e-9);
         r.wait(1);                                                          // et son faisceau se dessine
         if (let p = getEnv("PHOTO")) { r.photo(p); }
@@ -157,16 +157,16 @@ test "demander un nom : créer, ou renoncer" {
 test "l'éditeur reprend où il en était, même s'il s'est arrêté sans enregistrer" {
     robot(r => {
         r.tap("object Cube");
-        r.pull("place 0", 50, 0);
+        r.pull("position 0", 50, 0);
         r.ed.stage.camera.yaw = 12;
         r.ed.keep(true);
         let again = Robot(r.folder);
-        check(again.named("Cube").place.x == 1 && again.ed.isChosen(again.named("Cube")) && again.ed.stage.camera.yaw == 12);
+        check(again.named("Cube").position.x == 1 && again.ed.isChosen(again.named("Cube")) && again.ed.stage.camera.yaw == 12);
         check(again.journal().contains("sans enregistrer"));
         again.control('s');
         again.ed.keep(false);
         let last = Robot(r.folder);
-        check(last.named("Cube").place.x == 1 && last.ed.stage.camera.yaw == 12 && !last.journal().contains("sans enregistrer"));
+        check(last.named("Cube").position.x == 1 && last.ed.stage.camera.yaw == 12 && !last.journal().contains("sans enregistrer"));
     });
 }
 

@@ -51,9 +51,9 @@ class Meter {
         y += 5;
         let w = ed.world;
         line("Objets", "${w.all().length}", null);
-        line("Formes et fichiers 3D", "${w.group<Shape>().length + w.group<Figure>().length}", null);
-        line("Lampes", "${w.group<Lamp>().length}", null);
-        line("Solides", "${w.group<Solid>().length}", null);
+        line("Formes et fichiers 3D", "${w.group<Shape>().length + w.group<Model>().length}", null);
+        line("Lampes", "${w.group<Light>().length}", null);
+        line("Solides", "${w.group<Collider>().length}", null);
         if (b.width > 380) { graph(ui, b.afterLeft(256), isOn); }
     }
 

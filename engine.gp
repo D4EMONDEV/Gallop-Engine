@@ -4,7 +4,7 @@
 //
 //     class Spin extends Component {
 //         var speed: double = 90;                 // en degrés par seconde
-//         override method update(seconds: double) { entity().turn.y += speed * seconds; }
+//         override method update(seconds: double) { entity().rotation.y += speed * seconds; }
 //     }
 //
 // Ce qu'il donne est écrit dans gallop.toml : le monde et ses objets (scene), les chocs (physics), les sons (audio), l'écran d'un jeu (ui), les commandes, au

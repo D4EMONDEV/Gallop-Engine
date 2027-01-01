@@ -284,7 +284,7 @@ private class GltfReader {
 
     // --- Le tout ---
 
-    method(Model) finish() {
+    method(ModelData) finish() {
         if (!(doc["asset"]["version"].text() ?? "").startsWith("2")) { throw wrong("ce n'est pas un fichier glTF de version 2"); }
         for (let x in doc["extensionsRequired"].items()) {
             let name = x.text() ?? "";
@@ -340,7 +340,7 @@ private class GltfReader {
             faces.pushAll(s.faces);
         }
         if (faces.length == 0) { throw wrong("il ne contient aucune face"); }
-        return Model(corners, faces, parts, bones, if (isPosed) rest else null);
+        return ModelData(corners, faces, parts, bones, if (isPosed) rest else null);
     }
 
     private method addSkin(skin: Json, count: int) {
@@ -433,7 +433,7 @@ private method(int[]) decoded(text: string) {
     return all;
 }
 
-method(Model) readGltf(path: string) {
+method(ModelData) readGltf(path: string) {
     let bytes = readBytes(path) ?? throw EngineError { message: "impossible de lire « ${path} »" };
     let wrong = (what: string) => EngineError { message: "${path} : ${what}" };
     var text = bytes;

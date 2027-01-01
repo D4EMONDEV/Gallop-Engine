@@ -2,9 +2,9 @@
 //
 //     import engine;
 //
-//     wall.add(Solid { });
-//     crate.add(Body { });
-//     player.add(Walker { speed: 6 });
+//     wall.add(Collider { });
+//     crate.add(RigidBody { });
+//     player.add(CharacterController { speed: 6 });
 import asset.files;
 import maths.space;
 import physics.piece;
@@ -14,59 +14,59 @@ import scene;
 
 // Les composants de ce fichier, pour un monde qui doit savoir les lire ; et de quoi les faire bouger.
 method knowPhysics(world: World, files: Files) {
-    world.know<Solid>("Solid");
-    world.know<Body>("Body");
-    world.know<Zone>("Zone");
-    world.know<Walker>("Walker");
+    world.know<Collider>("Collider");
+    world.know<RigidBody>("RigidBody");
+    world.know<Trigger>("Trigger");
+    world.know<CharacterController>("CharacterController");
     world.forces = Rigid(files);
 }
 
 // Le contour d'un objet : ce qui touche, et non ce que l'on voit.
-enum Outline {
+enum ColliderShape {
     Same,                                   // comme ce que l'on voit : sa forme, ou son fichier 3D
-    Box, Ball, Pill, Tube, Cone
+    Box, Sphere, Capsule, Cylinder, Cone
 }
 
 // Tout ce qui se touche.
 abstract class Touchable extends Component { }
 
 abstract class Skin extends Touchable {
-    var outline: Outline = Outline.Same;            // son contour ; Same suit la forme de l'objet, ou les triangles de son fichier 3D s'il ne tombe pas
+    var shape: ColliderShape = ColliderShape.Same;  // son contour ; Same suit la forme de l'objet, ou les triangles de son fichier 3D s'il ne tombe pas
     var size: Vec3 = Vec3 { x: 1, y: 1, z: 1 };     // par rapport à l'objet : 1 le suit exactement
-    var middle: Vec3 = Vec3 { };                    // de combien il est décalé
+    var center: Vec3 = Vec3 { };                    // de combien il est décalé
 }
 
 // Il arrête ce qui bouge. Immobile, sauf si le jeu le déplace : une porte, un ascenseur emmènent alors ce qu'ils touchent.
-class Solid extends Skin {
-    var grip: double = 0.6;                 // de 0 à 1.5 : 0 glisse comme de la glace, 1 accroche
+class Collider extends Skin {
+    var friction: double = 0.6;             // de 0 à 1.5 : 0 glisse comme de la glace, 1 accroche
     var bounce: double = 0;                 // de 0 à 1, comme une balle : 1 remonte aussi haut
 }
 
-// Un solide qui tombe, roule et se pousse. Les Solid des objets qu'il porte en font partie : les pieds d'une table, par exemple.
-class Body extends Solid {
+// Un solide qui tombe, roule et se pousse. Les Collider des objets qu'il porte en font partie : les pieds d'une table, par exemple.
+class RigidBody extends Collider {
     var mass: double = 0;                   // en kilos ; 0 : d'après sa taille, cent kilos par mètre cube, comme une caisse
-    var gravity: double = 1;                // de -1 à 3 : 0 flotte, 2 tombe deux fois plus fort
+    var gravityScale: double = 1;           // de -1 à 3 : 0 flotte, 2 tombe deux fois plus fort
     var drag: double = 0.05;                // de 0 à 5 : ce qui le ralentit dans l'air ; 1 comme une plume
-    var isUpright: bool = false;            // il ne bascule ni ne tourne jamais de lui-même : un personnage
+    var freezeRotation: bool = false;       // il ne bascule ni ne tourne jamais de lui-même : un personnage
     var velocity: Vec3 = Vec3 { };          // en mètres par seconde
-    var spin: Vec3 = Vec3 { };              // en degrés par seconde, autour de chaque direction
+    var angularVelocity: Vec3 = Vec3 { };   // en degrés par seconde, autour de chaque direction
 
     // Lui ajoute cette vitesse, en mètres par seconde, quel que soit son poids : push(vec(0, 5, 0)) le fait sauter.
     method push(way: Vec3) { velocity = velocity.plus(way); }
 
     // De même, mais en le frappant à cet endroit du monde : loin de son milieu, il tourne aussi.
     method push(way: Vec3, at: Vec3) {
-        let r = at.minus(entity().worldPlace());
+        let r = at.minus(entity().worldPosition());
         push(way);
-        let size = entity().size;
+        let size = entity().scale;
         let k = 6 / max(0.01, size.dot(size) / 3);              // pour une boîte de cette taille
         let s = r.cross(way).times(k);
-        spin = spin.plus(vec(degrees(s.x), degrees(s.y), degrees(s.z)));
+        angularVelocity = angularVelocity.plus(vec(degrees(s.x), degrees(s.y), degrees(s.z)));
     }
 }
 
 // Un endroit : il n'arrête rien, mais ses composants savent qui y entre et qui en sort, par touched et left.
-class Zone extends Skin { }
+class Trigger extends Skin { }
 
 private let SKIN = 0.001;                   // ce qui reste toujours entre un marcheur et un mur, en mètres
 private let STEEP = 0.64;                   // une pente de plus de cinquante degrés ne se monte pas
@@ -78,7 +78,7 @@ private let HEAVY = 80.0;                   // ce que pèse un marcheur
 
 // Quelqu'un que l'on dirige à la première personne : ZQSD ou les flèches, la souris, Espace pour sauter et Maj pour courir ; ou une manette.
 // Il monte les marches et les pentes, et pousse ce qui n'est pas trop lourd.
-class Walker extends Touchable {
+class CharacterController extends Touchable {
     var body: Vec3 = Vec3 { x: 0.6, y: 1.8, z: 0.6 };       // la place qu'il prend, arrondie
     var speed: double = 4.5;                // en mètres par seconde
     var run: double = 1.7;                  // combien de fois plus vite quand il court
@@ -97,10 +97,10 @@ class Walker extends Touchable {
         let me = entity();
         let input = world().input;
         let look = input.look();
-        me.turn.y -= look[0] * sensitivity + input.between(LOOK_LEFT, LOOK_RIGHT) * SPIN * seconds;
-        if (let eye = me.get<Eye>()) { eye.pitch = max(-89, min(89, eye.pitch - look[1] * sensitivity - input.between(LOOK_UP, LOOK_DOWN) * SPIN * seconds)); }
+        me.rotation.y -= look[0] * sensitivity + input.between(LOOK_LEFT, LOOK_RIGHT) * SPIN * seconds;
+        if (let camera = me.get<Camera>()) { camera.pitch = max(-89, min(89, camera.pitch - look[1] * sensitivity - input.between(LOOK_UP, LOOK_DOWN) * SPIN * seconds)); }
 
-        let way = facing(me.turn.y, 0).times(input.ahead()).plus(facing(me.turn.y - 90, 0).times(input.side()));
+        let way = facing(me.rotation.y, 0).times(input.ahead()).plus(facing(me.rotation.y - 90, 0).times(input.side()));
         let wish = way.times(speed * (if (input.isDown(RUN)) run else 1) / max(1, way.length()));
         let grip = min(1, seconds * (if (isDown) 14 else 3));       // en l'air, on se dirige moins bien
         velocity.x += (wish.x - velocity.x) * grip;
@@ -108,7 +108,7 @@ class Walker extends Touchable {
         let isJumping = isDown && input.isDown(JUMP);
         if (isJumping) { velocity.y = jump; isDown = false; }
         velocity.y -= gravity * seconds;
-        if (world().forces is Rigid(rigid)) { move(me, rigid, seconds, isJumping); } else { me.moveTo(me.worldPlace().plus(velocity.times(seconds))); }
+        if (world().forces is Rigid(rigid)) { move(me, rigid, seconds, isJumping); } else { me.moveTo(me.worldPosition().plus(velocity.times(seconds))); }
     }
 
     // Là où ses pieds et sa tête arrivent.
@@ -121,7 +121,7 @@ class Walker extends Touchable {
     private method move(me: Entity, rigid: Rigid, seconds: double, isJumping: bool) {
         rigid.refresh(world());
         let mass = rigid.massOf(me);
-        var at = me.worldPlace();
+        var at = me.worldPosition();
         at = at.plus(rigid.freed(ends(at), radius(), mass));
         let wasDown = isDown;
 

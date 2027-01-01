@@ -33,9 +33,9 @@ private struct Start { entity: Entity; pose: Pose; size: Vec3; }
 
 class Stage {
     let view: View;
-    var camera: Camera = Camera { place: vec(9, 7, 13), yaw: 35, pitch: -22 };
+    var camera: Viewpoint = Viewpoint { position: vec(9, 7, 13), yaw: 35, pitch: -22 };
     var tool: Tool = Tool.Move;
-    var isGame: bool = true;                // pendant le jeu : par l'œil du joueur, ou par la caméra de l'éditeur
+    var isGame: bool = true;                // pendant le jeu : par la caméra du joueur, ou par la caméra de l'éditeur
     var isOwn: bool = false;                // les poignées suivent les axes de l'objet, et non ceux du monde
     var step: double = 0.5;                 // un pas, en mètres
     private var hasMarks: bool = true;      // les signes des lampes et des caméras
@@ -137,12 +137,12 @@ class Stage {
             i => { if (i == 0) { hasGrid = !hasGrid; } else { hasMarks = !hasMarks; } });
     }
 
-    // Pendant le jeu : par l'œil du joueur, ou par la caméra de l'éditeur.
+    // Pendant le jeu : par la caméra du joueur, ou par la caméra de l'éditeur.
     private method eyes(ed: Editor, a: Area) {
         let ui = ed.ui;
         ui.box(a, Ink.Card.color(), 8);
         let half = a.inner(3);
-        if (piece(ui, half.share(0, 2, 2), Sign.Player, "Joueur", "Par l'œil du joueur", isGame)) { isGame = true; }
+        if (piece(ui, half.share(0, 2, 2), Sign.Player, "Joueur", "Par la caméra du joueur", isGame)) { isGame = true; }
         if (piece(ui, half.share(1, 2, 2), Sign.Camera, "Éditeur", "Par la caméra de l'éditeur", !isGame)) { isGame = false; ed.screen.hold(false); }
     }
 
@@ -170,10 +170,10 @@ class Stage {
     // Regarde ce qui est choisi, ou ce qui est devant nous, depuis ce côté du monde.
     method lookFrom(ed: Editor, way: Vec3) {
         let far = distance(ed) ?? 10;
-        let to = if (ed.chosen().length > 0) ed.chosen().last().worldPlace() else camera.place.plus(camera.front().times(far));
+        let to = if (ed.chosen().length > 0) ed.chosen().last().worldPosition() else camera.position.plus(camera.front().times(far));
         if (abs(way.y) < 0.5) { camera.yaw = degrees(atan2(way.x, way.z)); }
         camera.pitch = way.y * -89;
-        camera.place = to.minus(camera.front().times(far));
+        camera.position = to.minus(camera.front().times(far));
     }
 
     static method hint(ui: Ui, a: Area, text: string) {
@@ -193,10 +193,10 @@ class Stage {
         if (isPanning) {
             isPanning = input.isMouseDown(MouseButton.Middle);
             let k = (distance(ed) ?? 10) * 0.0012;
-            camera.place = camera.place.minus(camera.right().times(ui.movedX * k)).plus(camera.up().times(ui.movedY * k));
+            camera.position = camera.position.minus(camera.right().times(ui.movedX * k)).plus(camera.up().times(ui.movedY * k));
         }
         if (!isFlying) {
-            if (ui.isOver(a) && input.wheel != 0) { camera.place = camera.place.plus(camera.front().times(input.wheel * max(0.4, (distance(ed) ?? 8) * 0.12))); }
+            if (ui.isOver(a) && input.wheel != 0) { camera.position = camera.position.plus(camera.front().times(input.wheel * max(0.4, (distance(ed) ?? 8) * 0.12))); }
             return;
         }
         if (!input.isMouseDown(MouseButton.Right)) { isFlying = false; ed.screen.hold(false); return; }
@@ -206,13 +206,13 @@ class Stage {
         if (input.wheel != 0) { pace = max(0.5, min(200, pace * pow(1.2, input.wheel))); }
         let up = (if (input.isDown(Key.E)) 1 else 0) - (if (input.isDown(Key.A)) 1 else 0);
         let way = camera.front().times(input.ahead()).plus(camera.right().times(input.side())).plus(vec(0, up, 0)).unit();
-        camera.place = camera.place.plus(way.times(pace * ed.elapsed * (if (input.isDown(Key.Shift)) 3 else 1)));
+        camera.position = camera.position.plus(way.times(pace * ed.elapsed * (if (input.isDown(Key.Shift)) 3 else 1)));
     }
 
     // Jusqu'à ce qui est choisi.
     private method(double?) distance(ed: Editor) {
         let all = ed.chosen();
-        return if (all.length == 0) null else all.last().worldPlace().minus(camera.place).length();
+        return if (all.length == 0) null else all.last().worldPosition().minus(camera.position).length();
     }
 
     // Se rapproche de ce qui est choisi, pour le voir en entier.
@@ -221,12 +221,12 @@ class Stage {
         if (all.length == 0) { return; }
         let e = all.last();
         let p = e.pose();
-        let far = max(1.0, p.reach(vec(1, 1, 1)).length()) / tan(radians(camera.angle) / 2) * 1.6;
-        camera.place = p.place.minus(camera.front().times(min(far, 60)));
+        let far = max(1.0, p.reach(vec(1, 1, 1)).length()) / tan(radians(camera.fieldOfView) / 2) * 1.6;
+        camera.position = p.place.minus(camera.front().times(min(far, 60)));
     }
 
     // Voit ce monde en entier.
-    method frame(w: World) { camera = wholeView(w, view.files, camera.angle); }
+    method frame(w: World) { camera = wholeView(w, view.files, camera.fieldOfView); }
 
     // --- Viser ---
 
@@ -241,10 +241,10 @@ class Stage {
         let ui = ed.ui;
         for (let e in ed.world.all()) {
             if (!hasMarks || !hasMark(e)) { continue; }
-            if (let s = seen(e.worldPlace())) { if (abs(s.x - ui.x) < 12 && abs(s.y - ui.y) < 12) { ed.choose(e, isMore); return; } }
+            if (let s = seen(e.worldPosition())) { if (abs(s.x - ui.x) < 12 && abs(s.y - ui.y) < 12) { ed.choose(e, isMore); return; } }
         }
         // Pendant le jeu, lui seul sait où est chaque objet.
-        if (let p = ed.play) { p.point(Aim { from: camera.place, way: ray(ui) }, e => ed.choose(e, isMore)); return; }
+        if (let p = ed.play) { p.point(Aim { from: camera.position, way: ray(ui) }, e => ed.choose(e, isMore)); return; }
         ed.choose(under(ed), isMore);
     }
 
@@ -252,15 +252,15 @@ class Stage {
     method(Entity?) under(ed: Editor) { return underMouse(ed)?.entity; }
     method(Vec3) touched(ed: Editor) {
         let way = ray(ed.ui);
-        if (let t = underMouse(ed)) { return camera.place.plus(way.times(t.far)); }
-        let t = if (way.y < -0.01) -camera.place.y / way.y else -1;
-        return camera.place.plus(way.times(if (t > 0 && t < 200) t else 8));
+        if (let t = underMouse(ed)) { return camera.position.plus(way.times(t.far)); }
+        let t = if (way.y < -0.01) -camera.position.y / way.y else -1;
+        return camera.position.plus(way.times(if (t > 0 && t < 200) t else 8));
     }
     private method(Touched?) underMouse(ed: Editor) {
         var best: Touched? = null;
         let way = ray(ed.ui);
         for (let e in ed.world.all()) {
-            let t = hit(e, camera.place, way, view.files) ?? continue;
+            let t = hit(e, camera.position, way, view.files) ?? continue;
             if (best == null || t < best.far) { best = Touched { entity: e, far: t }; }
         }
         return best;
@@ -270,10 +270,10 @@ class Stage {
     method(Vec3) spot() {
         let way = camera.front();
         if (way.y < -0.05) {
-            let t = -camera.place.y / way.y;
-            if (t > 0 && t < 40) { let p = camera.place.plus(way.times(t)); return vec(round(p.x * 2) / 2.0, 0, round(p.z * 2) / 2.0); }
+            let t = -camera.position.y / way.y;
+            if (t > 0 && t < 40) { let p = camera.position.plus(way.times(t)); return vec(round(p.x * 2) / 2.0, 0, round(p.z * 2) / 2.0); }
         }
-        let p = camera.place.plus(way.times(8));
+        let p = camera.position.plus(way.times(8));
         return vec(round(p.x), round(p.y), round(p.z));
     }
 
@@ -281,13 +281,13 @@ class Stage {
 
     // Un objet qui n'a pas de forme se montre par un signe.
     private static method(bool) hasMark(e: Entity) {
-        return e.get<Shape>() == null && e.get<Figure>() == null && (e.get<Lamp>() != null || e.get<Eye>() != null || e.children().length == 0);
+        return e.get<Shape>() == null && e.get<Model>() == null && (e.get<Light>() != null || e.get<Camera>() != null || e.children().length == 0);
     }
 
     private method marks(ed: Editor) {
         for (let e in ed.world.all()) {
             if (!hasMark(e)) { continue; }
-            let s = seen(e.worldPlace()) ?? continue;
+            let s = seen(e.worldPosition()) ?? continue;
             let look = lookOf(e);
             let isMine = ed.isChosen(e);
             ed.ui.circle(s.x, s.y, 13, (if (isMine) Ink.Blue else Ink.Card).color());
@@ -296,18 +296,18 @@ class Stage {
     }
 
     // Ce qu'éclaire une lampe : le faisceau d'un projecteur, ou la portée qu'on lui a choisie.
-    private method glow(ui: Ui, e: Entity, l: Lamp, color: Color) {
-        let from = e.worldPlace();
-        if (l.beam > 0) {
+    private method glow(ui: Ui, e: Entity, l: Light, color: Color) {
+        let from = e.worldPosition();
+        if (l.spotAngle > 0) {
             let way = l.way();
             let side = way.cross(if (abs(way.y) > 0.99) vec(1, 0, 0) else vec(0, 1, 0)).unit();
-            let long = if (l.reach > 0) l.reach else 4.0;
-            let wide = long * tan(radians(max(1, min(l.beam, 160)) / 2));
+            let long = if (l.range > 0) l.range else 4.0;
+            let wide = long * tan(radians(max(1, min(l.spotAngle, 160)) / 2));
             let end = from.plus(way.times(long));
             let over = side.cross(way);
             loop(ui, end, side.times(wide), over.times(wide), color);
             for (let v in [side, over, side.times(-1), over.times(-1)]) { edge(ui, from, end.plus(v.times(wide)), 1.6, color); }
-        } else if (l.reach > 0) { globe(ui, from, l.reach, color); }
+        } else if (l.range > 0) { globe(ui, from, l.range, color); }
     }
 
     // Tout ce qui est à cette distance.
@@ -323,13 +323,13 @@ class Stage {
     }
 
     private method outline(ui: Ui, e: Entity, color: Color) {
-        if (let l = e.get<Lamp>()) { glow(ui, e, l, color); }
-        if (let s = e.get<Speaker>()) { if (s.reach > 0) { globe(ui, e.worldPlace(), s.reach, Ink.Violet.color()); } }
-        for (let p in e.all()) { if (p is Touchable(t)) { contourOf(t, view.files, (a, b) => edge(ui, a, b, 1.3, (if (t is Zone) Ink.Sky else Ink.Good).color())); } }
+        if (let l = e.get<Light>()) { glow(ui, e, l, color); }
+        if (let s = e.get<AudioSource>()) { if (s.range > 0) { globe(ui, e.worldPosition(), s.range, Ink.Violet.color()); } }
+        for (let p in e.all()) { if (p is Touchable(t)) { contourOf(t, view.files, (a, b) => edge(ui, a, b, 1.3, (if (t is Trigger) Ink.Sky else Ink.Good).color())); } }
         let pose = e.pose();
         var low = vec(-0.5, -0.5, -0.5);
         var high = vec(0.5, 0.5, 0.5);
-        if (let f = e.get<Figure>()) {
+        if (let f = e.get<Model>()) {
             if (let m = view.files.model(f.file)) { low = vec(-m.width / 2, 0, -m.depth / 2); high = vec(m.width / 2, m.height, m.depth / 2); }
         } else if (e.get<Shape>() == null) { return; }
         let corner = (i: int) => pose.point(vec(if ((i & 1) == 0) low.x else high.x, if ((i & 2) == 0) low.y else high.y, if ((i & 4) == 0) low.z else high.z));
@@ -356,7 +356,7 @@ class Stage {
             axes = if (tool == Tool.Size || isOwn) [pose.right.unit(), pose.up.unit(), pose.back.unit()] else [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)];
         } else if (tool != Tool.Turn) { center = pose.place; }
         let middle = seen(center) ?? return;
-        let long = REACH * middle.z * 2 * tan(radians(camera.angle) / 2) / place.height;
+        let long = REACH * middle.z * 2 * tan(radians(camera.fieldOfView) / 2) / place.height;
         if (grip == null && ui.isOver(a) && !isOnCard(ui)) { over = nearest(ui, long, middle); }
         let lit = grip ?? over;
         if (tool == Tool.Turn) {
@@ -448,7 +448,7 @@ class Stage {
 
     private method take(ed: Editor, g: int, long: double) {
         grip = g;
-        started = ed.tops().map(e => Start { entity: e, pose: e.pose(), size: e.size });
+        started = ed.tops().map(e => Start { entity: e, pose: e.pose(), size: e.scale });
         ed.touch(match (tool) { Turn => "Tourner"; Size => "Agrandir"; else => "Déplacer"; });
         if (tool == Tool.Turn) { from = angleAt(ed.ui, g) ?? 0; }
         else if (g > MIDDLE) { point = onPlane(ed.ui, g - 4) ?? center; }
@@ -488,7 +488,7 @@ class Stage {
                 for (let s in started) {
                     var size = s.size;
                     for (let i in 0..2) { if (g == MIDDLE || g == i) { size.set(i, max(0.01, stepped(s.size.at(i) * k, 0.1))); } }
-                    s.entity.size = size;
+                    s.entity.scale = size;
                 }
             }
         }
@@ -498,7 +498,7 @@ class Stage {
     private method(double) along(ui: Ui, axis: int) {
         let a = axes[axis];
         let d = ray(ui);
-        let w = center.minus(camera.place);
+        let w = center.minus(camera.position);
         let b = a.dot(d);
         let k = 1 - b * b;
         return if (k < 1e-6) from else (b * d.dot(w) - a.dot(w)) / k;
@@ -509,8 +509,8 @@ class Stage {
         let d = ray(ui);
         let k = d.dot(axes[axis]);
         if (abs(k) < 1e-4) { return null; }
-        let t = center.minus(camera.place).dot(axes[axis]) / k;
-        return if (t < 0) null else camera.place.plus(d.times(t));
+        let t = center.minus(camera.position).dot(axes[axis]) / k;
+        return if (t < 0) null else camera.position.plus(d.times(t));
     }
 
     private method(double?) angleAt(ui: Ui, axis: int) {

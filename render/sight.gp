@@ -35,16 +35,16 @@ method(Sight) sightFrom(place: Vec3, front: Vec3, right: Vec3, up: Vec3, wide: d
 }
 
 // Ce que montre une image de cette taille.
-method(Sight) sightOf(c: Camera, width: double, height: double) {
+method(Sight) sightOf(c: Viewpoint, width: double, height: double) {
     let high = halfOf(c);
-    return sightFrom(c.place, c.front(), c.right(), c.up(), high * width / height, high);
+    return sightFrom(c.position, c.front(), c.right(), c.up(), high * width / height, high);
 }
 
 // La moitié de ce que voit une caméra à un mètre, de haut en bas.
-method(double) halfOf(c: Camera) { return tan(radians(max(1, min(c.angle, 170)) / 2)); }
+method(double) halfOf(c: Viewpoint) { return tan(radians(max(1, min(c.fieldOfView, 170)) / 2)); }
 
 test "une caméra voit ce qui est devant elle, même en partie" {
-    let s = sightOf(Camera { place: vec(0, 1, 5), angle: 90 }, 200, 100);
+    let s = sightOf(Viewpoint { position: vec(0, 1, 5), fieldOfView: 90 }, 200, 100);
     check(s.sees(vec(0, 1, 0), 0) && s.sees(vec(9, 1, 0), 0) && s.sees(vec(0, 5, 0), 0));
     check(!s.sees(vec(0, 1, 6), 0.5) && !s.sees(vec(11, 1, 0), 0) && !s.sees(vec(0, 7, 0), 0));
     check(s.sees(vec(0, 1, 6), 1.5) && s.sees(vec(11, 1, 0), 1) && s.sees(vec(0, 7, 0), 1));

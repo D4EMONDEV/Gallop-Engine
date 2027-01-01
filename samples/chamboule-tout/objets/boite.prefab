@@ -4,14 +4,14 @@ entity 1 "Boîte" {
     scale = 0.32, 0.42, 0.32
 
     Shape {
-        form = Tube
+        form = Cylinder
         color = #D23E34
-        matter = Metal
-        rough = 0.35
+        material = Metal
+        roughness = 0.35
     }
 
-    Body {
-        grip = 0.55
+    RigidBody {
+        friction = 0.55
         bounce = 0.15
         mass = 0.9
     }

@@ -9,16 +9,16 @@ import scene;
 
 class Spin extends Component {
     var speed: double = 90;
-    override method update(seconds: double) { entity().turn.y += speed * seconds; }
+    override method update(seconds: double) { entity().rotation.y += speed * seconds; }
 }
 class Drift extends Component {
     var way: Vec3 = Vec3 { x: 1, y: 0.5, z: 0.25 };
-    override method update(seconds: double) { let e = entity(); e.place = e.place.plus(way.times(seconds)); if (e.place.x > 100) { e.place.x = 0; } }
+    override method update(seconds: double) { let e = entity(); e.position = e.position.plus(way.times(seconds)); if (e.position.x > 100) { e.position.x = 0; } }
 }
 class Coin extends Component {
     override method update(seconds: double) {
         let player = world().find("Joueur") ?? return;
-        if (player.worldPlace().minus(entity().worldPlace()).length() < 0.001) { entity().remove(); }
+        if (player.worldPosition().minus(entity().worldPosition()).length() < 0.001) { entity().remove(); }
     }
 }
 
@@ -64,8 +64,8 @@ method main() {
     }
     for (let n in [100, 1000]) {
         let w = newWorld(Input { });
-        filled(w, n, e => { e.add(Solid { }); });
-        for (let i in 0..<n / 10) { let e = w.add("M", vec(i, 3, 0)); e.add(Walker { }); }
+        filled(w, n, e => { e.add(Collider { }); });
+        for (let i in 0..<n / 10) { let e = w.add("M", vec(i, 3, 0)); e.add(CharacterController { }); }
         w.update(0.01);
         say("marcheurs : un dixième, solides", n, best(5, () => w.update(0.01)));
     }

@@ -10,7 +10,7 @@ import core;
 import maths.space;
 
 class Frame {
-    var camera: Camera = Camera { };
+    var camera: Viewpoint = Viewpoint { };
     var time: double = 0;                   // en secondes : ce que « time » donne aux shaders
     var background: Color = Color.Black;    // derrière tout le reste
     var hasSky: bool = false;               // ou un vrai ciel, dont la couleur suit la hauteur du soleil
@@ -21,11 +21,11 @@ class Frame {
     var fog: double = 0;                    // 0.02 en met un peu, 0.2 cache tout à vingt pas
     var halo: double = 0;                   // de combien déborde ce qui est plus clair que le blanc
     var exposure: double = 1;               // 5 éclaire ce qui est sombre, et le blanc reste blanc ; 0.5 assombrit tout
-    let lights: Light[] = [];
+    let lights: FrameLight[] = [];
     let items: Item[] = [];
     var spare: Item[] = [];                 // ceux d'une image d'avant, qui peuvent resservir
 
-    method(Item) add(model: Model, pose: Pose, color: Color) {
+    method(Item) add(model: ModelData, pose: Pose, color: Color) {
         let i = if (spare.length > 0) spare.pop() else Item { model: model, pose: pose, color: color };
         i.become(model, pose, color);
         items.push(i);
@@ -34,7 +34,7 @@ class Frame {
 }
 
 // Une lampe. À un mètre d'elle, elle éclaire de `power` ; deux fois plus loin, quatre fois moins.
-struct Light {
+struct FrameLight {
     place: Vec3;
     power: double;
     color: Color;
@@ -49,7 +49,7 @@ struct Light {
 
 // Un modèle quelque part, et ce qui l'habille.
 class Item {
-    var model: Model;
+    var model: ModelData;
     var pose: Pose;
     var color: Color;                       // elle teinte celles du modèle
     var picture: Image? = null;             // collée dessus,
@@ -64,7 +64,7 @@ class Item {
     var reach: double = 0;                  // le rayon d'une boule qui le contient : le dessin le calcule
 
     // Repart de rien, pour montrer autre chose.
-    method become(model: Model, pose: Pose, color: Color) {
+    method become(model: ModelData, pose: Pose, color: Color) {
         this.model = model;
         this.pose = pose;
         this.color = color;

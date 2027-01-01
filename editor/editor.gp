@@ -267,8 +267,8 @@ class Editor {
 
     private method(Entity) added(name: string, parent: Entity?, size: Vec3, kinds: string[]) {
         let e = world.add(name, if (parent == null) stage.spot() else vec(0, 0, 0), parent);
-        e.size = size;
-        if (kinds.contains("Shape") && parent == null) { e.place.y += size.y / 2; }
+        e.scale = size;
+        if (kinds.contains("Shape") && parent == null) { e.position.y += size.y / 2; }
         for (let k in kinds) { e.add(newPart(k)); }
         choose(e, false);
         return e;
@@ -287,36 +287,36 @@ class Editor {
             if (names[i] == "Fichier 3D...") { chooseFile(area(x, y, 200, ROW), Sort.Model, f => addModel(f, parent, null)); return; }
             change("Ajouter « ${names[i]} »", "", () => {
                 match (names[i]) {
-                    "Cube" => { added("Cube", parent, vec(1, 1, 1), ["Shape", "Solid"]); }
-                    "Boule" => { added("Boule", parent, vec(1, 1, 1), ["Shape", "Solid"]).get<Shape>()!.form = Form.Ball; }
-                    "Cylindre" => { added("Cylindre", parent, vec(1, 1, 1), ["Shape", "Solid"]).get<Shape>()!.form = Form.Tube; }
-                    "Cône" => { added("Cône", parent, vec(1, 1, 1), ["Shape", "Solid"]).get<Shape>()!.form = Form.Cone; }
+                    "Cube" => { added("Cube", parent, vec(1, 1, 1), ["Shape", "Collider"]); }
+                    "Boule" => { added("Boule", parent, vec(1, 1, 1), ["Shape", "Collider"]).get<Shape>()!.form = Form.Sphere; }
+                    "Cylindre" => { added("Cylindre", parent, vec(1, 1, 1), ["Shape", "Collider"]).get<Shape>()!.form = Form.Cylinder; }
+                    "Cône" => { added("Cône", parent, vec(1, 1, 1), ["Shape", "Collider"]).get<Shape>()!.form = Form.Cone; }
                     "Sol" => {
-                        let e = added("Sol", parent, vec(20, 1, 20), ["Shape", "Solid"]);
-                        e.place.y -= 1;
+                        let e = added("Sol", parent, vec(20, 1, 20), ["Shape", "Collider"]);
+                        e.position.y -= 1;
                         e.get<Shape>()!.hasGrid = true;
                     }
                     "Caisse qui tombe" => {
-                        let s = added("Caisse", parent, vec(1, 1, 1), ["Shape", "Body"]).get<Shape>()!;
+                        let s = added("Caisse", parent, vec(1, 1, 1), ["Shape", "RigidBody"]).get<Shape>()!;
                         s.color = rgb(196, 140, 84);
-                        s.rough = 0.8;
+                        s.roughness = 0.8;
                     }
-                    "Zone" => { let e = added("Zone", parent, vec(2, 2, 2), ["Zone"]); if (parent == null) { e.place.y += 1; } }
-                    "Son" => { let e = added("Son", parent, vec(1, 1, 1), ["Speaker"]); if (parent == null) { e.place.y += 1; } }
-                    "Lampe" => { let e = added("Lampe", parent, vec(1, 1, 1), ["Lamp"]); if (parent == null) { e.place.y += 3; } }
+                    "Zone" => { let e = added("Zone", parent, vec(2, 2, 2), ["Trigger"]); if (parent == null) { e.position.y += 1; } }
+                    "Son" => { let e = added("Son", parent, vec(1, 1, 1), ["AudioSource"]); if (parent == null) { e.position.y += 1; } }
+                    "Lampe" => { let e = added("Lampe", parent, vec(1, 1, 1), ["Light"]); if (parent == null) { e.position.y += 3; } }
                     "Projecteur" => {
-                        let e = added("Projecteur", parent, vec(1, 1, 1), ["Lamp"]);
-                        let l = e.get<Lamp>()!;
-                        l.beam = 45;
-                        l.power = 20;
-                        if (parent == null) { e.place.y += 4; }
+                        let e = added("Projecteur", parent, vec(1, 1, 1), ["Light"]);
+                        let l = e.get<Light>()!;
+                        l.spotAngle = 45;
+                        l.intensity = 20;
+                        if (parent == null) { e.position.y += 4; }
                     }
                     "Joueur" => {
-                        let e = added("Joueur", parent, vec(1, 1, 1), ["Walker", "Eye"]);
-                        e.place.y += 0.9;
-                        e.get<Eye>()!.height = 0.7;
+                        let e = added("Joueur", parent, vec(1, 1, 1), ["CharacterController", "Camera"]);
+                        e.position.y += 0.9;
+                        e.get<Camera>()!.height = 0.7;
                     }
-                    "Caméra" => { let e = added("Caméra", parent, vec(1, 1, 1), ["Eye"]); if (parent == null) { e.poseAs(posed(stage.camera.place, vec(stage.camera.pitch, stage.camera.yaw, 0), vec(1, 1, 1))); } }
+                    "Caméra" => { let e = added("Caméra", parent, vec(1, 1, 1), ["Camera"]); if (parent == null) { e.poseAs(posed(stage.camera.position, vec(stage.camera.pitch, stage.camera.yaw, 0), vec(1, 1, 1))); } }
                     else => { added("Objet", parent, vec(1, 1, 1), []); }
                 }
             });
@@ -326,8 +326,8 @@ class Editor {
     // `at` : où dans le monde ; null, devant la caméra.
     private method addModel(file: string, parent: Entity?, at: Vec3?) {
         change("Ajouter « ${baseOf(file)} »", "", () => {
-            let e = added(baseOf(file), parent, vec(1, 1, 1), ["Figure"]);
-            e.get<Figure>()!.file = file;
+            let e = added(baseOf(file), parent, vec(1, 1, 1), ["Model"]);
+            e.get<Model>()!.file = file;
             if (at != null) { e.moveTo(at); }
         });
     }
@@ -335,10 +335,10 @@ class Editor {
     // Un objet qui fait entendre ce son. Il commence avec le jeu.
     private method addSound(file: string, parent: Entity?, at: Vec3?) {
         change("Ajouter « ${baseOf(file)} »", "", () => {
-            let e = added(baseOf(file), parent, vec(1, 1, 1), ["Speaker"]);
-            e.get<Speaker>()!.file = file;
+            let e = added(baseOf(file), parent, vec(1, 1, 1), ["AudioSource"]);
+            e.get<AudioSource>()!.file = file;
             if (at != null) { e.moveTo(at); }
-            if (parent == null) { e.place.y += 1; }
+            if (parent == null) { e.position.y += 1; }
         });
     }
 
@@ -359,7 +359,7 @@ class Editor {
     private method addCopy(file: string, parent: Entity?, at: Vec3?) {
         change("Ajouter « ${baseOf(file)} »", "", () => {
             let e = world.copyOf(file, at ?? (if (parent == null) stage.spot() else vec(0, 0, 0)), parent);
-            if (parent == null) { e.place.y -= bottomOf(e, stage.view.files) - e.place.y; }
+            if (parent == null) { e.position.y -= bottomOf(e, stage.view.files) - e.position.y; }
             choose(e, false);
         });
     }
@@ -520,7 +520,7 @@ class Editor {
                     var speed: double = 90;                 // en degrés par seconde
 
                     override method update(seconds: double) {
-                        entity().turn.y += speed * seconds;
+                        entity().rotation.y += speed * seconds;
                     }
                 }
 
@@ -569,8 +569,8 @@ class Editor {
         meter.restart();
         wrong = "";
         faults.all = faults.all.filter(f => f.isAdvice);
-        stage.isGame = world.every<Eye>().length > 0;
-        if (!stage.isGame) { note("Aucun objet n'a d'œil (Eye) : le jeu se voit par la caméra de l'éditeur", false); }
+        stage.isGame = world.every<Camera>().length > 0;
+        if (!stage.isGame) { note("Aucun objet n'a de caméra (Camera) : le jeu se voit par la caméra de l'éditeur", false); }
         screen.hold(stage.isGame);
     }
 
@@ -645,8 +645,8 @@ class Editor {
         });
     }
 
-    // Demande au jeu son image pour ce cadre, et montre la dernière. `eye` : la caméra de l'éditeur, ou null pour l'œil du joueur.
-    method show(p: Play, a: Area, eye: Camera?) {
+    // Demande au jeu son image pour ce cadre, et montre la dernière. `eye` : la caméra de l'éditeur, ou null pour celle du joueur.
+    method show(p: Play, a: Area, eye: Viewpoint?) {
         let k = screen.scale();
         if (eye == null && !ui.isWriting()) { p.hear(ui.input, (ui.x - a.x) * k, (ui.y - a.y) * k); } else { p.hearNothing(); }
         p.ask(round(a.width * k), round(a.height * k), k, if (isPaused) 0 else elapsed, eye, doc.chosen);
@@ -1165,7 +1165,7 @@ class Editor {
         for (let i, p in e.all().copy()) {
             if (!(shown(p) is Shape)) { continue; }
             let data = world.dataOf(p);
-            data.fields()["picture"] = Json.Text(picture);
+            data.fields()["texture"] = Json.Text(picture);
             e.replace(i, world.read(world.kindOf(p), data));
         }
     }

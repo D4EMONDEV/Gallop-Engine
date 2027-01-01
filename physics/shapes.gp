@@ -22,15 +22,15 @@ class Shapes {
     method(Piece?) make(mass: Mass, skin: Skin, place: Vec3, turn: Turn, isStill: bool) {
         let e = skin.entity();
         let pose = e.pose();
-        var form = skin.outline;
-        var middle = skin.middle;
+        var form = skin.shape;
+        var middle = skin.center;
         var size = skin.size;
         var isSheet = false;
-        if (form == Outline.Same) {
-            form = Outline.Box;
+        if (form == ColliderShape.Same) {
+            form = ColliderShape.Box;
             if (let s = e.get<Shape>()) {
-                match (s.form) { Box => { } Ball => form = Outline.Ball; Tube => form = Outline.Tube; Cone => form = Outline.Cone; Plane => isSheet = true; }
-            } else if (let f = e.get<Figure>()) {
+                match (s.form) { Box => { } Sphere => form = ColliderShape.Sphere; Cylinder => form = ColliderShape.Cylinder; Cone => form = ColliderShape.Cone; Plane => isSheet = true; }
+            } else if (let f = e.get<Model>()) {
                 let m = files.model(f.file) ?? return null;
                 if (isStill) { return meshPiece(mass, skin, m, pose); }
                 middle = middle.plus(vec(0, m.height / 2, 0).scaled(size));
@@ -53,18 +53,18 @@ class Shapes {
             return hullPiece(mass, skin, solid(box.mould, points), if (isStraight) vec(lx / 2, THIN / 2, lz / 2) else null, 0);
         }
         match (form) {
-            Ball => { if (isRound && abs(lx - ly) < ALIKE * lx) { return roundPiece(mass, skin, [m], lx / 2); } }
-            Pill => {
+            Sphere => { if (isRound && abs(lx - ly) < ALIKE * lx) { return roundPiece(mass, skin, [m], lx / 2); } }
+            Capsule => {
                 let radius = min(lx, lz) / 2;
                 let half = up.times(ly / 2 - radius);
                 return if (ly / 2 - radius < 1e-3) roundPiece(mass, skin, [m], radius) else roundPiece(mass, skin, [m.minus(half), m.plus(half)], radius);
             }
             else => { }
         }
-        let from = match (form) { Tube => tube; Cone => cone; Ball => round; else => box; };
+        let from = match (form) { Cylinder => tube; Cone => cone; Sphere => round; else => box; };
         let hull = solid(from.mould, from.points.map(p => m.plus(x.times(p.x)).plus(y.times(p.y)).plus(z.times(p.z))));
-        let isTurned = form is Tube or Cone;
-        return hullPiece(mass, skin, hull, if (form == Outline.Box && isStraight) vec(lx / 2, ly / 2, lz / 2) else null, if (isRound && isTurned) lx / 2 else 0);
+        let isTurned = form is Cylinder or Cone;
+        return hullPiece(mass, skin, hull, if (form == ColliderShape.Box && isStraight) vec(lx / 2, ly / 2, lz / 2) else null, if (isRound && isTurned) lx / 2 else 0);
     }
 
     // Un solide retourné par une taille négative a ses faces à l'envers.
@@ -77,10 +77,10 @@ class Shapes {
     }
 
     // Les triangles d'un décor, dans le monde : il ne bouge pas.
-    private method(Piece) meshPiece(mass: Mass, skin: Skin, m: Model, pose: Pose) {
+    private method(Piece) meshPiece(mass: Mass, skin: Skin, m: ModelData, pose: Pose) {
         let place = (i: int) => {
             let c = m.faces[i] * 8;
-            return pose.point(skin.middle.plus(vec(double(m.corners[c]), double(m.corners[c + 1]), double(m.corners[c + 2])).scaled(skin.size)));
+            return pose.point(skin.center.plus(vec(double(m.corners[c]), double(m.corners[c + 1]), double(m.corners[c + 2])).scaled(skin.size)));
         };
         let corners: Vec3[] = [];
         for (let i in 0..<m.faces.length by 3) {

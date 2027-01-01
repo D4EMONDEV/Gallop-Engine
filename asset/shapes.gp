@@ -4,7 +4,7 @@ import maths.space;
 
 private let AROUND = 48;                    // combien de côtés a un rond
 
-method(Model) cubeModel() {
+method(ModelData) cubeModel() {
     let b = Builder { };
     let face = (side: Vec3, right: Vec3, top: Vec3) => {
         let corner = (u: double, v: double) => b.corner(side.times(0.5).plus(right.times(u - 0.5)).plus(top.times(0.5 - v)), side, u, v);
@@ -22,7 +22,7 @@ method(Model) cubeModel() {
 // Un point du tour, d'un rayon de 1. L'image collée fait le tour elle aussi : son milieu est devant.
 private method(Vec3) around(u: double) { return vec(sin((u - 0.5) * 2 * PI), 0, cos((u - 0.5) * 2 * PI)); }
 
-method(Model) ballModel() {
+method(ModelData) ballModel() {
     let b = Builder { };
     let rows = AROUND / 2;
     for (let row in 0..rows) {
@@ -48,7 +48,7 @@ private method disc(b: Builder, y: double, side: Vec3) {
     }
 }
 
-method(Model) tubeModel() {
+method(ModelData) tubeModel() {
     let b = Builder { };
     for (let i in 0..AROUND) {
         let u = double(i) / AROUND;
@@ -62,7 +62,7 @@ method(Model) tubeModel() {
     return b.finish();
 }
 
-method(Model) hornModel() {
+method(ModelData) hornModel() {
     let b = Builder { };
     for (let i in 0..AROUND) {
         let u = double(i) / AROUND;
@@ -77,7 +77,7 @@ method(Model) hornModel() {
 }
 
 // Un rectangle à plat, sans épaisseur.
-method(Model) sheetModel() {
+method(ModelData) sheetModel() {
     let b = Builder { };
     let corner = (u: double, v: double) => b.corner(vec(u - 0.5, 0, v - 0.5), vec(0, 1, 0), u, v);
     b.square(corner(0, 1), corner(1, 1), corner(1, 0), corner(0, 0));

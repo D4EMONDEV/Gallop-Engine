@@ -123,18 +123,18 @@ private class Studio {
     method take(f: string, to: string) {
         let w = newWorld(Input { });
         known.prepare(w, folder);
-        var camera: Camera? = null;
+        var camera: Viewpoint? = null;
         if (isScene(f)) {
             w.load(folder + f);
-            let eyes = w.every<Eye>();
-            if (eyes.length > 0) { camera = eyes[0].camera(); }
+            let eyes = w.every<Camera>();
+            if (eyes.length > 0) { camera = eyes[0].view(); }
         } else {
             if (isTemplate(f)) { w.loadTemplate(f); } else {
                 if (view.files.model(f) == null) { return; }
-                w.add("Modèle", vec(0, 0, 0)).add(Figure { file: f });
+                w.add("Modèle", vec(0, 0, 0)).add(Model { file: f });
             }
             // Un fond uni, et assez de lumière pour tout voir. Un métal n'aurait ici rien à refléter : il serait noir.
-            for (let s in w.group<Shape>()) { if (s.matter == Matter.Metal) { s.matter = Matter.Polished; } }
+            for (let s in w.group<Shape>()) { if (s.material == Material.Metal) { s.material = Material.Polished; } }
             w.sky = Sky { isReal: false, color: rgb(40, 47, 57), ambient: 0.55, hasShadows: false, sunHeight: 50, sunTurn: 60 };
         }
         front.begin(PICTURE, PICTURE);

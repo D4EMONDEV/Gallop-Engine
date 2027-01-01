@@ -3,6 +3,7 @@ import core;
 import editor.code.page;
 import editor.code.text;
 import editor.editor;
+import editor.guide;
 import editor.panels;
 import editor.project;
 import maths.space;
@@ -11,9 +12,10 @@ import scene;
 
 let F2 = 0x4000003B;
 let F5 = 0x4000003E;
+let F9 = 0x40000042;
 let DELETE = 127;
 private let CONTROL = 0x400000E0;
-private let SHIFT = 0x400000E1;
+let SHIFT = 0x400000E1;
 
 class Robot {
     let ed: Editor;
@@ -135,6 +137,20 @@ method robot(action: (Robot) => void) {
     let folder = createTempFolder()!;
     createProject(folder + "/jeu");
     action(Robot(folder + "/jeu"));
+}
+
+// Ouvre une copie de cet exemple.
+method sample(name: string, action: (Robot) => void) {
+    let folder = createTempFolder()! + "/${name}";
+    let from = "samples/${name}/";
+    for (let f in filesOf(from)) {
+        createFolder(folder + "/" + f.substring(0, f.lastIndexOf("/") ?? 0));
+        if (!copyFile(from + f, folder + "/" + f)) { throw EngineError { message: "impossible de copier ${f}" }; }
+    }
+    writeFile(folder + "/gallop.toml", readFile(from + "gallop.toml")!.replace("../..", fullPath(".")!));
+    copyFolder("packages", folder + "/packages");
+    copyFile("gallop.lock", folder + "/gallop.lock");
+    action(Robot(folder));
 }
 
 // Où commence ce mot, la première fois qu'il est dans ce code.

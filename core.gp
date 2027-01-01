@@ -8,11 +8,11 @@ import maths.space;
 exception EngineError { message: string; }
 
 // D'où l'on regarde.
-struct Camera {
-    place: Vec3 = Vec3 { };
+struct Viewpoint {
+    position: Vec3 = Vec3 { };
     yaw: double = 0;                        // tourné vers la gauche
     pitch: double = 0;                      // la tête levée
-    angle: double = 60;                     // ce que l'on voit de haut en bas
+    fieldOfView: double = 60;               // ce que l'on voit de haut en bas
 
     method(Vec3) front() { return facing(yaw, pitch); }
     method(Vec3) right() { return facing(yaw - 90, 0); }
@@ -20,16 +20,16 @@ struct Camera {
 
     // Où ce point se voit dans une image de cette taille : x, y, puis à quelle distance ; null s'il est derrière nous.
     method(Vec3?) onImage(p: Vec3, width: double, height: double) {
-        let way = p.minus(place);
+        let way = p.minus(position);
         let far = way.dot(front());
         if (far < 0.02) { return null; }
-        let zoom = height / 2 / tan(radians(angle) / 2);
+        let zoom = height / 2 / tan(radians(fieldOfView) / 2);
         return vec(width / 2 + way.dot(right()) / far * zoom, height / 2 - way.dot(up()) / far * zoom, far);
     }
 
     // La direction, de longueur 1, de ce que montre ce point de l'image.
     method(Vec3) toward(x: double, y: double, width: double, height: double) {
-        let zoom = height / 2 / tan(radians(angle) / 2);
+        let zoom = height / 2 / tan(radians(fieldOfView) / 2);
         return front().plus(right().times((x - width / 2) / zoom)).plus(up().times((height / 2 - y) / zoom)).unit();
     }
 }

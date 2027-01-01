@@ -74,7 +74,7 @@ method createProject(folder: string) {
             var speed: double = 90;                 // en degrés par seconde
 
             override method update(seconds: double) {
-                entity().turn.y += speed * seconds;
+                entity().rotation.y += speed * seconds;
             }
         }
 
@@ -93,14 +93,14 @@ method createProject(folder: string) {
 private method(string) firstScene() {
     let w = newWorld(Input { });
     let floor = w.add("Sol", vec(0, -0.5, 0));
-    floor.size = vec(20, 1, 20);
+    floor.scale = vec(20, 1, 20);
     floor.add(Shape { color: rgb(176, 182, 170), hasGrid: true });
-    floor.add(Solid { });
+    floor.add(Collider { });
     let cube = w.add("Cube", vec(0, 1, -2));
-    cube.add(Shape { color: rgb(238, 138, 58), matter: Matter.Polished, rough: 0.15 });
+    cube.add(Shape { color: rgb(238, 138, 58), material: Material.Polished, roughness: 0.15 });
     let me = w.add("Joueur", vec(0, 0.9, 6));
-    me.add(Walker { });
-    me.add(Eye { height: 0.7 });
+    me.add(CharacterController { });
+    me.add(Camera { height: 0.7 });
     // Spin est une classe du jeu, que ce programme-ci ne connaît pas : elle s'ajoute dans le texte.
     let doc = parseBlocks(w.toText());
     doc.every("entity")[1].blocks.push(Block { kind: "Spin" });

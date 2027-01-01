@@ -63,7 +63,7 @@ class Game {
         screen.hold(false);
     }
 
-    // Dessine le monde, vu par l'œil du joueur.
+    // Dessine le monde, vu par la caméra du joueur.
     method draw() {
         let size = screen.size();
         front.begin(size[0], size[1]);

@@ -13,8 +13,8 @@ private let FILE = "samples/chamboule-tout/sons/orgue.ogg";
 method main() {
     for (let count in [10, 50, 200]) {
         let w = newWorld(Input { });
-        w.add("Joueur", vec(0, 0, 0)).add(Eye { });
-        for (let i in 1..count) { w.add("Son ${i}", vec(cos(2 * PI * i / count) * 8, 0, sin(2 * PI * i / count) * 8)).add(Speaker { file: FILE }); }
+        w.add("Joueur", vec(0, 0, 0)).add(Camera { });
+        for (let i in 1..count) { w.add("Son ${i}", vec(cos(2 * PI * i / count) * 8, 0, sin(2 * PI * i / count) * 8)).add(AudioSource { file: FILE }); }
         let first = clock();
         advance(w, 0.016);
         let start = clock();

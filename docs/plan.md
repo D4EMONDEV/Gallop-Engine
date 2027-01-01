@@ -38,7 +38,7 @@ Choisi le 1er janvier 2027, dans l'esprit de Rocket League. Sa première version
 | | Ce qu'il faut | Pourquoi ce jeu en a besoin |
 |---|---|---|
 | 1 | **Nos propres fichiers.** Fait le 1er janvier 2027. Les scènes, les modèles et les commandes ne sont plus en JSON, mais dans un texte court fait de blocs. Le paquet `blocks` les lit et les écrit ; il sert aussi aux sauvegardes d'un jeu | un stade se relit, se corrige à la main et se compare dans git |
-| 2 | **Les noms connus** : `position`, `rotation`, `scale`, `Collider`, `RigidBody`, `Camera`, `Light` | qui vient de Unity ou de Godot s'y retrouve |
+| 2 | **Les noms connus.** Fait le 1er janvier 2027. `position`, `rotation`, `scale`, `Collider`, `RigidBody`, `Trigger`, `Camera`, `Light`, `Model`, `AudioSource`, `CharacterController`, `instantiate`, `raycast`, `loadScene` | qui vient de Unity ou de Godot s'y retrouve |
 | 3 | **Des signaux**, que l'on branche dans l'éditeur ; un composant qui en désigne un autre ; une scène dans une scène | le but prévient le score, qui prévient l'écran et les sons |
 | 4 | **Une physique de voiture** : roues et suspensions, rebonds et adhérence, un ballon rapide qui ne traverse jamais un mur, et les articulations qui manquaient | c'est le jeu |
 | 5 | **Les écrans** : menus, boutons, compteurs, qui se posent dans l'éditeur | le chronomètre, le score, la pause |
@@ -130,12 +130,12 @@ Ce qu'un jeu voit du moteur, et rien d'autre. Un jeu s'écrit avec des **composa
 Ce n'est pas obligé. En Rust, deux objets ne peuvent pas se désigner l'un l'autre librement ; les moteurs y rangent donc toutes les données dans des tableaux, à part des fonctions : c'est un ECS. Gallop compte les références, et un composant
 y est une classe ordinaire, qui connaît son objet. On garde les composants parce qu'ils se mélangent : une porte qui tourne et qui sonne n'a pas besoin de sa propre classe.
 
-Tout ceci existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ; `world().copyOf("objets/piece.prefab", place)`, un exemplaire d'un modèle ; et
+Tout ceci existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ; `world().instantiate("objets/piece.prefab", place)`, un exemplaire d'un modèle ; et
 
 | | |
 |---|---|
 | `override method touched(other: Entity)`, `left(other)` | quelqu'un entre dedans, ou en sort |
-| `world().ray(from, way)` | ce que l'on vise : l'objet, le point, la distance |
+| `world().raycast(from, way)` | ce que l'on vise : l'objet, le point, la distance |
 | `after(2, () => ...)` | plus tard, si l'objet est encore là |
 | `input().isDown("Sauter")` | une action, et non une touche : le joueur choisit la sienne, au clavier ou à la manette |
 | `playSound("sons/ding.ogg")` | un son, placé dans l'espace |

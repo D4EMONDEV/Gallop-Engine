@@ -171,7 +171,7 @@ test "le guide lit les composants, leurs champs et leurs commentaires" {
 
         // Un ennemi.
         // Il court.
-        class Enemy extends Walker {
+        class Enemy extends CharacterController {
             var life: int = 3;              // ses points de vie
             var mood: Mood = Mood.Calm;
             // Où il va : "là-bas"
@@ -186,12 +186,12 @@ test "le guide lit les composants, leurs champs et leurs commentaires" {
     g.readEngine();
     check(g.kinds["Enemy"]!.help == "Un ennemi. Il court.");
     let names = g.fieldsOf("Boss").map(f => f.name);
-    check(names[0] == "body" && names.slice(names.length - 3, names.length) == ["life", "mood", "goal"]);      // ceux de Walker d'abord
+    check(names[0] == "body" && names.slice(names.length - 3, names.length) == ["life", "mood", "goal"]);      // ceux de CharacterController d'abord
     check(g.field("Boss", "life")!.help == "ses points de vie");
-    check(g.ownerOf("Boss", "life") == "Enemy" && g.ownerOf("Boss", "speed") == "Walker" && g.ownerOf("Boss", "rien") == null);
+    check(g.ownerOf("Boss", "life") == "Enemy" && g.ownerOf("Boss", "speed") == "CharacterController" && g.ownerOf("Boss", "rien") == null);
     check(g.field("Boss", "goal")!.help == "Où il va : \"là-bas\"");
     check(g.field("Boss", "mood")!.type == "Mood");
-    check(g.oursOf("Boss") == "Walker" && g.oursOf("Walker") == null && g.oursOf("Other") == null && g.oursOf("Absent") == null);
+    check(g.oursOf("Boss") == "CharacterController" && g.oursOf("CharacterController") == null && g.oursOf("Other") == null && g.oursOf("Absent") == null);
     check(g.enums["Mood"] == ["Calm", "Angry", "Asleep"]);
     check(g.enums["Shape"] == null);
     check(g.isPart("Boss") && !g.isPart("Hidden") && !g.isPart("Other"));
@@ -208,10 +208,10 @@ test "un commentaire dit entre quoi un nombre se règle, et ce qu'il mesure" {
 test "le guide connaît les composants du moteur" {
     let g = Guide { };
     g.readEngine();
-    check(g.parts(true).map(k => k.name) == ["Body", "Eye", "Figure", "Lamp", "Shape", "Solid", "Speaker", "Walker", "Zone"]);
+    check(g.parts(true).map(k => k.name) == ["AudioSource", "Camera", "CharacterController", "Collider", "Light", "Model", "RigidBody", "Shape", "Trigger"]);
     check(g.enums["Form"]!.length == 5);
     check(g.kinds["Sky"]!.fields[0].name == "isReal" && g.kinds["Sky"]!.fields.length == 9);
-    check(g.field("Walker", "jump")!.help.contains("6"));
-    check(g.field("Shape", "rough")!.span() == [0.0, 1.0] && g.field("Eye", "angle")!.span() == [20.0, 120.0] && g.field("Walker", "speed")!.unit() == " m/s");
+    check(g.field("CharacterController", "jump")!.help.contains("6"));
+    check(g.field("Shape", "roughness")!.span() == [0.0, 1.0] && g.field("Camera", "fieldOfView")!.span() == [20.0, 120.0] && g.field("CharacterController", "speed")!.unit() == " m/s");
     check(g.kinds["Sky"]!.fields.filter(f => f.span() != null).length == 6);
 }

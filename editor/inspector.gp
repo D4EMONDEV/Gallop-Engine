@@ -23,43 +23,44 @@ method(Setting[]) settingsOf(ed: Editor) {
         for (let p in ed.chosen().last().all()) {
             let kind = ed.world.kindOf(p);
             for (let f in ed.guide.fieldsOf(kind)) {
-                if (f.name != "isActive") { all.push(Setting { name: nameOf(f.name) ?? spaced(f.name), title: titleOf(kind), sign: signOf(kind), ink: inkOf(kind), go: () => ed.reveal(kind) }); }
+                if (f.name != "isActive") { all.push(Setting { name: nameOf(f.name, f.owner) ?? spaced(f.name), title: titleOf(kind), sign: signOf(kind), ink: inkOf(kind), go: () => ed.reveal(kind) }); }
             }
         }
     }
     for (let f in ed.guide.kinds["Sky"]!.fields) {
         let isSun = SUN.contains(f.name);
-        all.push(Setting { name: nameOf(f.name) ?? spaced(f.name), title: if (isSun) "Soleil" else "Ciel", sign: if (isSun) Sign.Sun else Sign.Sky, ink: if (isSun) Ink.Yellow else Ink.Sky,
+        all.push(Setting { name: nameOf(f.name, f.owner) ?? spaced(f.name), title: if (isSun) "Soleil" else "Ciel", sign: if (isSun) Sign.Sun else Sign.Sky, ink: if (isSun) Ink.Yellow else Ink.Sky,
             go: () => { ed.docks.show(Panel.Settings); if (isSun) { ed.chooseSun(); } else { ed.choose(null, false); } } });
     }
     return all;
 }
 
-private method(string?) nameOf(name: string) {
+// `owner` : la classe où ce champ est écrit.
+private method(string?) nameOf(name: string, owner: string) {
     return match (name) {
-        "place" => "Position"; "turn" => "Rotation"; "size" => "Taille"; "isActive" => "Actif"; "form" => "Forme"; "color" => "Couleur";
-        "matter" => "Matière"; "rough" => "Rugueux"; "power" => "Force"; "hasGrid" => "Quadrillage"; "picture" => "Image"; "tiles" => "Répétée";
-        "file" => "Fichier"; "motion" => "Mouvement"; "pace" => "Allure"; "middle" => "Décalé de"; "height" => "Hauteur"; "pitch" => "Tête levée";
-        "angle" => "Vue, en degrés"; "body" => "Corps"; "speed" => "Vitesse"; "run" => "Course"; "jump" => "Saut"; "gravity" => "Pesanteur";
+        "position" => "Position"; "rotation" => "Rotation"; "scale", "size" => "Taille"; "isActive" => "Actif"; "form" => "Forme"; "color" => "Couleur";
+        "material" => "Matière"; "roughness" => "Rugueux"; "emission", "intensity" => "Force"; "hasGrid" => "Quadrillage"; "texture" => "Image"; "tiling" => "Répétée";
+        "file" => "Fichier"; "animation" => "Mouvement"; "center" => "Décalé de"; "height" => "Hauteur"; "pitch" => if (owner == "AudioSource") "Ton" else "Tête levée";
+        "fieldOfView" => "Vue, en degrés"; "body" => "Corps"; "speed" => "Vitesse"; "run" => "Course"; "jump" => "Saut"; "gravity", "gravityScale" => "Pesanteur";
         "sensitivity" => "Souris"; "isReal" => "Vrai ciel"; "sunHeight" => "Hauteur du soleil"; "sunTurn" => "Côté du soleil";
         "hasShadows" => "Ombres"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
-        "beam" => "Faisceau"; "reach" => "Portée"; "outline" => "Contour"; "grip" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
-        "drag" => "Frein de l'air"; "isUpright" => "Reste debout"; "velocity" => "Vitesse"; "spin" => "Tourne à";
-        "volume" => "Volume"; "tone" => "Ton"; "isLooping" => "En boucle"; "isOn" => "Allumé";
+        "spotAngle" => "Faisceau"; "range" => "Portée"; "shape" => "Contour"; "friction" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
+        "drag" => "Frein de l'air"; "freezeRotation" => "Ne tourne pas"; "velocity" => "Vitesse"; "angularVelocity" => "Tourne à";
+        "volume" => "Volume"; "isLooping" => "En boucle"; "isOn" => "Allumé";
         else => null;
     };
 }
 private method(string?) kindName(name: string) {
     return match (name) {
-        "Shape" => "Forme"; "Figure" => "Fichier 3D"; "Lamp" => "Lampe"; "Solid" => "Solide"; "Eye" => "Œil"; "Walker" => "Marcheur";
-        "Body" => "Corps"; "Zone" => "Zone"; "Speaker" => "Son";
+        "Shape" => "Forme"; "Model" => "Fichier 3D"; "Light" => "Lumière"; "Collider" => "Collision"; "Camera" => "Caméra"; "CharacterController" => "Personnage";
+        "RigidBody" => "Corps rigide"; "Trigger" => "Zone"; "AudioSource" => "Son";
         else => null;
     };
 }
 private method(string?) valueName(name: string) {
     return match (name) {
-        "Box" => "Cube"; "Ball" => "Boule"; "Tube" => "Cylindre"; "Cone" => "Cône"; "Plane" => "Sol plat"; "Plain" => "Ordinaire";
-        "Polished" => "Polie"; "Metal" => "Métal"; "Glass" => "Verre"; "Light" => "Lumière"; "Same" => "Comme l'objet"; "Pill" => "Gélule";
+        "Box" => "Cube"; "Sphere" => "Boule"; "Cylinder" => "Cylindre"; "Cone" => "Cône"; "Plane" => "Sol plat"; "Plain" => "Ordinaire";
+        "Polished" => "Polie"; "Metal" => "Métal"; "Glass" => "Verre"; "Light" => "Lumière"; "Same" => "Comme l'objet"; "Capsule" => "Gélule";
         else => null;
     };
 }
@@ -174,18 +175,18 @@ class Inspector {
         gap(2);
         title(ui, a, "Place", Sign.Axes, Ink.Red, Ink.Text.color());
         let o = if (e.lost == null) ed.world.originalOf(e) else null;
-        for (let i, name in ["place", "turn", "size"]) {
+        for (let i, name in ["position", "rotation", "scale"]) {
             // La place d'un exemplaire est toujours à lui ; sa taille, et tout de ses pièces, vient du modèle.
-            let isOwn = o != null && (i == 2 && e.size != o.size || e.isPiece() && (i == 0 && e.place != o.place || i == 1 && e.turn != o.turn));
-            let r = named(ui, a, nameOf(name)!, ["Où est son milieu, en mètres, par rapport à celui qui le porte", "En degrés : penché vers nous, tourné comme une toupie, penché sur le côté",
-                "Combien de fois plus grand"][i], if (isOwn) (() => back(ed, () => { if (i == 0) { e.place = o!.place; } else if (i == 1) { e.turn = o!.turn; } else { e.size = o!.size; } })) else null);
-            let v = if (i == 0) e.place else if (i == 1) e.turn else e.size;
+            let isOwn = o != null && (i == 2 && e.scale != o.scale || e.isPiece() && (i == 0 && e.position != o.position || i == 1 && e.rotation != o.rotation));
+            let r = named(ui, a, nameOf(name, "")!, ["Où est son milieu, en mètres, par rapport à celui qui le porte", "En degrés : penché vers nous, tourné comme une toupie, penché sur le côté",
+                "Combien de fois plus grand"][i], if (isOwn) (() => back(ed, () => { if (i == 0) { e.position = o!.position; } else if (i == 1) { e.rotation = o!.rotation; } else { e.scale = o!.scale; } })) else null);
+            let v = if (i == 0) e.position else if (i == 1) e.rotation else e.scale;
             for (let axis in 0..2) {
                 ui.number("${name} ${axis}", r.share(axis, 3, 4), axisColor(axis), v.at(axis), [0.02, 0.5, 0.01][i], x => {
                     // Ce que l'on écrit vaut pour tous les objets choisis.
                     ed.change(["Déplacer", "Tourner", "Agrandir"][i], "${name} ${axis}", () => {
                         for (let o in all) {
-                            if (i == 0) { o.place.set(axis, x); } else if (i == 1) { o.turn.set(axis, x); } else { o.size.set(axis, x); }
+                            if (i == 0) { o.position.set(axis, x); } else if (i == 1) { o.rotation.set(axis, x); } else { o.scale.set(axis, x); }
                         }
                     });
                 });
@@ -260,11 +261,11 @@ class Inspector {
         }
         if (ui.wasClicked(head)) { folded[kind] = !isFolded; }
         if (isFolded) { return; }
-        if (kind is "Figure" && ed.stage.view.files.model(e.get<Figure>()!.file) != null) {
-            let motions = ed.stage.view.files.model(e.get<Figure>()!.file)!.animations();
+        if (kind is "Model" && ed.stage.view.files.model(e.get<Model>()!.file) != null) {
+            let motions = ed.stage.view.files.model(e.get<Model>()!.file)!.animations();
             if (motions.length > 0) {
                 let r = named(ui, a, "Ses mouvements", "", null);
-                ui.choice(r, motions, motions.indexOf(e.get<Figure>()!.motion) ?? -1, i => change("Mouvement", "motion", Json.Text(motions[i])));
+                ui.choice(r, motions, motions.indexOf(e.get<Model>()!.animation) ?? -1, i => change("Mouvement", "animation", Json.Text(motions[i])));
             }
         }
         let data = ed.world.dataOf(p);
@@ -285,15 +286,15 @@ class Inspector {
     // Ce réglage d'une forme ne sert-il à rien en ce moment ? Il reviendra avec la matière ou l'image qui s'en sert.
     private static method(bool) isIdle(kind: string, name: string, data: Json) {
         if (kind != "Shape") { return false; }
-        let matter = data["matter"].text() ?? "";
-        return name == "rough" && !(matter is "Polished" or "Metal" or "Glass") || name == "power" && matter != "Light" || name == "tiles" && data["picture"].text() == "";
+        let matter = data["material"].text() ?? "";
+        return name == "roughness" && !(matter is "Polished" or "Metal" or "Glass") || name == "emission" && matter != "Light" || name == "tiling" && data["texture"].text() == "";
     }
 
     // --- Un champ, selon son type ---
 
     private method field(ed: Editor, a: Area, id: string, info: FieldInfo, value: Json, back: (() => void)?, change: (Json) => void) {
         let ui = ed.ui;
-        let r = named(ui, a, nameOf(info.name) ?? spaced(info.name), info.help, back);
+        let r = named(ui, a, nameOf(info.name, info.owner) ?? spaced(info.name), info.help, back);
         ui.put(id, r);
         if (let cases = ed.guide.enums[info.type]) {
             let now = value.text() ?? "";
@@ -306,8 +307,8 @@ class Inspector {
             Int(n) => number(ui, id, r, info, n, change);
             Double(x) => number(ui, id, r, info, x, change);
             Text(s) => {
-                let isFile = info.name is "file" or "picture";
-                let sort = if (info.name == "picture") Sort.Picture else if (info.owner == "Speaker") Sort.Sound else Sort.Model;
+                let isFile = info.name is "file" or "texture";
+                let sort = if (info.name == "texture") Sort.Picture else if (info.owner == "AudioSource") Sort.Sound else Sort.Model;
                 // Un fichier de la bonne sorte, tiré jusqu'ici, s'y met.
                 if (let f = Files.carried(ui)) {
                     if (isFile && isOf(f, sort)) {

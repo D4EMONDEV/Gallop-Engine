@@ -36,30 +36,30 @@ test "Gallop complète un nom, et dit ce qu'attend une méthode" {
         check(r.help());
         let p = r.opened("spin.gp", 8);
         check(r.heard());
-        r.write("\nentity().pla");
+        r.write("\nentity().posi");
         check(r.heard());
-        check(p.cards.names().length > 0 && p.cards.names()[0] == "place");
+        check(p.cards.names().length > 0 && p.cards.names()[0] == "position");
         r.key(13);
-        check(p.text.line().trim() == "entity().place" && !p.cards.isOffering());
+        check(p.text.line().trim() == "entity().position" && !p.cards.isOffering());
         r.write(" = ve");
         check(r.heard() && p.cards.names().contains("vec"));
         while (p.cards.names()[0] != "vec") { r.type("c"); }
         r.key(9);
-        check(p.text.line().trim() == "entity().place = vec()");
+        check(p.text.line().trim() == "entity().position = vec()");
         check(r.heard() && p.cards.shows().contains("vec(x: double, y: double)"));
         // Au troisième nombre, c'est l'autre « vec » qui convient.
         r.write("1, 2, 3");
         check(r.heard() && p.cards.shows().contains("x: double, y: double, z: double"));
         r.write(");");
-        check(p.text.line().trim() == "entity().place = vec(1, 2, 3);");
+        check(p.text.line().trim() == "entity().position = vec(1, 2, 3);");
         check(r.heard() && p.cards.shows() == "" && p.marks.length == 0);
         // Échap ferme la liste, et la suite s'écrit telle quelle.
-        r.write("\nentity().tu");
+        r.write("\nentity().ro");
         check(r.heard() && p.cards.isOffering());
         r.key(27);
         check(!p.cards.isOffering());
         r.key(13);
-        check(p.text.lines[p.text.caret.line - 1].trim() == "entity().tu");
+        check(p.text.lines[p.text.caret.line - 1].trim() == "entity().ro");
         // Rien ne se propose dans un commentaire.
         r.write("// ent");
         check(r.heard() && !p.cards.isOffering());

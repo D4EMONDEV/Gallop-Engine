@@ -54,7 +54,7 @@ method(double) stepOf(p: SunPart) { return p.reach * 2 / SUN_SIDE; }
 private method(double) steady(x: double) { return pow(2, ceil(log(max(x, 0.01)) / log(2) * 2) / 2.0); }
 
 // Découpe ce que voit la caméra. La scène entière tient dans une boule, de ce milieu et de ce rayon.
-method(SunView) sunView(sun: Vec3, c: Camera, width: double, height: double, center: Vec3, whole: double) {
+method(SunView) sunView(sun: Vec3, c: Viewpoint, width: double, height: double, center: Vec3, whole: double) {
     let side = sun.cross(if (abs(sun.y) > 0.99) vec(1, 0, 0) else vec(0, 1, 0)).unit(vec(1, 0, 0));
     let v = SunView { side: side, over: side.cross(sun), sun: sun };
     v.middle = sun.dot(center);
@@ -64,7 +64,7 @@ method(SunView) sunView(sun: Vec3, c: Camera, width: double, height: double, cen
         return v;
     }
     // D'où à où va ce qui compte : une caméra très haute ne voit rien tout près d'elle.
-    let gap = center.minus(c.place).length();
+    let gap = center.minus(c.position).length();
     let start = if (gap - whole > 4) steady((gap - whole) / 2) else 0.0;
     let end = min(steady(gap + whole), start + FARTHEST);
     let high = halfOf(c);
@@ -79,7 +79,7 @@ method(SunView) sunView(sun: Vec3, c: Camera, width: double, height: double, cen
         // La plus petite boule qui contient les huit coins de cette part.
         let middle = min((from + to) / 2 * (1 + slope), to);
         let reach = sqrt(max(pow(to - middle, 2) + to * to * slope, pow(middle - from, 2) + from * from * slope));
-        v.parts.push(placed(v, c.place.plus(front.times(middle)), reach));
+        v.parts.push(placed(v, c.position.plus(front.times(middle)), reach));
         from = to * 0.9;                    // elles se recouvrent un peu, pour passer de l'une à l'autre en douceur
     }
     return v;
@@ -138,7 +138,7 @@ private method(Vec3) through(l: double[], p: Vec3) {
 private method(bool) isInside(p: Vec3) { return abs(p.x) <= 1 && abs(p.y) <= 1 && p.z >= 0 && p.z <= 1; }
 
 test "chaque point que l'on voit est dans une des images du soleil, et les plus proches dans la plus fine" {
-    let c = Camera { place: vec(3, 2, 8), yaw: 25, pitch: -12, angle: 65 };
+    let c = Viewpoint { position: vec(3, 2, 8), yaw: 25, pitch: -12, fieldOfView: 65 };
     let v = sunView(vec(0.4, 0.8, 0.3).unit(), c, 1600, 900, vec(0, 0, 0), 150);
     check(v.parts.length == SUN_PARTS);
     for (let i in 1..<v.parts.length) { check(v.parts[i].reach > v.parts[i - 1].reach * 1.3); }
@@ -146,7 +146,7 @@ test "chaque point que l'on voit est dans une des images du soleil, et les plus 
     seedRandom(4);
     for (let i in 0..<400) {
         let far = 0.1 + random() * 140;
-        let p = c.place.plus(c.toward(random() * 1600, random() * 900, 1600, 900).times(far));
+        let p = c.position.plus(c.toward(random() * 1600, random() * 900, 1600, 900).times(far));
         let at = v.parts.map(x => isInside(through(v.lines(x), p)) || p.minus(vec(0, 0, 0)).length() > 150);
         check(at.contains(true) && (far > 2 || at[0]));
         // Et la même chose en deux temps, comme le fait le shader.
@@ -158,7 +158,7 @@ test "chaque point que l'on voit est dans une des images du soleil, et les plus 
 }
 
 test "les ombres ne tremblent pas quand la caméra avance un peu" {
-    let see = (x: double) => sunView(vec(0, 1, 1).unit(), Camera { place: vec(x, 2, 0) }, 100, 100, vec(0, 0, 0), 60).parts[1];
+    let see = (x: double) => sunView(vec(0, 1, 1).unit(), Viewpoint { position: vec(x, 2, 0) }, 100, 100, vec(0, 0, 0), 60).parts[1];
     let a = see(0);
     let b = see(0.37);
     check(a.reach == b.reach);
@@ -168,7 +168,7 @@ test "les ombres ne tremblent pas quand la caméra avance un peu" {
 
 test "une petite scène tient dans une seule image, et une grande laisse de côté ce qui est loin" {
     let sun = vec(0, 1, 0);
-    let small = sunView(sun, Camera { place: vec(0, 0, 5) }, 100, 100, vec(1, 0, 0), 3);
+    let small = sunView(sun, Viewpoint { position: vec(0, 0, 5) }, 100, 100, vec(1, 0, 0), 3);
     check(small.parts.length == 1 && abs(small.parts[0].reach - 3.06) < 1e-9);
     let s = small.sight(small.parts[0]);
     check(s.sees(vec(1, 0, 0), 0) && s.sees(vec(1, 500, 0), 0) && !s.sees(vec(6, 0, 0), 1) && s.sees(vec(6, 0, 0), 3));

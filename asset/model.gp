@@ -20,7 +20,7 @@ class Part {
 }
 
 // Un objet fait de triangles : lu dans un fichier, ou construit coin par coin.
-class Model {
+class ModelData {
     let corners: float[];               // 8 nombres par coin : sa place, vers où il regarde, et sa place sur l'image
     let faces: int[];                   // trois numéros de coins par triangle
     let parts: Part[];
@@ -96,7 +96,7 @@ class Builder {
     // Deux triangles, entre quatre coins qui se suivent.
     method square(a: int, b: int, c: int, d: int) { faces.pushAll([a, b, c, a, c, d]); }
 
-    method(Model) finish() {
-        return Model(corners, faces, [Part { first: 0, count: faces.length, color: Color.White, picture: null }], [], null);
+    method(ModelData) finish() {
+        return ModelData(corners, faces, [Part { first: 0, count: faces.length, color: Color.White, picture: null }], [], null);
     }
 }

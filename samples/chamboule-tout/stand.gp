@@ -6,8 +6,8 @@ class Can extends Component {
     var isDown: bool = false;               // elle est tombée par terre
 
     override method touched(other: Entity) {
-        let mine = entity().get<Body>() ?? return;
-        let speed = mine.velocity.minus(other.get<Body>()?.velocity ?? vec(0, 0, 0)).length();
+        let mine = entity().get<RigidBody>() ?? return;
+        let speed = mine.velocity.minus(other.get<RigidBody>()?.velocity ?? vec(0, 0, 0)).length();
         if (speed > 0.6) { playSound("sons/boite.ogg", min(1, speed / 7)); }
     }
 }
@@ -28,10 +28,10 @@ class Thrower extends Component {
         if (balls == 0 || isWaiting) { return; }
         if (input().isDown("Lancer")) { force = min(1, force + seconds / 1.1); return; }
         if (force == 0) { return; }
-        let eye = entity().get<Eye>()!;
-        let way = eye.camera().front();
-        let ball = world().copyOf("objets/balle.prefab", eye.place().plus(way.times(0.7)));
-        ball.get<Body>()!.push(way.times(5 + (speed - 5) * force));
+        let camera = entity().get<Camera>()!;
+        let way = camera.view().front();
+        let ball = world().instantiate("objets/balle.prefab", camera.position().plus(way.times(0.7)));
+        ball.get<RigidBody>()!.push(way.times(5 + (speed - 5) * force));
         playSound("sons/lancer.ogg", 0.4 + 0.6 * force);
         balls--;
         force = 0;
@@ -70,7 +70,7 @@ class Score extends Component {
             after(4, () => { if (world().every<Can>().all(c => c.isDown)) { isOver = false; } else { again(); } });
         }
     }
-    private method again() { world().open("scenes/stand.scene"); }
+    private method again() { world().loadScene("scenes/stand.scene"); }
 
     override method paint(hud: Hud) {
         let cans = world().every<Can>();
