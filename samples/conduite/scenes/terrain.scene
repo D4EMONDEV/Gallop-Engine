@@ -408,7 +408,7 @@ entity 65 "Tableau" {
             size = 38
 
             finished {
-                calls = ["70 Menu.open"]
+                calls = ["86 Record.keep", "70 Menu.open"]
             }
         }
     }
@@ -497,7 +497,7 @@ entity 73 "Menu de pause" {
 entity 70 "Fin" {
     Menu {
         width = 460
-        height = 340
+        height = 380
         layout = Column
         gap = 16
         control = ""
@@ -515,6 +515,19 @@ entity 70 "Fin" {
             size = 34
             color = Gold
             prefix = "Buts : "
+        }
+    }
+
+    entity 86 "Record" {
+        Counter {
+            size = 24
+            color = #C8D0DC
+            prefix = "Record : "
+        }
+
+        Record {
+            goals { entity = 72 }
+            news { entity = 71 }
         }
     }
 

@@ -41,6 +41,7 @@ import platform.system;
 import platform.wire;
 import runtime.aim;
 import runtime.kinds;
+import saves;
 import scene;
 import settings;
 import vehicle;
@@ -871,6 +872,12 @@ class Editor {
         isWaiting = false;
         wantsSteps = false;
         if (!isRunning()) { return; }
+        // Suivi pas à pas, c'est gallop qui l'arrête, là où il est.
+        if (!codes.tracker.isOn()) {
+            play!.finish();
+            let said = hearAll(play!);
+            if (said != "") { note(said, true); }
+        }
         if (let w = codes.tracker.end()) { leaving.push(Leaving { play: play!, wire: w, until: clock() + GRACE }); }
         haltedPage = null;
         play = null;
@@ -953,15 +960,20 @@ class Editor {
     private var wrongAt: double = -10;      // quand le jeu s'est plaint pour la dernière fois,
     private var wrong: string = "";         // et tout ce qu'il a dit alors, depuis qu'il tourne
 
+    // Met dans le journal ce que le jeu a écrit, et rend ce dont il se plaint.
+    private method(string) hearAll(p: Play) {
+        for (let s in p.said) { note(s, false); }
+        p.said.clear();
+        return p.complaints().join("\n");
+    }
+
     // Ce que le jeu écrit va dans le journal ; et s'il s'arrête, on revient à la scène.
     private method listen() {
         let p = play ?? return;
         let isOver = !p.isRunning() || codes.tracker.isOver;
         p.read(0);
         if (p.isOver && !isOver) { note("Le jeu s'est fermé, comme il l'a demandé.", false); stop(); return; }
-        for (let s in p.said) { note(s, false); }
-        p.said.clear();
-        let said = p.complaints().join("\n");
+        let said = hearAll(p);
         if (said != "") {
             // Le panneau « Pas à pas » montre déjà la faute : le journal ne passe pas devant.
             if (codes.tracker.isOn() && !isOver) { notes.add(said, true); } else { note(said, true); }
@@ -1463,6 +1475,13 @@ class Editor {
     }
 
     method openFolder() { reach(root()); }
+
+    // Ce que le jeu a gardé quand on l'essayait : voir saves.gp. L'effacer le fait recommencer comme chez un nouveau joueur ; la corbeille le rend.
+    method(bool) hasTrials() { return (listFolder(folder + TRIALS) ?? []).length > 0; }
+    method forgetTrials() {
+        let isDone = discard(folder + TRIALS.substring(0, TRIALS.length - 1));
+        note(if (isDone) "Les parties d'essai sont à la corbeille" else "Impossible de mettre les parties d'essai à la corbeille", !isDone);
+    }
 
     // Colle cette image sur la forme d'un objet, que sa classe soit du moteur ou du jeu.
     private method cover(e: Entity, picture: string) {

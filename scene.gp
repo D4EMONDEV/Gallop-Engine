@@ -19,6 +19,7 @@ import core;
 import links;
 import maths.space;
 import platform.input;
+import saves;
 import settings;
 import template;
 import ui;
@@ -42,6 +43,9 @@ abstract class Component {
 
     // À la place d'update, pendant que le jeu est en pause.
     method updatePaused(seconds: double) { }
+
+    // Le jeu se ferme, quelle qu'en soit la façon : le moment d'enregistrer la partie. Passer à une autre scène n'en est pas une.
+    method beforeQuit() { }
 
     // Un autre objet touche le sien, ou entre dans sa zone ; puis ne le touche plus. Il faut que les deux aient un Collider, un RigidBody, un Trigger ou un CharacterController, et
     // que l'un des deux bouge : un RigidBody ou un CharacterController.
@@ -86,6 +90,7 @@ abstract class Component {
 
     // Prend-il part au jeu en ce moment ?
     method(bool) isPlaying() { return isActive && (if (let e = myEntity) !e.isGone else false); }
+    method farewell() { if (amStarted && isThere()) { beforeQuit(); } }
     method begin() {
         if (amStarted || !isPlaying()) { return; }
         amStarted = true;
@@ -338,6 +343,7 @@ class World {
     var volume: double = 1;                 // la force de tous les sons ensemble, de 0 à 1
     var window: WindowSettings = WindowSettings { };            // ceux du projet, que le jeu peut changer en jouant : voir settings.gp
     var graphics: GraphicsSettings = GraphicsSettings { };
+    var saves: Saves = Saves { folder: TRIALS };                // les parties du joueur, et tout ce que le jeu garde : voir saves.gp
     var ticksPerSecond: int = 60;           // en combien de pas, au moins, se calcule une seconde
     var folder: string = "";                // celui du jeu, d'où partent les chemins ; vide : le dossier où l'on est
     let problems: string[] = [];            // ce qui manquait en lisant une scène
@@ -620,6 +626,12 @@ class World {
 
     // Ferme le jeu, à la fin de cette image.
     method quit() { isOver = true; }
+
+    // Le jeu se ferme pour de bon : prévient ses composants.
+    method finish() {
+        for (let p in components()) { acting = p; p.farewell(); }
+        acting = null;
+    }
 
     // --- Les classes de composants ---
 

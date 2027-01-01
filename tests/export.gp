@@ -23,7 +23,7 @@ test "un jeu livré a tout ce qu'il lui faut, sans son code, et démarre d'où q
     check(readBytes(e.folder + "data/scenes/depart.scene", 0, 1) == [0]);
     // Il a été essayé, avec ses propres fichiers : celui qui manque se dit, et rien d'autre.
     check(e.said == "« images/absente.png » n'existe pas");
-    check(readProject(e.folder + DATA + PROJECT_FILE) == s);
+    check(readProject(e.folder + DATA + PROJECT_FILE) == s with { saves: "Course l'été 100% fou" });
     // L'archive contient le même dossier.
     check(openZip(e.archive).names().filter(n => !n.endsWith("/")).length == names.length && openZip(e.archive).contains("Course l'été 100% fou/data/notes.txt"));
     // Déplacé, il marche encore ; et l'exporter de nouveau ne garde rien d'avant.
@@ -32,7 +32,10 @@ test "un jeu livré a tout ce qu'il lui faut, sans son code, et démarre d'où q
     createFolder(far + "/.engine");
     check(tryGame(far, far + e.program.substring(e.folder.length - 1, e.program.length)) != null);
     deleteFile(folder + "notes.txt");
+    // Un nouveau nom ne change pas l'endroit où vont les parties.
+    saveProject(folder + PROJECT_FILE, optionsOf(folder) with { name: "Course" });
     let again = exportGame(folder, false);
+    check(again.folder.endsWith("/export/Course/") && readProject(again.folder + DATA + PROJECT_FILE).saves == "Course l'été 100% fou");
     check(again.archive == "" && !fileExists(again.folder + "data/notes.txt"));
 }
 

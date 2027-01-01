@@ -6,6 +6,7 @@ import editor.look;
 import editor.panels;
 import editor.search;
 import platform.input;
+import saves;
 
 // Une ligne d'un menu, et ce qu'elle fait.
 struct Command { menu: string; item: Item; act: () => void; }
@@ -110,6 +111,8 @@ class Bar {
                 add(Item { name: "Reconstruire", isActive: !ed.isBuilding() }, () => ed.build());
                 line();
                 add(Item { name: "Ouvrir le dossier", sign: Sign.Folder }, () => ed.openFolder());
+                add(Item { name: "Voir les parties d'essai", isActive: ed.hasTrials() }, () => ed.reach(ed.folder + TRIALS));
+                add(Item { name: "Effacer les parties d'essai", isActive: ed.hasTrials() && isStill }, () => ed.forgetTrials());
             }
             3 => {
                 for (let p in PANELS) { add(Item { name: p.title(), isOn: ed.docks.isOpen(p) }, () => { if (ed.docks.isOpen(p)) { ed.docks.close(p); } else { ed.docks.show(p); } }); }

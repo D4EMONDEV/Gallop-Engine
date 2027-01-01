@@ -11,6 +11,7 @@ import runtime.link;
 import scene;
 
 private let PATIENT = 2.0;                  // au-delà, en secondes, on dit que le jeu ne répond plus
+private let FAREWELL = 0.5;                 // ce qu'il a pour se fermer, en secondes
 private let LEAST = 1920 * 1080 * 4;        // la mémoire commune : assez pour ne pas la refaire à chaque pixel que gagne la fenêtre
 
 class Play {
@@ -54,6 +55,15 @@ class Play {
     destructor() { if (isMemoryNew) { memory!.forget(); } }
 
     method(bool) isRunning() { return partner.isRunning(); }
+
+    // Lui dit qu'il se ferme, pour qu'il enregistre ce qu'il veut garder. Un jeu qui ne répond plus n'est pas attendu.
+    method finish() {
+        if (isHeld || silence() != null || !isRunning()) { return; }
+        partner.tell(LAST);
+        let end = clock() + FAREWELL;
+        while (isRunning() && clock() < end) { read(0); sleep(0.001); }
+        read(0);
+    }
 
     // Ce que le jeu a écrit par println, puis par eprintln ou en s'arrêtant sur une faute.
     let said: string[] = [];

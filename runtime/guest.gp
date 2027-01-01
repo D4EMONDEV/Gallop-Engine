@@ -16,6 +16,8 @@ import runtime.view;
 import scene;
 import settings;
 
+private let PATIENCE = 2.0;                 // ce qu'il a pour se fermer de lui-même, en secondes
+
 class Guest {
     private let world: World;
     private let front: Front;
@@ -43,11 +45,19 @@ class Guest {
     method run() {
         let asked = Channel<string>();
         start(() => {
-            while (true) { asked.send(readLine() ?? break); }
+            while (true) {
+                let line = readLine() ?? break;
+                asked.send(line);
+                if (line == LAST) { break; }
+            }
+            asked.close();
+            sleep(PATIENCE);
             exit(0);
         });
         while (true) {
-            let r = answer(fromJson<Ask>(asked.receive()!));
+            let text = asked.receive() ?? LAST;
+            if (text == LAST) { world.finish(); exit(0); }         // sans attendre l'autre tâche : l'éditeur, lui, attend
+            let r = answer(fromJson<Ask>(text));
             for (let p in view.files.problems) { eprintln(p); }
             view.files.problems.clear();
             println(MARK + toJson(r));

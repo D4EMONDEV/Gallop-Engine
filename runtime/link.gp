@@ -11,6 +11,7 @@ import platform.input;
 import scene;
 
 let MARK = "\u{1}";
+let LAST = "";                              // à la place d'une question : le jeu se ferme
 
 // Un objet que l'autre ne connaît pas encore, avec ceux qu'il porte.
 struct Arrival { parent: int?; rank: int; text: string; }

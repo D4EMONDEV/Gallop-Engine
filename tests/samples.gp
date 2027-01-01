@@ -77,6 +77,10 @@ test "un ballon dans le but compte, et l'écran de fin s'ouvre quand le temps es
         check(r.until(() => r.ed.play!.freesMouse));
         r.ed.choose(r.named("Fin"), false);
         check(r.until(() => r.ed.chosen()[0].get<Menu>()!.isOpen) && !r.ed.screen.isHolding() && r.journal() == "");
+        // C'est un record, gardé pour les fois suivantes.
+        check(readFile(r.folder + "/.engine/saves/record.blocks") == "value = 1\n");
+        r.ed.choose(r.named("Record"), false);
+        check(r.until(() => r.ed.chosen()[0].get<Counter>()!.value == 1));
         // « Rejouer » remet tout au début.
         let a = r.ed.stage.place;
         let s = min(a.width / 1280, a.height / 720);
@@ -86,6 +90,8 @@ test "un ballon dans le but compte, et l'écran de fin s'ouvre quand le temps es
         r.follow(2);
         r.release(1);
         check(r.until(() => !r.ed.play!.freesMouse) && r.ed.isRunning());
+        r.ed.choose(r.named("Record"), false);
+        check(r.until(() => r.ed.chosen()[0].get<Counter>()!.value == 1));
     });
 }
 

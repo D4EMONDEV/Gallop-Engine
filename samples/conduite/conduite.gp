@@ -181,3 +181,22 @@ class Speedometer extends Component {
         if (input().wasPressed("Recommencer")) { world().restart(); }
     }
 }
+
+// Le plus de buts jamais marqués, dans le compteur du même objet. Il se garde chez le joueur, même quand le jeu change de version.
+class Record extends Component {
+    var goals: Counter? = null;             // ceux de cette partie
+    var news: Label? = null;                // ce qui s'écrit quand il est battu
+
+    override method start() { entity().get<Counter>()?.set(best()); }
+
+    // À la fin du temps.
+    method keep() {
+        let count = round(goals?.value ?? 0);
+        if (count <= best()) { return; }
+        world().saves.save("record", count);
+        entity().get<Counter>()?.set(count);
+        news?.write("Nouveau record !");
+    }
+
+    private method(int) best() { return world().saves.load<int>("record") ?? 0; }
+}

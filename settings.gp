@@ -47,6 +47,7 @@ struct ProjectSettings {
     version: string = "1.0";                // celle que l'on donne aux joueurs
     icon: string = "";                      // une image carrée, pour la fenêtre et la barre des tâches
     scene: string = "";                     // celle par laquelle le jeu commence
+    saves: string = "";                     // celui où vont les parties, chez le joueur. Le premier export le choisit ; le changer ensuite les fait perdre
     window: WindowSettings = WindowSettings { };
     graphics: GraphicsSettings = GraphicsSettings { };
     physics: PhysicsSettings = PhysicsSettings { };

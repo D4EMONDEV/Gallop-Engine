@@ -18,6 +18,12 @@ method openAt(path: string, line: int) {
     if ((runProgram(if (onWindows()) "code.cmd" else "code", ["-g", "${path}:${line}"]) ?? 1) != 0) { open(path); }
 }
 
+// Windows garde ces noms pour ses appareils, quoi que l'on écrive après un point.
+method(bool) isTaken(name: string) {
+    let n = name.split(".")[0].trim().toUpper();
+    return n is "CON" or "PRN" or "AUX" or "NUL" || n.length == 4 && (n.startsWith("COM") || n.startsWith("LPT")) && n[3] >= '0' && n[3] <= '9';
+}
+
 // Ce texte comme Windows l'écrit : des nombres de 16 bits, deux pour une lettre rare.
 method(int[]) utf16(text: string) {
     let all: int[] = [];

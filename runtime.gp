@@ -23,6 +23,7 @@ import runtime.guest;
 import runtime.kinds;
 import runtime.play;
 import runtime.view;
+import saves;
 import scene;
 import settings;
 
@@ -109,6 +110,7 @@ class Game {
             pace();
         }
         screen.hold(false);
+        world.finish();
     }
 
     // Dessine le monde, vu par la caméra du joueur.
@@ -161,6 +163,8 @@ method(int) runGame(title: string, scene: string, args: string[], know: (World) 
         let g = Game(name, max(p.window.width, 64), max(p.window.height, 64), !isPlayed);
         know(g.world);
         g.use(p);
+        // Une photo ne dépend pas de ce que l'on a joué, et n'y change rien.
+        g.world.saves = Saves { folder: if (!isPlayed) createTempFolder()! + "/" else if (isShipped) savesFolder(if (p.saves != "") p.saves else name) else TRIALS };
         g.world.load(first);
         match (option) {
             "--photo" => { advance(g.world, 0.5); g.photo(photo); }

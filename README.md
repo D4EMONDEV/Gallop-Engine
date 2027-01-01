@@ -178,6 +178,7 @@ Un composant connaît son objet par `entity()`, le monde par `world()` : `world(
 | un signal | un `UnityEvent` | un **signal**, `Signal`, branché dans l'éditeur ou par `connect` |
 | `@export` | un champ `public` | un champ ordinaire, `var` : il se règle tout seul dans l'éditeur |
 | `_ready`, `_process` | `Start`, `Update` | `start`, `update` |
+| un fichier dans `user://` | `PlayerPrefs`, `persistentDataPath` | `world().saves` : voir [la partie du joueur](#garder-la-partie-du-joueur) |
 | `project.godot` | Project Settings | `projet.blocks` |
 
 ### Un script pour toute la scène
@@ -301,7 +302,7 @@ copy 33 "objets/boite.prefab" {
 - **Une faute se dit**, avec sa ligne : « ligne 12, Shape : « tiling » devrait être un double ».
 - Une `//` commence un commentaire, que l'éditeur ne garde pas quand il enregistre.
 
-Le paquet `blocks` lit et écrit ces fichiers. Un jeu peut s'en servir pour la partie du joueur : `gallop add blocks`, puis `writeFile("partie.blocks", toBlocks(partie))`.
+Le paquet `blocks` lit et écrit ces fichiers, et un jeu peut s'en servir pour les siens : `gallop add blocks`. Pour la partie du joueur, il y a plus simple : voir [plus bas](#garder-la-partie-du-joueur).
 
 ### Ce qui tombe
 
@@ -429,6 +430,35 @@ class Crosshair extends Widget {
 
 Il n'y a pas encore de case à cocher, de curseur, ni de champ où le joueur écrirait.
 
+### Garder la partie du joueur
+
+```gallop
+import engine;
+
+struct Progress { level: int = 1; coins: int = 0; }
+
+class Player extends Component {
+    private var progress: Progress = Progress { };
+
+    override method start() { progress = world().saves.load<Progress>("partie") ?? Progress { }; }
+    method win(coins: int) { progress.coins += coins; }
+    override method beforeQuit() { world().saves.save("partie", progress); }
+}
+```
+
+`save` garde une valeur sous un nom : un nombre, une liste, un `enum`, une `struct` entière. `load` la rend, ou `null` s'il n'y a rien. `names()` les énumère, `date("partie")` dit quand, `delete("partie")` l'efface : de quoi faire un écran « Charger une partie ». Le nom peut
+venir du joueur, quoi qu'il y écrive.
+
+**Une nouvelle version du jeu la retrouve.** Elle n'est pas à côté du jeu, mais chez le joueur : dans `%APPDATA%/Gallop Engine/` sous Windows, et `~/.local/share/Gallop Engine/` sous Linux. Un champ ajouté depuis prend sa valeur de départ : il faut donc en donner une à chacun.
+Le jeu peut aussi changer de nom : son premier export choisit le dossier des parties, et le note dans les réglages du projet.
+
+**Rien ne se perd en silence.** Une coupure de courant pendant l'écriture laisse la partie d'avant. Ce que le jeu ne sait pas lire reste dans un fichier à part, et le journal dit pourquoi.
+
+`beforeQuit` vient quand le jeu se ferme, par sa croix, par son menu, ou parce que l'on arrête l'essai dans l'éditeur ; pas s'il s'arrête sur une faute, ni pas à pas. Ce qui compte vraiment s'enregistre donc aussi en jouant, à chaque niveau par exemple.
+
+Pendant que l'on fait le jeu, ses parties restent dans son projet, dans `.engine/saves`, sans se mêler à celles du jeu fini. « Projet, Voir les parties d'essai » les montre : c'est du texte. « Effacer les parties d'essai » les met à la corbeille, pour recommencer comme un nouveau
+joueur. `samples/conduite` garde ainsi son record.
+
 ### Les commandes
 
 Un jeu demande une commande, et non une touche : `input().isDown("Sauter")` tant qu'on la tient, `input().wasPressed("Sauter")` au moment où l'on appuie. Le même code marche au clavier, à la souris et à la manette.
@@ -475,8 +505,8 @@ export/Conduite/data/               ses scènes, ses modèles, ses images, ses s
 Son code n'y est pas, et les scènes et les modèles sont en binaire, presque deux fois plus courts que leur texte. L'export lance ensuite le jeu une fois, sans le montrer, et dit s'il démarre et s'il lui manque un fichier. Chez le joueur, un jeu qui ne peut
 pas commencer le dit dans une petite fenêtre.
 
-- **Les chemins ne changent pas.** Le jeu livré se place dans `data/` en partant : `world().loadScene("scenes/fin.scene")`, `readFile("textes/aide.txt")` et `writeFile("partie.blocks", ...)` marchent comme dans le projet, d'où qu'on le lance.
-- **Exporter de nouveau** refait `data/` en entier : une partie enregistrée en essayant le jeu livré disparaît.
+- **Les chemins ne changent pas.** Le jeu livré se place dans `data/` en partant : `world().loadScene("scenes/fin.scene")` et `readFile("textes/aide.txt")` marchent comme dans le projet, d'où qu'on le lance.
+- **Une nouvelle version** remplace tout le dossier, `data/` compris. Les parties du joueur n'y sont pas : elles restent, tant que le jeu les garde par [`world().saves`](#garder-la-partie-du-joueur) et non par `writeFile`.
 - **Windows se méfie d'un programme qui n'est pas signé** : il peut dire « Windows a protégé votre ordinateur ». Il faut cliquer sur « Informations complémentaires », puis sur « Exécuter quand même ». Une signature s'achète.
 - **Chaque système fait le jeu pour lui** : sous Windows, pour Windows ; sous Linux, pour Linux. Là, ce n'est pas encore essayé.
 
@@ -562,6 +592,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
 | `ui.gp` | ce qu'un jeu dessine lui-même par-dessus la 3D |
 | `settings.gp` | les réglages d'un projet : `projet.blocks` |
+| `saves.gp` | les parties du joueur, et tout ce qu'un jeu garde d'une fois à l'autre |
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
 | `signals.gp`, `links.gp` | les signaux ; ce que le monde sait de chaque classe, et les objets qui se désignent par leur numéro |
 | `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
@@ -579,7 +610,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), et les archives du paquet [`zip`](https://gallop-packages.darklash.fr/zip), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 325 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 331 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

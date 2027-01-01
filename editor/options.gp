@@ -116,7 +116,7 @@ private method(string) headOf(part: string) {
 }
 private method(string?) nameOf(part: string, name: string) {
     return match (name) {
-        "name" => "Nom"; "version" => "Version"; "icon" => "Icône"; "scene" => "Première scène";
+        "name" => "Nom"; "version" => "Version"; "icon" => "Icône"; "scene" => "Première scène"; "saves" => "Dossier des parties";
         "width" => "Largeur"; "height" => "Hauteur"; "isFullscreen" => "Plein écran"; "isResizable" => "Taille libre";
         "antialiasing" => "Lissage des bords"; "shadows" => "Ombres"; "hasHalo" => "Halo"; "renderScale" => "Finesse"; "hasVsync" => "Attend l'écran"; "maxFps" => "Images max";
         "gravity" => "Pesanteur"; "ticksPerSecond" => "Pas par seconde"; "volume" => "Volume";

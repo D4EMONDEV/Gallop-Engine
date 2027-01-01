@@ -12,6 +12,10 @@ method know(w: World) {
     w.know<Goal>("Goal");
     w.linkEntity<Goal>("ball", p => p.ball, (p, x) => { p.ball = x; });
     w.signal<Goal>("scored", p => p.scored);
+    w.know<Record>("Record");
+    w.link<Record, Counter>("goals", p => p.goals, (p, x) => { p.goals = x; });
+    w.link<Record, Label>("news", p => p.news, (p, x) => { p.news = x; });
+    w.act<Record>("keep", p => p.keep());
     w.know<Skid>("Skid");
     w.link<Skid, VehicleController>("car", p => p.car, (p, x) => { p.car = x; });
     w.know<Speedometer>("Speedometer");

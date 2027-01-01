@@ -29,16 +29,6 @@ method(Shipment) tryExport(folder: string, isZipped: bool) {
     try { return Shipment { export: exportGame(folder, isZipped) }; } catch (e: EngineError) { return Shipment { problem: e.message }; }
 }
 
-// Le nom de ce jeu, tel que tous les systèmes l'acceptent pour un fichier.
-method(string) fileNameOf(name: string) {
-    var out = "";
-    for (let c in name) { out += if ("/\\:*?\"<>|".contains(c) || int(c) < 32) " " else "${c}"; }
-    out = out.split(" ").filter(w => w != "").join(" ");
-    while (out.endsWith(".")) { out = out.substring(0, out.length - 1).trim(); }
-    while (out.startsWith(".")) { out = out.substring(1, out.length).trim(); }
-    return if (out == "") "Jeu" else out;
-}
-
 // Ce qui part avec un jeu : tout, sauf son code et ce qui sert à le construire, dont les programmes de Linux, qui n'ont pas de point dans leur nom.
 private method(string[]) givenBy(folder: string) {
     return filesOf(folder).filter(f => !f.endsWith(".gp") && !f.startsWith("captures/") && !(f is "gallop.toml" or "gallop.lock") && !(isExecutable(folder + f) && !f.contains(".")));
@@ -46,7 +36,7 @@ private method(string[]) givenBy(folder: string) {
 
 // Construit ce jeu, le range, et le lance une fois pour voir. `folder` finit par un /. Lance une EngineError si quelque chose manque.
 method(Export) exportGame(folder: string, isZipped: bool) {
-    let s = optionsOf(folder);
+    var s = optionsOf(folder);
     if (s.scene == "") { throw EngineError { message: "ce jeu n'a pas de première scène : choisis-la dans les réglages du projet" }; }
     if (!fileExists(folder + s.scene)) { throw EngineError { message: "la première scène, « ${s.scene} », n'existe pas" }; }
     let icon = iconOf(folder, s.icon);
@@ -56,7 +46,10 @@ method(Export) exportGame(folder: string, isZipped: bool) {
     let name = fileNameOf(if (s.name == "") nameOf(folder) else s.name);
     let to = folder + SHIPPED + name + "/";
     let data = to + DATA;
-    // Seul ce dossier-là est refait : il ne contient que ce qu'un export y a mis, et les parties de qui l'a essayé.
+    // Le jeu pourra changer de nom : les parties de ses joueurs resteront où la première version les a mises.
+    let isFirst = s.saves == "";
+    if (isFirst) { s.saves = name; }
+    // Seul ce dossier-là est refait : il ne contient que ce qu'un export y a mis.
     clear(data);
     let program = to + name + (if (onWindows()) ".exe" else "");
     copy(gameOf(root), program);
@@ -68,8 +61,9 @@ method(Export) exportGame(folder: string, isZipped: bool) {
     lay(folder, data, s);
     let before = datesIn(data);
     let said = tryGame(root, program) ?? throw EngineError { message: "le jeu est construit, mais ne démarre pas : ${(readFile(folder + ".engine/said.txt") ?? "").trim()}" };
-    // Il a peut-être enregistré une partie, qui n'est pas celle du joueur.
+    // Il y a peut-être écrit quelque chose, que le joueur n'a pas à recevoir.
     if (datesIn(data) != before) { clear(data); lay(folder, data, s); }
+    if (isFirst) { saveProject(folder + PROJECT_FILE, s); }
     let all = listAllFiles(to) ?? [];
     var archive = "";
     if (isZipped) {
@@ -106,9 +100,4 @@ private method copy(from: string, to: string) { deleteFile(to); if (!copyFile(fr
 method(Image) iconOf(folder: string, path: string) {
     if (path == "") { return loadImage(inside("logo.png")); }
     try { return loadImage(folder + path); } catch (e: MediaError) { throw EngineError { message: "l'icône ne se lit pas : ${e.message}" }; }
-}
-
-test "le nom d'un jeu devient un nom de fichier" {
-    check(fileNameOf("Conduite") == "Conduite" && fileNameOf("Course : l'été !") == "Course l'été !" && fileNameOf("a/b\\c") == "a b c");
-    check(fileNameOf("...") == "Jeu" && fileNameOf("") == "Jeu" && fileNameOf("v1.") == "v1");
 }
