@@ -19,7 +19,7 @@ private method(double) speedOf(r: Robot, e: Entity) { return r.ed.world.dataOf(e
 test "un objet devient un modèle, et ses exemplaires le suivent sauf là où on les a changés" {
     robot(r => {
         makeModel(r);
-        check(fileExists(r.folder + "/objets/caisse.json") && r.named("Cube").template == "objets/caisse.json" && r.sees("Ouvrir le modèle"));
+        check(fileExists(r.folder + "/objets/caisse.prefab") && r.named("Cube").template == "objets/caisse.prefab" && r.sees("Ouvrir le modèle"));
         r.control('d');
         let copies = r.ed.world.all().filter(e => e.name == "Cube");
         check(copies.length == 2 && copies.all(e => e.template != ""));
@@ -61,20 +61,20 @@ test "un modèle qui manque ne fait rien perdre" {
         makeModel(r);
         r.control('s');
         r.ed.keep(false);
-        let model = readFile(r.folder + "/objets/caisse.json")!;
-        moveFile(r.folder + "/objets/caisse.json", r.folder + "/ailleurs.json");
-        let scene = readFile(r.folder + "/scenes/depart.json")!;
+        let model = readFile(r.folder + "/objets/caisse.prefab")!;
+        moveFile(r.folder + "/objets/caisse.prefab", r.folder + "/ailleurs.prefab");
+        let scene = readFile(r.folder + "/scenes/depart.scene")!;
         let again = Robot(r.folder);
         check(again.named("Cube").lost != null && again.journal().contains("caisse"));
         again.ed.choose(again.named("Sol"), false);
         again.ed.change("Déplacer", "", () => { again.named("Sol").place = vec(0, -1, 0); });
         again.control('s');
-        check(readFile(r.folder + "/scenes/depart.json")!.contains("objets/caisse.json"));
-        writeFile(r.folder + "/objets/caisse.json", model);
+        check(readFile(r.folder + "/scenes/depart.scene")!.contains("objets/caisse.prefab"));
+        writeFile(r.folder + "/objets/caisse.prefab", model);
         again.ed.keep(false);
         let last = Robot(r.folder);
         check(last.named("Cube").lost == null && speedOf(last, last.named("Cube")) == 90);
-        check(scene.contains("objets/caisse.json"));
+        check(scene.contains("objets/caisse.prefab"));
     });
 }
 
@@ -85,7 +85,7 @@ test "plusieurs onglets : copier de l'un à l'autre, et ne rien fermer sans dema
         r.tap("Nouvelle scène");
         r.type("niveau 1");
         r.key(13);
-        check(r.ed.docs.length == 2 && fileExists(r.folder + "/scenes/niveau 1.json") && !r.names().contains("Cube"));
+        check(r.ed.docs.length == 2 && fileExists(r.folder + "/scenes/niveau 1.scene") && !r.names().contains("Cube"));
         r.control('v');
         check(r.names().contains("Cube") && speedOf(r, r.named("Cube")) == 90 && r.ed.doc.isChanged);
         // Fermer demande quoi faire de ce qui n'est pas enregistré.
@@ -95,7 +95,7 @@ test "plusieurs onglets : copier de l'un à l'autre, et ne rien fermer sans dema
         check(!r.ed.ui.hasPopup() && r.ed.docs.length == 2);
         r.control('s');
         r.control('w');
-        check(r.ed.docs.length == 1 && r.ed.scenePath() == "scenes/depart.json" && r.names() == "Sol, Cube, Joueur");
+        check(r.ed.docs.length == 1 && r.ed.scenePath() == "scenes/depart.scene" && r.names() == "Sol, Cube, Joueur");
     });
 }
 
@@ -134,16 +134,16 @@ test "les fichiers : leurs images, un dossier, une recherche, et tirer un modèl
         makeModel(r);
         r.control('s');
         let all = Files.shown(r.ed);
-        check(takePictures(r.folder + "/", ["objets/caisse.json", "scenes/depart.json", "spin.gp"]) == 2);
-        check(loadImage(r.folder + "/.engine/pictures/objets+caisse.json.png").width == PICTURE);
-        check(takePictures(r.folder + "/", ["objets/caisse.json", "scenes/depart.json"]) == 0);
+        check(takePictures(r.folder + "/", ["objets/caisse.prefab", "scenes/depart.scene", "spin.gp"]) == 2);
+        check(loadImage(r.folder + "/.engine/pictures/objets+caisse.prefab.png").width == PICTURE);
+        check(takePictures(r.folder + "/", ["objets/caisse.prefab", "scenes/depart.scene"]) == 0);
         // Le modèle change : son image, et celle de la scène qui s'en sert, sont à refaire.
-        setFileDate(r.folder + "/objets/caisse.json", now().addDays(1));
-        check(takePictures(r.folder + "/", ["objets/caisse.json", "scenes/depart.json"]) == 2);
+        setFileDate(r.folder + "/objets/caisse.prefab", now().addDays(1));
+        check(takePictures(r.folder + "/", ["objets/caisse.prefab", "scenes/depart.scene"]) == 2);
         r.tap("tab Fichiers");
         r.tap("folder objets");
-        check(r.sees("file objets/caisse.json") && !r.sees("file main.gp"));
-        let f = r.at("file objets/caisse.json");
+        check(r.sees("file objets/caisse.prefab") && !r.sees("file main.gp"));
+        let f = r.at("file objets/caisse.prefab");
         let to = r.seen(vec(2, 0, 2));
         r.drag(f.x + 40, f.y + 40, to.x, to.y);
         let made = r.ed.world.all().filter(e => e.name == "Cube");
@@ -152,11 +152,11 @@ test "les fichiers : leurs images, un dossier, une recherche, et tirer un modèl
         r.tap("find file");
         r.type("CAÎ");
         r.wait(1);
-        check(r.sees("file objets/caisse.json"));
+        check(r.sees("file objets/caisse.prefab"));
         r.control('a');
         r.type("SPI");
         r.wait(1);
-        check(r.sees("file spin.gp") && !r.sees("file objets/caisse.json") && all.contains("spin.gp"));
+        check(r.sees("file spin.gp") && !r.sees("file objets/caisse.prefab") && all.contains("spin.gp"));
     });
 }
 
@@ -164,24 +164,24 @@ test "renommer un fichier le dit à ceux qui s'en servent, et la corbeille prév
     robot(r => {
         makeModel(r);
         r.control('s');
-        r.ed.renameFile("objets/caisse.json", "objets/boite.json");
-        check(r.named("Cube").template == "objets/boite.json" && fileExists(r.folder + "/objets/boite.json") && !fileExists(r.folder + "/objets/caisse.json"));
-        check(readFile(r.folder + "/scenes/depart.json")!.contains("\"objets/boite.json\""));
+        r.ed.renameFile("objets/caisse.prefab", "objets/boite.prefab");
+        check(r.named("Cube").template == "objets/boite.prefab" && fileExists(r.folder + "/objets/boite.prefab") && !fileExists(r.folder + "/objets/caisse.prefab"));
+        check(readFile(r.folder + "/scenes/depart.scene")!.contains("\"objets/boite.prefab\""));
         // Annuler ne ramène pas l'ancien nom.
         r.control('z');
         r.control('y');
-        check(r.named("Cube").template == "objets/boite.json" && r.named("Cube").lost == null);
-        r.ed.renameFile("objets/boite.json", "scenes/depart.json");
-        check(fileExists(r.folder + "/objets/boite.json") && r.journal().contains("existe déjà"));
+        check(r.named("Cube").template == "objets/boite.prefab" && r.named("Cube").lost == null);
+        r.ed.renameFile("objets/boite.prefab", "scenes/depart.scene");
+        check(fileExists(r.folder + "/objets/boite.prefab") && r.journal().contains("existe déjà"));
         // Demander, puis renoncer.
         r.tap("tab Fichiers");
         r.tap("folder objets");
-        let b = r.at("file objets/boite.json");
+        let b = r.at("file objets/boite.prefab");
         r.rightClick(b.x + 40, b.y + 40);
         r.tap("menu Mettre à la corbeille...");
         check(r.ed.ui.hasPopup());
         r.tap("Annuler");
-        check(!r.ed.ui.hasPopup() && fileExists(r.folder + "/objets/boite.json"));
+        check(!r.ed.ui.hasPopup() && fileExists(r.folder + "/objets/boite.prefab"));
     });
 }
 

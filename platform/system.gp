@@ -20,9 +20,11 @@ method openAt(path: string, line: int) {
 
 // --- Un jeu, construit dans son dossier .engine ---
 
+let PARTS_FILE = ".engine/parts.blocks";   // ce que contient un composant neuf de chaque classe du jeu
+
 method(string) gameOf(folder: string) { return folder + "/.engine/game" + (if (onWindows()) ".exe" else ""); }
 
-// Le construit, à partir de main.gp, et lui demande ses composants : ils vont dans .engine/parts.json. Ce qu'en dit Gallop va dans .engine/build.txt.
+// Le construit, à partir de main.gp, et lui demande ses composants : ils vont dans .engine/parts.blocks. Ce qu'en dit Gallop va dans .engine/build.txt.
 method(int) buildGame(folder: string) {
     let made = if (onWindows()) ".engine/new.exe" else ".engine/new";
     let code = shell(folder, "build", "export NO_COLOR=1\ngallop build main.gp -o ${made} > .engine/build.txt 2>&1 && ${made} --parts > .engine/parts.new 2>> .engine/build.txt",
@@ -33,8 +35,8 @@ method(int) buildGame(folder: string) {
     let old = (1..9).toArray().map(i => "${folder}/.engine/old${i}").find(f => !fileExists(f)) ?? return 1;
     if (fileExists(gameOf(folder))) { moveFile(gameOf(folder), old); }
     if (!moveFile("${folder}/${made}", gameOf(folder))) { return 1; }
-    deleteFile(folder + "/.engine/parts.json");
-    return if (moveFile(folder + "/.engine/parts.new", folder + "/.engine/parts.json")) 0 else 1;
+    deleteFile(folder + "/" + PARTS_FILE);
+    return if (moveFile(folder + "/.engine/parts.new", folder + "/" + PARTS_FILE)) 0 else 1;
 }
 
 // Des lignes du terminal, lancées dans ce dossier. Windows les veut dans un fichier.

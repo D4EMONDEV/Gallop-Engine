@@ -13,6 +13,7 @@
 //     let coin = world.add("Pièce", vec(0, 1, -3));
 //     coin.add(Shape { form: Form.Ball, color: Color.Gold });
 //     coin.add(Spin { speed: 180 });
+import blocks;
 import core;
 import maths.space;
 import platform.input;
@@ -98,9 +99,9 @@ class Entity {
     var turn: Vec3 = Vec3 { };              // penché vers nous (x), tourné comme une toupie (y), penché sur le côté (z)
     var size: Vec3 = Vec3 { x: 1, y: 1, z: 1 };
     var isGone: bool = false;
-    var template: string = "";              // pour un exemplaire, le fichier de son modèle : objets/pièce.json
+    var template: string = "";              // pour un exemplaire, le fichier de son modèle : objets/pièce.prefab
     var origin: int = 0;                    // le numéro, dans ce modèle, de l'objet dont il est la copie
-    var lost: Json? = null;                 // ce que la scène disait de lui, si son modèle manque : il est gardé tel quel
+    var lost: Block? = null;                // ce que la scène disait de lui, si son modèle manque : il est gardé tel quel
     private weak var first: Entity? = null; // l'exemplaire dont il fait partie
     private weak var home: World? = null;
     private weak var holder: Entity? = null;
@@ -284,8 +285,9 @@ private class Group<T> implements Kept {
 
 // Ce qui est écrit d'une scène.
 struct SavedPart { kind: string; data: Json; }
-private struct SavedEntity { id: int; name: string; place: Vec3 = Vec3 { }; turn: Vec3 = Vec3 { }; size: Vec3 = Vec3 { x: 1, y: 1, z: 1 }; parts: SavedPart[] = []; children: SavedEntity[] = []; }
-private struct SavedWorld { sky: Sky; entities: SavedEntity[]; }
+
+let VERSION = 1;                            // celle de l'écriture des scènes, que dit leur première ligne
+private let WORDS = ["scene", "prefab", "sky", "entity", "copy", "piece", "change"];        // ce qu'une scène dit d'elle-même : aucun composant ne s'appelle ainsi
 
 class World {
     let input: Input;
@@ -301,12 +303,14 @@ class World {
     let problems: string[] = [];            // ce qui manquait en lisant une scène
     var hear: ((string) => void)? = null;   // qui écoute ce que disent les composants
     var foreign: ((string, Json) => Component)? = null;         // que faire d'un composant d'une classe inconnue ; null : c'est une faute
+    var foreignFresh: ((string) => Json?)? = null;              // et ce qu'en contient un neuf, si quelqu'un le sait
     private var roots: Entity[] = [];
     private var flat: Entity[]? = null;     // tous les objets, chacun avant ceux qu'il porte
     private var running: Component[]? = null;       // et tous leurs composants, dans le même ordre
     private let groups: Kept[] = [];        // ceux de chaque classe que l'on a demandée
     private let named: Entity[string] = []; // les objets que l'on a cherchés par leur nom
     private var kinds: Kind[] = [];
+    private var fresh: Json[string] = [];   // ce que contient un composant neuf de chaque classe
     private var templates: Template[string] = [];   // les modèles déjà lus
     private var opening: string[] = [];     // ceux que l'on est en train de lire, l'un dans l'autre
     private var lastId: int = 0;
@@ -483,13 +487,14 @@ class World {
         change();
     }
 
-    // Passe à cette scène à la fin de ce pas de jeu : world().open("scenes/niveau 2.json").
+    // Passe à cette scène à la fin de ce pas de jeu : world().open("scenes/niveau 2.scene").
     method open(scene: string) { next = scene; }
 
     // --- Les classes de composants ---
 
     // Une classe que le jeu a écrite : world.know<Spin>("Spin"). L'éditeur s'en charge, dans components.gp.
     method know<T>(name: string) {
+        if (WORDS.contains(name)) { throw EngineError { message: "« ${name} » est un mot des scènes : donne un autre nom à ce composant" }; }
         kinds.push(Kind { name: name, read: d => fromJson<T>(d), suits: p => p is T });
     }
     method(Kind[]) known() { return kinds; }
@@ -516,94 +521,147 @@ class World {
 
     method(SavedPart[]) partsOf(e: Entity) { return e.all().map(p => SavedPart { kind: kindOf(p), data: if (p is Unknown(u)) u.data else dataOf(p) }); }
 
-    // `isWhole` écrit tout d'un exemplaire, comme s'il n'avait pas de modèle.
-    private method(SavedEntity) saved(e: Entity, isWhole: bool) {
-        let s = SavedEntity { id: e.id, name: e.name, place: e.place, turn: e.turn, size: e.size };
-        if (!isWhole) {
-            if (let data = e.lost) { s.parts.push(SavedPart { kind: COPY, data: data }); return s; }
-            if (e.head() == e) { s.parts.push(SavedPart { kind: COPY, data: copyData(e) }); return s; }
-        }
-        s.parts.pushAll(partsOf(e));
-        for (let c in e.children()) { s.children.push(saved(c, isWhole)); }
-        return s;
+    // Ce que contient un composant neuf de cette classe ; null si personne ne le sait.
+    private method(Json?) freshOf(kind: string) {
+        if (let known = fresh[kind]) { return known; }
+        let k = kinds.find(x => x.name == kind);
+        if (k == null) { return if (let f = foreignFresh) f(kind) else null; }
+        let data = dataOf(k.make());
+        fresh[kind] = data;
+        return data;
     }
 
-    // Ce qu'il faut retenir d'un exemplaire : son modèle, les numéros de ses objets, et ce qu'il a de différent.
-    private method(Json) copyData(e: Entity) {
+    // Ce composant, dans une scène. Seuls y sont les champs que l'on a réglés : les autres suivent la classe, même si elle change.
+    method(Block) blockOf(p: SavedPart) { return Block { kind: p.kind, fields: if (let f = freshOf(p.kind)) differences(f, p.data) else p.data.fields() }; }
+
+    // Cet objet et ceux qu'il porte, dans une scène.
+    method(Block) blockOf(e: Entity) { return blockOf(e, false); }
+    // `isWhole` écrit tout d'un exemplaire, comme s'il n'avait pas de modèle.
+    private method(Block) blockOf(e: Entity, isWhole: bool) {
+        if (!isWhole && (e.lost != null || e.head() == e)) { return copyBlock(e); }
+        let b = Block { kind: "entity", id: e.id, name: e.name, fields: spotOf(e) };
+        if (e.size != vec(1, 1, 1)) { b.fields["scale"] = pointOf(e.size); }
+        for (let p in partsOf(e)) { b.blocks.push(blockOf(p)); }
+        for (let c in e.children()) { b.blocks.push(blockOf(c, isWhole)); }
+        return b;
+    }
+    private static method(Json[string]) spotOf(e: Entity) {
+        let all: Json[string] = [];
+        if (e.place != Vec3 { }) { all["position"] = pointOf(e.place); }
+        if (e.turn != Vec3 { }) { all["rotation"] = pointOf(e.turn); }
+        return all;
+    }
+
+    // Ce qu'il faut retenir d'un exemplaire : son modèle, les numéros de ses objets, et ce qu'il a de différent. Voir template.gp.
+    private method(Block) copyBlock(e: Entity) {
+        let all = Block { kind: "copy", id: e.id, name: e.template, fields: ["name": Json.Text(e.name)] };
+        for (let name, value in spotOf(e)) { all.fields[name] = value; }
+        if (let b = e.lost) {
+            for (let name, value in b.fields) { if (!(name is "name" or "position" or "rotation")) { all.fields[name] = value; } }
+            all.blocks.pushAll(b.blocks);
+            return all;
+        }
         let t = templateOf(e.template);
         let ids: string[] = [];
         let isThere: bool[int] = [];
-        let changes: Json[string] = [];
+        let pieces: Block[] = [];
         for (let p in piecesOf(e)) {
-            ids.push("${p.origin}:${p.id}");
             isThere[p.origin] = true;
-            if (let c = changeOf(this, p, t)) { changes["${p.origin}"] = c; }
+            if (p != e) { ids.push("${p.origin}:${p.id}"); }
+            let c = changeOf(this, p, t) ?? continue;
+            if (p != e) { pieces.push(c); continue; }
+            for (let name, value in c.fields) { all.fields[name] = value; }
+            all.blocks.pushAll(c.blocks);
         }
-        let gone = t.home.all().filter(o => !(isThere[o.id] ?? false)).map(o => "${o.id}");
-        let data = ["template": Json.Text(e.template), "ids": Json.Text(ids.join(" "))];
-        if (gone.length > 0) { data["gone"] = Json.Text(gone.join(" ")); }
-        if (changes.length > 0) { data["changes"] = Json.Object(changes); }
-        return Json.Object(data);
+        all.blocks.pushAll(pieces);
+        if (ids.length > 0) { all.fields["ids"] = Json.Text(ids.join(" ")); }
+        let gone = t.home.all().filter(o => !(isThere[o.id] ?? false));
+        if (gone.length > 0) { all.fields["gone"] = Json.List(gone.map(o => Json.Int(o.id))); }
+        return all;
     }
 
-    // `isCopy` : c'est un autre objet, qui lui ressemble.
-    private method(Entity) made(s: SavedEntity, isCopy: bool) {
-        if (s.parts.length == 1 && s.parts[0].kind == COPY) { return copied(s, s.parts[0].data, isCopy); }
-        let e = Entity(this, if (isCopy) freshId() else s.id, s.name, s.place);
-        lastId = max(lastId, s.id);
-        e.turn = s.turn;
-        e.size = s.size;
-        for (let p in s.parts) { e.add(read(p.kind, p.data)); }
-        for (let c in s.children) { e.hold(made(c, isCopy), null); }
+    // Cet exemplaire a-t-il quelque chose de différent de son modèle ?
+    method(bool) isDifferent(e: Entity) {
+        let b = blockOf(e);
+        return b.blocks.length > 0 || ["scale", "gone", "hasOwnParts"].any(name => b.fields.contains(name));
+    }
+
+    // L'objet que décrit ce bloc. `isCopy` : c'est un autre, qui lui ressemble.
+    private method(Entity) made(b: Block, isCopy: bool) {
+        let id = if (isCopy) freshId() else b.id ?? throw BlocksError { message: "ligne ${b.line} : il manque le numéro de cet objet, comme entity 12 \"Arbre\"", line: b.line };
+        lastId = max(lastId, id);
+        if (b.kind == "copy") { return copied(b, id, isCopy); }
+        let e = Entity(this, id, b.name ?? "", pointIn(b, "position") ?? Vec3 { });
+        e.turn = pointIn(b, "rotation") ?? e.turn;
+        e.size = pointIn(b, "scale") ?? e.size;
+        addAll(e, b, isCopy);
         return e;
     }
 
+    // Lui donne les composants et les objets qui sont dans ce bloc.
+    private method addAll(e: Entity, b: Block, isCopy: bool) {
+        for (let c in b.blocks) {
+            if (isObject(c)) { e.hold(made(c, isCopy), null); } else if (!WORDS.contains(c.kind)) { e.add(readPart(c)); }
+        }
+    }
+    private static method(bool) isObject(b: Block) { return b.kind is "entity" or "copy"; }
+
+    private method(Component) readPart(b: Block) {
+        try { return read(b.kind, b.data()); } catch (e: JsonError) { throw BlocksError { message: "ligne ${b.line}, ${b.kind} : ${e.message}", line: b.line }; }
+    }
+
     // Un objet et ceux qu'il porte, en texte ; puis le même, remis dans le monde.
-    method(string) textOf(e: Entity) { return toJson(saved(e, false)); }
+    method(string) textOf(e: Entity) { return Block { blocks: [blockOf(e)] }.text(); }
     // De même, sans modèle : pour qui n'a pas à le lire.
-    method(string) wholeTextOf(e: Entity) { return toJson(saved(e, true)); }
+    method(string) wholeTextOf(e: Entity) { return Block { blocks: [blockOf(e, true)] }.text(); }
     method(Entity) fromText(text: string, parent: Entity?, rank: int?, isCopy: bool) {
-        let s = fromJson<SavedEntity>(text);
-        if (!isCopy) { lastId = max(lastId, highest(s)); }
-        let e = made(s, isCopy);
+        let b = parseBlocks(text).blocks.find(x => isObject(x)) ?? throw BlocksError { message: "il n'y a aucun objet", line: 0 };
+        if (!isCopy) { lastId = max(lastId, highest(b)); }
+        let e = made(b, isCopy);
         settle(e, parent, rank);
         return e;
     }
 
-    method(string) toText() { return toJson(SavedWorld { sky: sky, entities: roots.map(e => saved(e, false)) }, 2); }
-    // De même, sur une seule ligne : trois fois moins long, pour une copie que personne ne lira.
-    method(string) copyText() { return toJson(SavedWorld { sky: sky, entities: roots.map(e => saved(e, false)) }); }
+    // Toute la scène, telle qu'elle s'enregistre.
+    method(string) toText() {
+        let all = [Block { kind: "scene", id: VERSION }, Block { kind: "sky", fields: differences(parseJson(toJson(Sky { })), parseJson(toJson(sky))) }];
+        all.pushAll(roots.map(e => blockOf(e)));
+        return Block { blocks: all }.text();
+    }
 
     // Remplace tout ce que contient ce monde par cette scène.
     method fromText(text: string) {
         try {
-            let s = fromJson<SavedWorld>(text);
-            lastId = 0;
-            for (let e in s.entities) { lastId = max(lastId, highest(e)); }
-            let read = s.entities.map(e => made(e, false));
-            for (let e in roots) { e.forget(); }
-            roots = read;
-            change();
-            sky = s.sky;
-        } catch (e: JsonError) {
+            let doc = openedText(text, "scene");
+            let sky = if (let b = doc.first("sky")) fromJson<Sky>(b.data()) else Sky { };
+            fill(sky, doc.blocks.filter(b => isObject(b)));
+        } catch (e: BlocksError) {
             throw EngineError { message: "cette scène ne se lit pas : ${e.message}" };
+        } catch (e: JsonError) {
+            throw EngineError { message: "cette scène ne se lit pas : son ciel, ${e.message}" };
         }
     }
-    private static method(int) highest(s: SavedEntity) {
-        var id = s.id;
-        for (let c in s.children) { id = max(id, highest(c)); }
-        for (let p in s.parts) {
-            if (p.kind != COPY) { continue; }
-            let c = copyingOf(p.data, false);
-            for (let of, here in c.ids) { id = max(id, here); }
-            for (let of, change in c.changes) { if (change["children"] is List(more)) { for (let m in more) { id = max(id, highest(fromJson<SavedEntity>(m))); } } }
-        }
+    private method fill(sky: Sky, all: Block[]) {
+        lastId = 0;
+        for (let b in all) { lastId = max(lastId, highest(b)); }
+        let read = all.map(b => made(b, false));
+        for (let e in roots) { e.forget(); }
+        roots = read;
+        change();
+        this.sky = sky;
+    }
+
+    // Le plus grand numéro d'objet de ce bloc.
+    private static method(int) highest(b: Block) {
+        var id = if (isObject(b)) b.id ?? 0 else 0;
+        if (b.kind == "copy") { for (let of, here in idsIn(b)) { id = max(id, here); } }
+        for (let c in b.blocks) { if (isObject(c) || c.kind == "piece") { id = max(id, highest(c)); } }
         return id;
     }
 
     // --- Les objets modèles : voir template.gp ---
 
-    // Un nouvel exemplaire de cet objet modèle : world().copyOf("objets/pièce.json", place).
+    // Un nouvel exemplaire de cet objet modèle : world().copyOf("objets/pièce.prefab", place).
     method(Entity) copyOf(path: string, place: Vec3) { return copyOf(path, place, null); }
     method(Entity) copyOf(path: string, place: Vec3, parent: Entity?) {
         let t = templateOf(path);
@@ -670,7 +728,7 @@ class World {
         }
         for (let id, o in t.pieces) { if (!(isThere[id] ?? false) && (o.parent() == null || (isThere[o.parent()!.id] ?? false))) { w.delete(o); } }
         let id = e.id;
-        let text = copyText();                  // les autres exemplaires, par rapport au modèle d'avant
+        let text = toText();                    // les autres exemplaires, par rapport au modèle d'avant
         w.writeTemplate(path);
         templates.clear();
         fromText(text);
@@ -678,7 +736,7 @@ class World {
     }
 
     // Des modèles ont changé sur le disque : les relit, et leurs exemplaires les suivent.
-    method refresh() { reload(copyText()); }
+    method refresh() { reload(toText()); }
     // De même, avec cette scène-ci.
     method reload(text: string) {
         templates.clear();
@@ -691,13 +749,13 @@ class World {
     // Écrit le premier objet de ce monde dans ce fichier : c'est un modèle entier.
     method writeTemplate(path: string) {
         createFolder(folder + path.substring(0, path.lastIndexOf("/") ?? 0));
-        if (!writeFile(folder + path, toJson(saved(roots[0], false), 2))) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
+        if (!writeFile(folder + path, Block { blocks: [Block { kind: "prefab", id: VERSION }, blockOf(roots[0])] }.text())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
     }
 
     // Ouvre un modèle pour le changer : ce monde ne contient plus que lui.
     method loadTemplate(path: string) {
         let t = opened(path);
-        fromText("{\"sky\": ${toJson(Sky { })}, \"entities\": [${t.home.textOf(t.root)}]}");
+        fill(Sky { }, [t.home.blockOf(t.root)]);
     }
 
     // Un monde qui connaît les mêmes composants et les mêmes modèles.
@@ -706,6 +764,8 @@ class World {
         w.kinds = kinds;
         w.folder = folder;
         w.foreign = foreign;
+        w.foreignFresh = foreignFresh;
+        w.fresh = fresh;
         w.templates = templates;
         w.opening = opening;
         return w;
@@ -722,55 +782,71 @@ class World {
         let w = workshop(opening + [path]);
         let text = readFile(folder + path) ?? throw EngineError { message: "le modèle « ${path} » manque" };
         try {
-            let e = w.fromText(text, null, null, false);
+            let all = openedText(text, "prefab").blocks.filter(b => isObject(b));
+            if (all.length != 1) { throw BlocksError { message: "un modèle est un seul objet, qui porte les autres", line: 0 }; }
+            w.fill(Sky { }, all);
             problems.pushAll(w.problems);
             w.templates = [];           // la liste où l'on range ce modèle : ils se tiendraient l'un l'autre
-            return Template(w, e);
-        } catch (e: JsonError) { throw EngineError { message: "le modèle « ${path} » ne se lit pas : ${e.message}" }; }
+            return Template(w, w.roots[0]);
+        } catch (e: BlocksError) { throw EngineError { message: "le modèle « ${path} » ne se lit pas : ${e.message}" }; }
+    }
+
+    // Ce que contient ce fichier, si c'en est bien un de cette sorte, et que ce moteur-ci sait le lire.
+    private static method(Block) openedText(text: string, kind: string) {
+        let doc = parseBlocks(text);
+        let version = (doc.first(kind) ?? throw BlocksError { message: "il doit commencer par « ${kind} ${VERSION} »", line: 0 }).id ?? 0;
+        if (version > VERSION) { throw BlocksError { message: "elle a été faite par un moteur plus récent", line: 0 }; }
+        for (let b in doc.blocks) {
+            if (!(isObject(b) || b.kind == kind || b.kind == "sky")) { throw BlocksError { message: "ligne ${b.line} : « ${b.kind} » n'est pas un objet", line: b.line }; }
+        }
+        return doc;
     }
 
     // L'exemplaire que décrit une scène. Si son modèle manque, il ne se voit pas, mais ce que la scène en disait n'est pas perdu.
-    private method(Entity) copied(s: SavedEntity, data: Json, isCopy: bool) {
-        let path = data["template"].text() ?? "";
+    private method(Entity) copied(b: Block, id: int, isCopy: bool) {
+        let path = b.name ?? "";
         var e: Entity? = null;
         try {
             let t = templateOf(path);
-            let c = copyingOf(data, isCopy);
-            if (!isCopy) { c.ids[t.root.id] = s.id; }
+            let c = copyingOf(b, t.root.id, isCopy);
+            c.ids[t.root.id] = id;
             e = pieceOf(t, t.root, c, path, null);
         } catch (wrong: EngineError) {
             if (!problems.contains(wrong.message)) { problems.push(wrong.message); }
-            let left = Entity(this, if (isCopy) freshId() else s.id, s.name, s.place);
-            left.size = s.size;
-            left.lost = data;
+            let left = Entity(this, id, "", Vec3 { });
+            left.size = pointIn(b, "scale") ?? left.size;
+            left.lost = b;
             left.template = path;
             e = left;
         }
-        e!.name = s.name;
-        e!.place = s.place;
-        e!.turn = s.turn;
-        lastId = max(lastId, s.id);
+        e!.name = (b.fields["name"] ?? Json.Null).text() ?? e!.name;
+        e!.place = pointIn(b, "position") ?? Vec3 { };
+        e!.turn = pointIn(b, "rotation") ?? Vec3 { };
         return e!;
     }
 
     // La copie de cet objet d'un modèle, et de ceux qu'il porte. `head` : l'exemplaire, ou null si c'est lui.
     private method(Entity) pieceOf(t: Template, o: Entity, c: Copying, template: string, head: Entity?) {
-        let own = c.changes["${o.id}"] ?? Json.Null;
-        let known = if (c.isNew) null else c.ids[o.id];
-        let e = Entity(this, known ?? freshId(), own["name"].text() ?? o.name, vectorIn(own["place"]) ?? o.place);
+        let own = c.changes[o.id] ?? Block { };
+        // Une copie prend d'autres numéros ; seul le premier objet a déjà reçu le sien.
+        let known = if (c.isNew && head != null) null else c.ids[o.id];
+        let e = Entity(this, known ?? freshId(), (own.fields["name"] ?? Json.Null).text() ?? o.name, pointIn(own, "position") ?? o.place);
         if (known != null) { lastId = max(lastId, known); }
-        e.turn = vectorIn(own["turn"]) ?? o.turn;
-        e.size = vectorIn(own["size"]) ?? o.size;
+        e.turn = pointIn(own, "rotation") ?? o.turn;
+        e.size = pointIn(own, "scale") ?? o.size;
         e.follow(head ?? e, o.id, template);
-        if (own["allParts"] is List(all)) { for (let p in all) { addPart(e, p); } } else {
-            for (let i, p in t.parts[o.id]!) { e.add(read(p.kind, merged(p.data, own["fields"]["${i}"]))); }
-            if (own["parts"] is List(more)) { for (let p in more) { addPart(e, p); } }
+        if (!own.fields.contains("hasOwnParts")) {
+            let parts = t.parts[o.id]!;
+            for (let i, p in parts) {
+                let rank = rankIn(parts, i);
+                let change = own.blocks.find(x => x.kind == "change" && x.name == p.kind && (x.id ?? 0) == rank);
+                e.add(read(p.kind, if (change == null) p.data else merged(p.data, change.data())));
+            }
         }
         for (let child in o.children()) { if (!(c.gone[child.id] ?? false)) { e.hold(pieceOf(t, child, c, child.template, head ?? e), null); } }
-        if (own["children"] is List(more)) { for (let m in more) { e.hold(made(fromJson<SavedEntity>(m), c.isNew), null); } }
+        addAll(e, own, c.isNew);
         return e;
     }
-    private method addPart(e: Entity, p: Json) { let s = fromJson<SavedPart>(p); e.add(read(s.kind, s.data)); }
 
     method save(path: string) { if (!writeFile(path, toText())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; } }
     method load(path: string) { fromText(readFile(path) ?? throw EngineError { message: "impossible de lire « ${path} »" }); }

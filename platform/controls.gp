@@ -1,15 +1,16 @@
 // Les commandes d'un jeu : « Sauter », et ce qui la déclenche au clavier, à la souris ou à la manette. Le jeu demande « Sauter », et c'est le joueur qui choisit.
 //
-// Le fichier commandes.json du jeu les garde :
+// Le fichier commandes.blocks du jeu les garde :
 //
 //     { "Sauter": ["Space", "Pad A"], "Tirer": ["Mouse Left", "Pad RT"] }
 //
 // Une touche y est nommée par sa place, comme sur un clavier américain : « W » est la touche du haut à gauche, où un clavier français écrit Z. Un jeu se joue
 // ainsi avec les mêmes doigts partout. L'éditeur, lui, montre la lettre écrite sur la touche.
+import blocks;
 import core;
 import native.sdl;
 
-let CONTROLS_FILE = "commandes.json";
+let CONTROLS_FILE = "commandes.blocks";
 
 // Une touche, un bouton ou un manche poussé d'un côté, en un seul nombre.
 let MOUSE = 1000;                           // 1000 et le bouton de la souris,
@@ -91,15 +92,15 @@ method(string) labelOf(name: string) {
 method(string[][string]) readControls(path: string) {
     let all = usualControls();
     let text = readFile(path) ?? return all;
-    try { for (let name, sources in fromJson<string[][string]>(text)) { all[name] = sources; } }
-    catch (e: JsonError) { throw EngineError { message: "« ${path} » ne se lit pas : ${e.message}" }; }
+    try { for (let name, sources in fromBlocks<string[][string]>(text)) { all[name] = sources; } }
+    catch (e: BlocksError) { throw EngineError { message: "« ${path} » ne se lit pas : ${e.message}" }; }
     for (let name, sources in all) {
         for (let s in sources) { if (sourceOf(s) == null) { throw EngineError { message: "« ${path} » : la commande « ${name} » attend « ${s} », et aucune touche ne s'appelle ainsi" }; } }
     }
     return all;
 }
 method saveControls(path: string, all: string[][string]) {
-    if (!writeFile(path, toJson(all, 2) + "\n")) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
+    if (!writeFile(path, toBlocks(all))) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
 }
 
 test "chaque touche a un nom dans le fichier, et le retrouve" {
@@ -113,12 +114,12 @@ test "un jeu ajoute ses commandes à celles que tous ont" {
     let folder = createTempFolder()!;
     let path = folder + "/" + CONTROLS_FILE;
     check(readControls(path) == usualControls());
-    writeFile(path, "{ \"Tirer\": [\"Mouse Left\"], \"Sauter\": [\"J\"] }");
+    writeFile(path, "Tirer = [\"Mouse Left\"]\nSauter = [\"J\"]");
     let all = readControls(path);
     check(all["Tirer"] == ["Mouse Left"] && all[JUMP] == ["J"] && all[RUN] == usualControls()[RUN]);
     saveControls(path, all);
     check(readControls(path) == all);
-    writeFile(path, "{ \"Tirer\": [\"Souris\"] }");
+    writeFile(path, "Tirer = [\"Souris\"]");
     var message = "";
     try { readControls(path); } catch (e: EngineError) { message = e.message; }
     check(message.contains("Tirer") && message.contains("« Souris »"));

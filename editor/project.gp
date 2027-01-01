@@ -1,5 +1,6 @@
 // Un jeu, c'est un projet Gallop ordinaire : ses composants dans des fichiers .gp, ses scènes dans scenes/. L'éditeur y ajoute un fichier qu'il écrit lui-même,
 // components.gp, et le construit dans .engine/ pour l'essayer : voir play.gp.
+import blocks;
 import core;
 import editor.editor;
 import editor.guide;
@@ -19,14 +20,14 @@ struct Settings {
 
 method(Settings) readSettings() {
     var s = Settings { };
-    try { s = fromJson<Settings>(readFile(settingsFolder() + "/settings.json") ?? "{}"); } catch (e: JsonError) { }
+    try { s = fromBlocks<Settings>(readFile(settingsFolder() + "/settings.blocks") ?? ""); } catch (e: BlocksError) { }
     // Lancé depuis les sources du moteur : elles sont donc ici.
     if (fileExists("scene.gp") && fileExists("editor/editor.gp")) { s.engine = fullPath(".")!; }
     return s;
 }
 method writeSettings(s: Settings) {
     createFolder(settingsFolder());
-    writeFile(settingsFolder() + "/settings.json", toJson(s, 2));
+    writeFile(settingsFolder() + "/settings.blocks", toBlocks(s));
 }
 
 // Retient ce projet comme le dernier ouvert.
@@ -62,7 +63,7 @@ method createProject(folder: string) {
         import engine.runtime;
         import components;
 
-        method(int) main(args: string[]) { return runGame("${nameOf(folder)}", "scenes/depart.json", args, w => know(w)); }
+        method(int) main(args: string[]) { return runGame("${nameOf(folder)}", "scenes/depart.scene", args, w => know(w)); }
 
         """);
     write("spin.gp", """
@@ -78,11 +79,11 @@ method createProject(folder: string) {
         }
 
         """);
-    write("scenes/depart.json", firstScene());
+    write("scenes/depart.scene", firstScene());
     writeGlue(folder);
     // Ce que dira de Spin le jeu construit : l'éditeur le sait ainsi dès la première image.
     createFolder(folder + "/.engine");
-    write(".engine/parts.json", "{\"Spin\": {\"isActive\": true, \"speed\": 90}}\n");
+    write(PARTS_FILE, "Spin {\n    isActive = true\n    speed = 90\n}\n");
     // Les paquets du moteur, qui les a déjà : la première construction n'attend pas le registre, et se passe d'Internet.
     if (copyFolder(s.engine + "/packages", folder + "/packages")) { copyFile(s.engine + "/gallop.lock", folder + "/gallop.lock"); }
     if (onWindows()) { copyFile(s.engine + "/SDL3.dll", folder + "/SDL3.dll"); }        // pour lancer ce jeu sans l'éditeur
@@ -101,10 +102,9 @@ private method(string) firstScene() {
     me.add(Walker { });
     me.add(Eye { height: 0.7 });
     // Spin est une classe du jeu, que ce programme-ci ne connaît pas : elle s'ajoute dans le texte.
-    let doc = parseJson(w.toText());
-    let parts = doc["entities"][1]["parts"];
-    if (parts is List(items)) { items.push(parseJson("{\"kind\": \"Spin\", \"data\": {}}")); }
-    return toJson(doc, 2);
+    let doc = parseBlocks(w.toText());
+    doc.every("entity")[1].blocks.push(Block { kind: "Spin" });
+    return doc.text();
 }
 
 // --- Ce que l'éditeur écrit ---
@@ -156,10 +156,10 @@ method(int) launch(folder: string) {
 
 // Reprend où l'on en était, ou ouvre la première scène.
 method openIn(ed: Editor) {
-    let session = readFile(ed.folder + ".engine/session.json");
-    if (session != null) { try { ed.resume(fromJson<Session>(session)); } catch (e: JsonError) { } }
+    let session = readFile(ed.folder + ".engine/session.blocks");
+    if (session != null) { try { ed.resume(fromBlocks<Session>(session)); } catch (e: BlocksError) { } }
     if (ed.hasScene()) { return; }
-    let scenes = (listFolder(ed.folder + "scenes") ?? []).filter(f => f.endsWith(".json"));
+    let scenes = (listFolder(ed.folder + "scenes") ?? []).filter(f => f.endsWith(".scene"));
     scenes.sort();
-    if (scenes.length > 0) { ed.openDoc("scenes/" + (if (scenes.contains("depart.json")) "depart.json" else scenes[0])); }
+    if (scenes.length > 0) { ed.openDoc("scenes/" + (if (scenes.contains("depart.scene")) "depart.scene" else scenes[0])); }
 }

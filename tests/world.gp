@@ -200,6 +200,49 @@ test "une scène se garde et se relit" {
     check(other.find("Reflet")!.id == 3 && other.freshId() == 4);
 }
 
+private method(string) refusal(text: string) { try { emptyWorld().fromText(text); return "rien"; } catch (e: EngineError) { return e.message; } }
+
+test "une scène ne garde que ce qui a été réglé, et se corrige à la main" {
+    let w = emptyWorld();
+    let e = w.add("Pièce", vec(1, 2.5, -3));
+    e.add(Shape { form: Form.Ball, color: rgb(255, 200, 0) });
+    e.add(Spin { });
+    e.carry("Reflet", vec(0, 0, 0)).turn = vec(0, 90, 0);
+    check(w.toText() == """
+        scene 1
+        sky { }
+
+        entity 1 "Pièce" {
+            position = 1, 2.5, -3
+
+            Shape {
+                form = Ball
+                color = #FFC800
+            }
+            Spin { }
+
+            entity 2 "Reflet" { rotation = 0, 90, 0 }
+        }
+
+        """);
+    w.fromText("scene 1\n// écrit à la main\nentity 7 \"Cube\" { Shape { tiles = 2 }; Spin { speed = 1.5 } }");
+    check(w.find("Cube")!.id == 7 && w.find("Cube")!.get<Shape>()!.tiles == 2 && w.find("Cube")!.get<Spin>()!.speed == 1.5 && w.sky.fog == Sky { }.fog);
+}
+
+test "une scène qui ne se lit pas dit où, et pourquoi" {
+    check(refusal("") == "cette scène ne se lit pas : il doit commencer par « scene 1 »");
+    check(refusal("scene 999").contains("un moteur plus récent"));
+    check(refusal("scene 1\nentity 1 \"A\" {\n").contains("ligne 2 : ce bloc n'est pas fermé"));
+    check(refusal("scene 1\nentity 1 \"A\" {\n  Shape { tiles = Box }\n}").contains("ligne 3, Shape : « tiles »"));
+    check(refusal("scene 1\nentity 1 \"A\" { position = 3 }").contains("ligne 2 : « position » est un point"));
+    check(refusal("scene 1\nentity \"A\" { }").contains("il manque le numéro"));
+    check(refusal("scene 1\nShape { }").contains("ligne 2 : « Shape » n'est pas un objet"));
+    check(refusal("scene 1\nentity 1 \"A\" { Rien { } }").contains("« Rien »"));
+    var said = "";
+    try { emptyWorld().know<Spin>("entity"); } catch (e: EngineError) { said = e.message; }
+    check(said.contains("un mot des scènes"));
+}
+
 test "un objet se copie, avec d'autres numéros" {
     let w = emptyWorld();
     let e = w.add("Pièce", vec(1, 2, 3));
@@ -232,6 +275,7 @@ test "un composant inconnu qui hérite d'une forme en montre une" {
     let text = w.toText();
     let other = newWorld(Input { });
     other.foreign = (kind, data) => Unknown(kind, data, fromJson<Shape>(data));
+    other.foreignFresh = kind => w.dataOf(Gem { });
     other.fromText(text);
     let e = other.find("Rubis")!;
     check(e.all()[0] is Unknown && e.get<Shape>()!.form == Form.Ball && other.every<Shape>().length == 1);

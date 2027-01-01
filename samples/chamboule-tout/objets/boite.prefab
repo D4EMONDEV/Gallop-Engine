@@ -1,0 +1,19 @@
+prefab 1
+
+entity 1 "Boîte" {
+    scale = 0.32, 0.42, 0.32
+
+    Shape {
+        form = Tube
+        color = #D23E34
+        matter = Metal
+        rough = 0.35
+    }
+
+    Body {
+        grip = 0.55
+        bounce = 0.15
+        mass = 0.9
+    }
+    Can { }
+}

@@ -30,7 +30,7 @@ class Thrower extends Component {
         if (force == 0) { return; }
         let eye = entity().get<Eye>()!;
         let way = eye.camera().front();
-        let ball = world().copyOf("objets/balle.json", eye.place().plus(way.times(0.7)));
+        let ball = world().copyOf("objets/balle.prefab", eye.place().plus(way.times(0.7)));
         ball.get<Body>()!.push(way.times(5 + (speed - 5) * force));
         playSound("sons/lancer.ogg", 0.4 + 0.6 * force);
         balls--;
@@ -70,7 +70,7 @@ class Score extends Component {
             after(4, () => { if (world().every<Can>().all(c => c.isDown)) { isOver = false; } else { again(); } });
         }
     }
-    private method again() { world().open("scenes/stand.json"); }
+    private method again() { world().open("scenes/stand.scene"); }
 
     override method paint(hud: Hud) {
         let cans = world().every<Can>();

@@ -1,0 +1,17 @@
+prefab 1
+
+entity 1 "Balle" {
+    scale = 0.2, 0.2, 0.2
+
+    Shape {
+        form = Ball
+        color = #FACE46
+        rough = 0.6
+    }
+
+    Body {
+        grip = 0.7
+        bounce = 0.45
+        mass = 0.7
+    }
+}

@@ -45,17 +45,18 @@ private class Monkey {
     // La scène relue de son texte est la même, et tout annuler puis tout refaire y ramène.
     method verify() {
         let d = r.ed.doc;
-        let text = d.world.copyText();
+        let text = d.world.toText();
         let again = newWorld(Input { });
         again.folder = d.world.folder;
         again.foreign = d.world.foreign;
+        again.foreignFresh = d.world.foreignFresh;
         again.fromText(text);
-        same(again.copyText(), text, "relue");
+        same(again.toText(), text, "relue");
         if (!d.chosen.all(id => d.world.find(id) != null)) { throw EngineError { message: "un objet choisi n'existe plus" }; }
         var count = 0;
         while (d.undoLast() != null) { count++; }
         for (let i in 0..<count) { d.redoLast(); }
-        same(d.world.copyText(), text, "annulée ${count} fois, puis refaite");
+        same(d.world.toText(), text, "annulée ${count} fois, puis refaite");
     }
     private method same(now: string, before: string, what: string) {
         if (now == before) { return; }

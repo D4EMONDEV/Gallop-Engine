@@ -21,7 +21,7 @@ struct SavedDoc {
 
 class Doc {
     let world: World;
-    var path: string;                       // scenes/depart.json, objets/pièce.json ; vide pour une scène qui n'a pas encore de nom
+    var path: string;                       // scenes/depart.scene, objets/pièce.prefab ; vide pour une scène qui n'a pas encore de nom
     var camera: Camera = Camera { place: vec(9, 7, 13), yaw: 35, pitch: -22 };
     var chosen: int[] = [];                 // les objets choisis
     var isChanged: bool = false;            // depuis qu'il a été enregistré
@@ -39,7 +39,7 @@ class Doc {
     method touch(what: string, key: string) {
         let last = if (undo.length > 0) undo.last() else null;
         if (key != "" && last != null && last.key == key && last.what == what && clock() - last.time < 1.5) { undo[undo.length - 1].time = clock(); return; }
-        undo.push(Before { what: what, key: key, scene: world.copyText(), chosen: chosen.copy(), time: clock() });
+        undo.push(Before { what: what, key: key, scene: world.toText(), chosen: chosen.copy(), time: clock() });
         var size = undo.map(b => b.scene.length).sum();
         while (undo.length > MOST_UNDO || undo.length > 1 && size > MOST_TEXT) { size -= undo[0].scene.length; undo.removeAt(0); }
         redo.clear();
@@ -53,7 +53,7 @@ class Doc {
     private method(string?) goBack(from: Before[], to: Before[]) {
         if (from.length == 0) { return null; }
         let b = from.pop();
-        to.push(Before { what: b.what, key: "", scene: world.copyText(), chosen: chosen.copy(), time: 0 });
+        to.push(Before { what: b.what, key: "", scene: world.toText(), chosen: chosen.copy(), time: 0 });
         restore(b);
         edits++;
         isChanged = true;
@@ -72,7 +72,7 @@ class Doc {
         if (path == from) { path = to; }
         let old = "\"${from}\"";
         let new = "\"${to}\"";
-        let text = world.copyText();
+        let text = world.toText();
         if (text.contains(old)) { world.reload(text.replace(old, new)); }
         for (let all in [undo, redo]) { for (let i, b in all) { all[i].scene = b.scene.replace(old, new); } }
     }
@@ -81,6 +81,6 @@ class Doc {
     method(string?) redoName() { return if (redo.length == 0) null else redo.last().what; }
 
     method(SavedDoc) saved(hasContent: bool) {
-        return SavedDoc { path: path, content: if (hasContent && isChanged) world.copyText() else "", camera: camera, chosen: chosen };
+        return SavedDoc { path: path, content: if (hasContent && isChanged) world.toText() else "", camera: camera, chosen: chosen };
     }
 }

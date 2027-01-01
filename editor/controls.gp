@@ -1,5 +1,5 @@
 // La fenêtre « Commandes du jeu » : ce qui déclenche « Sauter », « Tirer »... On clique sur +, puis on appuie sur la touche, le bouton de la souris ou celui de
-// la manette. Tout est gardé à mesure dans commandes.json : voir platform/controls.gp.
+// la manette. Tout est gardé à mesure dans commandes.blocks : voir platform/controls.gp.
 import core;
 import editor.editor;
 import editor.look;

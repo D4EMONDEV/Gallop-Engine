@@ -1,12 +1,11 @@
-// Un objet modèle : un objet, avec ceux qu'il porte, gardé dans un fichier à lui, comme objets/pièce.json. On en pose autant d'exemplaires que l'on veut.
+// Un objet modèle : un objet, avec ceux qu'il porte, gardé dans un fichier à lui, comme objets/pièce.prefab. On en pose autant d'exemplaires que l'on veut.
 //
-//     let coin = world().copyOf("objets/pièce.json", vec(0, 1, -3));
+//     let coin = world().copyOf("objets/pièce.prefab", vec(0, 1, -3));
 //
 // Une scène ne retient d'un exemplaire que ce qu'il a de différent : changer le modèle les change tous, sauf là où l'un d'eux a été réglé à part.
+import blocks;
 import maths.space;
 import scene;
-
-let COPY = "copy of";                       // ce qui tient lieu de composant, dans une scène, pour un exemplaire. Aucune classe ne peut s'appeler ainsi
 
 // Un modèle, tel que son fichier le dit, dans un monde à lui où personne ne joue.
 class Template {
@@ -25,57 +24,72 @@ class Template {
     }
 }
 
-// Ce qu'une scène dit d'un exemplaire.
+// Ce qu'une scène dit d'un exemplaire, et de chacun de ses objets :
+//
+//     copy 3 "objets/coffre.prefab" {
+//         name = "Coffre"
+//         position = 9, 0, 0
+//         ids = "2:4 5:7"                     // l'objet 2 du modèle est ici le 4, et le 5 est le 7
+//         gone = [3]                          // celui-ci a été effacé
+//
+//         change "Shape" { color = Gold }     // ce qu'un composant du modèle a de différent ; `change 1 "Shape"` : le deuxième de cette classe
+//         Solid { }                           // ce que l'exemplaire a en plus : des composants, et d'autres objets
+//
+//         piece 2 { position = 0, 2, 0 }      // de même pour un objet que porte le premier
+//     }
+//
+// `hasOwnParts = true` : un composant du modèle a été retiré. Tous ceux de l'exemplaire sont alors écrits, et ne suivent plus le modèle.
 struct Copying {
     ids: int[int] = [];                     // le numéro ici de chaque objet du modèle
     gone: bool[int] = [];                   // ceux que l'on a effacés de cet exemplaire
-    changes: Json[string] = [];             // ce qu'il a de différent, par le numéro de l'objet dans le modèle
+    changes: Block[int] = [];               // ce qu'il a de différent, par le numéro de l'objet dans le modèle
     isNew: bool = false;                    // tous ses objets prennent un nouveau numéro
 }
 
-method(Copying) copyingOf(data: Json, isNew: bool) {
-    let c = Copying { isNew: isNew };
-    for (let pair in (data["ids"].text() ?? "").split(" ")) {
-        let at = pair.indexOf(":") ?? continue;
-        c.ids[pair.substring(0, at).toInt() ?? continue] = pair.substring(at + 1).toInt() ?? continue;
-    }
-    for (let id in (data["gone"].text() ?? "").split(" ")) { c.gone[id.toInt() ?? continue] = true; }
-    if (data["changes"] is Object(all)) { for (let id, change in all) { c.changes[id] = change; } }
+method(Copying) copyingOf(b: Block, root: int, isNew: bool) {
+    let c = Copying { isNew: isNew, ids: idsIn(b), changes: [root: b] };
+    for (let id in (b.fields["gone"] ?? Json.Null).items()) { c.gone[id.toInt() ?? continue] = true; }
+    for (let p in b.every("piece")) { c.changes[p.id ?? continue] = p; }
     return c;
 }
 
-// Ce qu'un exemplaire a de différent : seuls y sont les champs qui le sont, pour que la scène reste courte et se lise.
-//
-//     { "place": {...}, "fields": { "0": { "speed": 180 } }, "parts": [...], "children": [...] }
-//
-// `fields` : les champs changés de chaque composant du modèle, par son rang ; `parts` et `children` : ce que l'exemplaire a en plus. Et `allParts`, si un
-// composant du modèle a été retiré : la liste entière, qui ne suit plus le modèle.
-method(Json?) changeOf(world: World, e: Entity, t: Template) {
-    let o = t.pieces[e.origin] ?? return null;
-    let all: Json[string] = [];
-    if (e.head() != e) {
-        if (e.name != o.name) { all["name"] = Json.Text(e.name); }
-        if (e.place != o.place) { all["place"] = parseJson(toJson(e.place)); }
-        if (e.turn != o.turn) { all["turn"] = parseJson(toJson(e.turn)); }
+method(int[int]) idsIn(b: Block) {
+    let all: int[int] = [];
+    for (let pair in ((b.fields["ids"] ?? Json.Null).text() ?? "").split(" ")) {
+        let at = pair.indexOf(":") ?? continue;
+        all[pair.substring(0, at).toInt() ?? continue] = pair.substring(at + 1).toInt() ?? continue;
     }
-    if (e.size != o.size) { all["size"] = parseJson(toJson(e.size)); }
+    return all;
+}
+
+// Ce que cet objet a de différent de celui du modèle dont il est la copie ; null si c'est le même.
+method(Block?) changeOf(world: World, e: Entity, t: Template) {
+    let o = t.pieces[e.origin] ?? return null;
+    let all = Block { kind: "piece", id: o.id };
+    if (e.head() != e) {
+        if (e.name != o.name) { all.fields["name"] = Json.Text(e.name); }
+        if (e.place != o.place) { all.fields["position"] = pointOf(e.place); }
+        if (e.turn != o.turn) { all.fields["rotation"] = pointOf(e.turn); }
+    }
+    if (e.size != o.size) { all.fields["scale"] = pointOf(e.size); }
     let now = world.partsOf(e);
     let before = t.parts[o.id]!;
     var isLike = now.length >= before.length;
     if (isLike) { for (let i, p in before) { if (now[i].kind != p.kind) { isLike = false; } } }
-    if (!isLike) { all["allParts"] = parseJson(toJson(now)); } else {
-        let fields: Json[string] = [];
+    if (isLike) {
         for (let i, p in before) {
             let own = differences(p.data, now[i].data);
-            if (own.length > 0) { fields["${i}"] = Json.Object(own); }
+            let rank = rankIn(before, i);
+            if (own.length > 0) { all.blocks.push(Block { kind: "change", id: if (rank == 0) null else rank, name: p.kind, fields: own }); }
         }
-        if (fields.length > 0) { all["fields"] = Json.Object(fields); }
-        if (now.length > before.length) { all["parts"] = parseJson(toJson(now.slice(before.length, now.length))); }
-    }
-    let more = e.children().filter(c => c.head() != e.head());
-    if (more.length > 0) { all["children"] = Json.List(more.map(c => parseJson(world.textOf(c)))); }
-    return if (all.length == 0) null else Json.Object(all);
+    } else { all.fields["hasOwnParts"] = Json.Bool(true); }
+    for (let p in if (isLike) now.slice(before.length, now.length) else now) { all.blocks.push(world.blockOf(p)); }
+    for (let c in e.children()) { if (c.head() != e.head()) { all.blocks.push(world.blockOf(c)); } }
+    return if (all.fields.length == 0 && all.blocks.length == 0) null else all;
 }
+
+// Ce composant est le combien-t-ième de sa classe ? 0 pour le premier.
+method(int) rankIn(parts: SavedPart[], i: int) { return parts.slice(0, i).filter(p => p.kind == parts[i].kind).length; }
 
 // Les champs de `now` qui ne valent pas ce qu'ils valent dans `before`.
 method(Json[string]) differences(before: Json, now: Json) {
@@ -102,4 +116,11 @@ method(Json) merged(data: Json, own: Json) {
     return whole;
 }
 
-method(Vec3?) vectorIn(data: Json) { return if (data is Object) fromJson<Vec3>(data) else null; }
+method(Json) pointOf(v: Vec3) { return Json.Object(["x": numberOf(v.x), "y": numberOf(v.y), "z": numberOf(v.z)]); }
+private method(Json) numberOf(x: double) { return if (x == floor(x) && abs(x) < 1e15) Json.Int(int(x)) else Json.Double(x); }
+
+// Le point que dit ce champ d'un bloc ; null s'il n'y est pas.
+method(Vec3?) pointIn(b: Block, field: string) {
+    let v = b.fields[field] ?? return null;
+    try { return fromJson<Vec3>(v); } catch (e: JsonError) { throw BlocksError { message: "ligne ${b.line} : « ${field} » est un point, comme 1, 2.5, -3", line: b.line }; }
+}

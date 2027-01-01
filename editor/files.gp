@@ -7,8 +7,8 @@ import editor.pictures;
 import editor.things;
 import platform.input;
 
-method(bool) isScene(f: string) { return f.startsWith("scenes/") && f.endsWith(".json"); }
-method(bool) isTemplate(f: string) { return f.startsWith("objets/") && f.endsWith(".json"); }
+method(bool) isScene(f: string) { return f.endsWith(".scene"); }
+method(bool) isTemplate(f: string) { return f.endsWith(".prefab"); }
 method(bool) isImage(f: string) { let l = f.toLower(); return l.endsWith(".png") || l.endsWith(".jpg") || l.endsWith(".jpeg"); }
 method(bool) isModel(f: string) { let l = f.toLower(); return l.endsWith(".glb") || l.endsWith(".gltf") || l.endsWith(".obj"); }
 method(bool) isSound(f: string) { let l = f.toLower(); return l.endsWith(".wav") || l.endsWith(".ogg"); }
@@ -17,7 +17,7 @@ method(bool) isCode(f: string) { return f.endsWith(".gp"); }
 enum Sort { Picture, Model, Sound }
 method(bool) isOf(f: string, s: Sort) { return match (s) { Picture => isImage(f); Model => isModel(f); Sound => isSound(f); }; }
 // Un texte que l'éditeur sait aussi montrer.
-method(bool) isPlainText(f: string) { return !isScene(f) && !isTemplate(f) && [".toml", ".md", ".txt", ".json", ".csv", ".glsl", ".vert", ".frag"].any(e => f.toLower().endsWith(e)); }
+method(bool) isPlainText(f: string) { return !isScene(f) && !isTemplate(f) && [".toml", ".md", ".txt", ".blocks", ".json", ".csv", ".glsl", ".vert", ".frag"].any(e => f.toLower().endsWith(e)); }
 
 // « modeles/robot.glb » devient « robot » ; et avec son dossier seul, « modeles ».
 method(string) baseOf(f: string) {

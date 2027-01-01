@@ -70,7 +70,7 @@ test "une faute du jeu n'arrête que lui, une boucle sans fin aussi, et le journ
         // Et si c'est l'éditeur qui s'en va, le jeu ne reste pas à tourner tout seul : une demande, puis plus personne.
         if (!onWindows()) {
             writeFile(r.folder + "/.engine/ask", toJson(Ask { number: 1, memory: "", size: 0, width: 64, height: 64, scale: 1, seconds: 0.1 }) + "\n");
-            check(runProgram("sh", ["-c", "cd \"$1\" && timeout -s KILL 5 .engine/game --editor .engine/play.json < .engine/ask", "sh", r.folder]) == 0);
+            check(runProgram("sh", ["-c", "cd \"$1\" && timeout -s KILL 5 .engine/game --editor .engine/play.scene < .engine/ask", "sh", r.folder]) == 0);
         }
         become("entity().turn.y += sped * seconds;");
         r.key(F5);

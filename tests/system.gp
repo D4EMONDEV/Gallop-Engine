@@ -18,7 +18,7 @@ test "un jeu se construit et se lance, même dans un dossier au nom compliqué" 
     writeFile(folder + "/gallop.toml", "name = \"salle\"\nversion = \"0.1.0\"\n");
     let write = (line: string) => writeFile(folder + "/main.gp", """
         method(int) main(args: string[]) {
-            if (args[0] == "--parts") { println("{}"); return 0; }
+            if (args[0] == "--parts") { println("Spin { }"); return 0; }
             writeFile("vu.txt", args[0]);
             println("prêt");
             while (true) {
@@ -38,7 +38,7 @@ test "un jeu se construit et se lance, même dans un dossier au nom compliqué" 
     };
     write("return 7;");
     check(!fileExists(gameOf(folder)));
-    check(buildGame(folder) == 0 && fileExists(gameOf(folder)) && readFile(folder + "/.engine/parts.json")!.trim() == "{}");
+    check(buildGame(folder) == 0 && fileExists(gameOf(folder)) && readFile(folder + "/.engine/parts.blocks")!.trim() == "Spin { }");
     let p = Partner(gameOf(folder), ["l'été \"chaud\" \\ "], folder);
     p.tell("bonjour");
     check(hear(p, "reçu : bonjour") == ["prêt", "reçu : bonjour"]);

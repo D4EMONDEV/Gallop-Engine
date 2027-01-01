@@ -1,0 +1,240 @@
+scene 1
+sky { }
+
+entity 1 "Sol" {
+    position = 0, -0.5, 0
+    scale = 30, 1, 30
+
+    Shape {
+        color = #CEC8BC
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 2 "Mur du fond" {
+    position = 0, 1.5, -15.25
+    scale = 31, 5, 0.5
+
+    Shape {
+        color = #BA6C52
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 3 "Mur de gauche" {
+    position = -15.25, 1.5, 0
+    scale = 0.5, 5, 30
+
+    Shape {
+        color = #BA6C52
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 4 "Mur de droite" {
+    position = 15.25, 1.5, 0
+    scale = 0.5, 5, 30
+
+    Shape {
+        color = #BA6C52
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 5 "Pièces" {
+    copy 7 "objets/piece.prefab" {
+        name = "Pièce"
+        position = -8, 1.4, -6
+        rotation = 0, 0, 90
+    }
+
+    copy 27 "objets/piece.prefab" {
+        name = "Pièce"
+        position = -5.4, 2.0999999999999996, -8
+        rotation = 0, 0, 90
+    }
+
+    copy 28 "objets/piece.prefab" {
+        name = "Pièce"
+        position = -2.8, 2.8, -6
+        rotation = 0, 0, 90
+    }
+
+    copy 29 "objets/piece.prefab" {
+        name = "Pièce"
+        position = -0.1999999999999993, 3.5, -8
+        rotation = 0, 0, 90
+    }
+
+    copy 30 "objets/piece.prefab" {
+        name = "Pièce"
+        position = 2.4000000000000004, 4.2, -6
+        rotation = 0, 0, 90
+    }
+
+    copy 31 "objets/piece.prefab" {
+        name = "Pièce"
+        position = 5, 4.8999999999999995, -8
+        rotation = 0, 0, 90
+    }
+
+    copy 32 "objets/piece.prefab" {
+        name = "Pièce"
+        position = 8, 4.8, -11
+        rotation = 0, 0, 90
+    }
+
+    copy 33 "objets/piece.prefab" {
+        name = "Pièce"
+        position = 10, 4.8, -11
+        rotation = 0, 0, 90
+    }
+
+    copy 34 "objets/piece.prefab" {
+        name = "Pièce"
+        position = 12, 4.8, -11
+        rotation = 0, 0, 90
+    }
+}
+
+entity 6 "Marche 1" {
+    position = -8, 0.35, -6
+    scale = 1.8, 0.7, 1.8
+
+    Shape {
+        color = #A0764C
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 8 "Marche 2" {
+    position = -5.4, 0.7, -8
+    scale = 1.8, 1.4, 1.8
+
+    Shape {
+        color = #A0764C
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 10 "Marche 3" {
+    position = -2.8, 1.0499999999999998, -6
+    scale = 1.8, 2.0999999999999996, 1.8
+
+    Shape {
+        color = #A0764C
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 12 "Marche 4" {
+    position = -0.1999999999999993, 1.4, -8
+    scale = 1.8, 2.8, 1.8
+
+    Shape {
+        color = #A0764C
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 14 "Marche 5" {
+    position = 2.4000000000000004, 1.75, -6
+    scale = 1.8, 3.5, 1.8
+
+    Shape {
+        color = #A0764C
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 16 "Marche 6" {
+    position = 5, 2.0999999999999996, -8
+    scale = 1.8, 4.199999999999999, 1.8
+
+    Shape {
+        color = #A0764C
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 18 "Balcon" {
+    position = 10, 3.9, -10
+    scale = 6, 0.4, 6
+
+    Shape {
+        color = #789682
+        hasGrid = true
+    }
+    Solid { }
+}
+
+entity 22 "Boule" {
+    position = -9, 0.8, 1
+    scale = 1.6, 1.6, 1.6
+
+    Shape {
+        form = Ball
+        color = Red
+        matter = Polished
+        rough = 0.08
+    }
+    Solid { size = 0.75, 1, 0.75 }
+}
+
+entity 23 "Boule" {
+    position = -6.8, 0.8, 0
+    scale = 1.6, 1.6, 1.6
+
+    Shape {
+        form = Ball
+        color = LightBlue
+        matter = Glass
+        rough = 0.08
+    }
+    Solid { size = 0.75, 1, 0.75 }
+}
+
+entity 24 "Boule" {
+    position = -4.6, 0.8, -1
+    scale = 1.6, 1.6, 1.6
+
+    Shape {
+        form = Ball
+        color = White
+        matter = Metal
+        rough = 0.08
+    }
+    Solid { size = 0.75, 1, 0.75 }
+}
+
+entity 25 "Lampe du balcon" {
+    position = 10, 6.5, -10
+    scale = 0.3, 0.3, 0.3
+
+    Lamp { power = 6 }
+
+    Shape {
+        form = Ball
+        color = #FFD696
+        matter = Light
+    }
+}
+
+entity 26 "Joueur" {
+    position = 0, 1, 9
+
+    Walker { }
+    Eye { height = 0.7 }
+    Return { }
+    Score { }
+}

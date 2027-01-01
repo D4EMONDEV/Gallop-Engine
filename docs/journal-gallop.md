@@ -127,6 +127,8 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 72 | tuer `gallop run` ne tuait pas le programme qu'il avait lancé | un essai arrêté par `timeout` laissait un jeu tourner, caché, jusqu'au redémarrage. Il s'arrête maintenant avec `gallop`, sous Linux puis sous Windows — **corrigé** |
 | 73 | `gallop run` ne trouvait pas la DLL d'un paquet | `SDL3.dll` est à côté du moteur, et un jeu ne la trouvait pas, sauf si une autre traînait dans PATH. Un paquet peut maintenant apporter la sienne — **corrigé** |
 | 74 | sous Windows, un programme à la mémoire abîmée s'arrêtait sans un mot | `gallop run` rendait 116. C'est ainsi que s'est montré le défaut du son à la fermeture ; il a fallu une image mémoire et `cdb` pour le trouver. Gallop dit maintenant pourquoi — **corrigé** |
+| 75 | un objet ne devient un `Json` qu'en passant par un texte : `parseJson(toJson(x))` | `fromJson<T>(json)` existe, et pas l'inverse. Enregistrer une scène le fait pour chaque composant : 0,4 s pour 100 000 objets, dont une bonne part à écrire du texte pour le relire aussitôt | aucun : cela marche, en plus lent |
+| 76 | dans un `Json`, le cas d'un enum et un texte sont la même chose | le paquet `blocks` ne peut pas savoir si `Box` est une forme ou un mot | un mot qui commence par une majuscule, sans espace ni accent, s'écrit sans guillemets ; les deux se relisent pareil |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -157,6 +159,8 @@ Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce 
 - **Une interface entière en fonctions** : boutons, champs, listes et menus tiennent en 700 lignes, et les fonctions `s => ...` s'y prêtent très bien.
 - **L'éditeur ne fuit pas** : mémoire stable après 800 images, 100 parties, 400 changements et 200 annulations, alors qu'un monde et ses objets se tiennent l'un l'autre.
 - **`--leak-check` dit où** : « Template.home → World.templates[...] → Template ». Une fuite des modèles, restée invisible, trouvée et corrigée en cinq minutes.
-- **Le JSON** : 12 Mo relus en 70 ms. Annuler un changement, c'est relire toute la scène, et cela ne se voit pas.
+- **Le JSON** : 12 Mo relus en 70 ms.
+- **Lire et écrire un format à soi** : le paquet `blocks`, 400 lignes sans ses essais, relit une scène de 100 000 objets en 0,27 s, deux fois plus vite que l'ancien JSON, parce que le texte est trois fois plus court. Lire un texte lettre par
+  lettre, `text[pos]`, va aussi vite que lire des octets, accents compris. Annuler un changement, c'est relire toute la scène, et cela ne se voit pas.
 - **Deux paquets, un même nom** : `engine.Lamp` et `scene.Lamp` cohabitent dans un fichier.
 - **Les messages d'import** : « ce nom vient de screen.gp, ajoute « import screen; » ».

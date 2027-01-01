@@ -3,6 +3,8 @@
 Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 22 700 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
+Depuis le 1er janvier 2027, le but est plus précis : **un vrai moteur de jeu, capable comme Unity et Godot**, et qui éprouve Gallop. Chaque bug et chaque manque du langage trouvé ici est noté dans [journal-gallop.md](journal-gallop.md).
+
 ## Les dossiers
 
 Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
@@ -16,7 +18,7 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 | `render/` | ce qu'il faut montrer : matières, lampes, ombres, ciel | `render` | fait |
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
 | `ui` | les écrans d'un jeu : textes, boutons, barres | `ui` | textes et rectangles |
-| `scene`, `template` | le monde, les objets, les composants, les scènes enregistrées, les modèles | `scene`, `serialization` | fait |
+| `scene`, `template` | le monde, les objets, les composants, les scènes enregistrées, les modèles | `scene`, `serialization` | fait ; l'écriture des fichiers est dans le paquet `blocks` |
 | `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, sans les articulations |
 | `audio` | ce que l'on entend, et d'où | `audio` | fait, sans échos |
 | `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
@@ -29,9 +31,25 @@ Une partie qui tient en un fichier est à la racine : `scene.gp`, et non `scene/
 
 **Une règle** : un dossier ne se sert que de ceux qui sont au-dessus de lui dans ce tableau. `physics/` ne connaît pas l'éditeur, et un jeu terminé n'emporte rien de `editor/`. `tests/layers.gp` relit tous les `import` et le vérifie.
 
+## Le prochain but : un jeu de voitures et de ballon
+
+Choisi le 1er janvier 2027, dans l'esprit de Rocket League. Sa première version se joue seul, à l'entraînement : une voiture, un ballon, deux buts et un chronomètre. Il décide de l'ordre du travail :
+
+| | Ce qu'il faut | Pourquoi ce jeu en a besoin |
+|---|---|---|
+| 1 | **Nos propres fichiers.** Fait le 1er janvier 2027. Les scènes, les modèles et les commandes ne sont plus en JSON, mais dans un texte court fait de blocs. Le paquet `blocks` les lit et les écrit ; il sert aussi aux sauvegardes d'un jeu | un stade se relit, se corrige à la main et se compare dans git |
+| 2 | **Les noms connus** : `position`, `rotation`, `scale`, `Collider`, `RigidBody`, `Camera`, `Light` | qui vient de Unity ou de Godot s'y retrouve |
+| 3 | **Des signaux**, que l'on branche dans l'éditeur ; un composant qui en désigne un autre ; une scène dans une scène | le but prévient le score, qui prévient l'écran et les sons |
+| 4 | **Une physique de voiture** : roues et suspensions, rebonds et adhérence, un ballon rapide qui ne traverse jamais un mur, et les articulations qui manquaient | c'est le jeu |
+| 5 | **Les écrans** : menus, boutons, compteurs, qui se posent dans l'éditeur | le chronomètre, le score, la pause |
+| 6 | **Les particules**, le mélange des mouvements, les sons qui changent de hauteur | le turbo, le moteur, l'explosion d'un but |
+| 7 | **Livrer.** Une archive prête pour Windows et pour Linux, où les scènes sont en binaire ; et le moteur lui-même devient une application, avec un installateur et un écran d'accueil | le donner à quelqu'un |
+
+Viendront ensuite : jouer à deux sur un écran, contre l'ordinateur, puis en ligne ; et la 2D.
+
 ## Les étapes
 
-L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'éditeur et son éditeur de code, puis la physique.
+L'ordre choisi le 31 décembre : Windows, puis la nouvelle interface de l'éditeur et son éditeur de code, puis la physique. Ce qui n'est pas fait se fera dans l'ordre ci-dessus.
 
 1. **Ranger.** Fait le 30 décembre 2026. Les dossiers ci-dessus, et le dessin de l'ancien paquet `scene`, réécrit sur le paquet `native`. La photo du jeu d'exemple est la même qu'avant, au pixel près, et à la même vitesse.
 2. **Le rendu.** Fait le 31 décembre 2026. Des centaines de lampes à la fois, des projecteurs, des ombres pour les lampes, celles du soleil en quatre morceaux ; ce qui ne se voit pas n'est plus dessiné, et ce qui est tout petit l'est
@@ -112,7 +130,7 @@ Ce qu'un jeu voit du moteur, et rien d'autre. Un jeu s'écrit avec des **composa
 Ce n'est pas obligé. En Rust, deux objets ne peuvent pas se désigner l'un l'autre librement ; les moteurs y rangent donc toutes les données dans des tableaux, à part des fonctions : c'est un ECS. Gallop compte les références, et un composant
 y est une classe ordinaire, qui connaît son objet. On garde les composants parce qu'ils se mélangent : une porte qui tourne et qui sonne n'a pas besoin de sa propre classe.
 
-Tout ceci existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ; `world().copyOf("objets/piece.json", place)`, un exemplaire d'un modèle ; et
+Tout ceci existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ; `world().copyOf("objets/piece.prefab", place)`, un exemplaire d'un modèle ; et
 
 | | |
 |---|---|

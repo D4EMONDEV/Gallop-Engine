@@ -22,7 +22,7 @@ private method(string[]) faults(file: string, text: string) {
             if (!isRight) { found.push("${file} se sert de ${name}"); }
             continue;
         }
-        if (module == "maths") { continue; }                 // des calculs, dont tous se servent
+        if (module is "maths" or "blocks") { continue; }     // des calculs et des fichiers, dont tous se servent
         if ((rankOf(module) ?? ORDER.length) > own) { found.push("${file} se sert de ${name}, qui vient après"); }
         if (file == "render/frame.gp" && name.startsWith("render.")) { found.push("${file} ne doit rien savoir du dessin"); }
     }

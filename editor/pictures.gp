@@ -61,7 +61,7 @@ private method(string) dateOf(path: string) { return if (let d = fileDate(path))
 // Fait celles qui manquent, et celles dont le fichier, ou l'un de ceux dont il se sert, a changé depuis. Rend combien.
 method(int) takePictures(folder: string, files: string[]) {
     let texts: string[string] = [];
-    for (let f in files) { if (f.endsWith(".json")) { texts[f] = readFile(folder + f) ?? ""; } }
+    for (let f in files) { if (isScene(f) || isTemplate(f)) { texts[f] = readFile(folder + f) ?? ""; } }
     let old = files.filter(f => hasPicture(f)).filter(f => {
         let date = fileDate(placeOf(folder, f)) ?? return true;
         return usedBy(f, files, texts).any(u => (fileDate(folder + u) ?? date) > date);
@@ -85,7 +85,7 @@ method(int) takePictures(folder: string, files: string[]) {
                 s.take(f, to);
             }
             count++;
-        } catch (e: EngineError) { } catch (e: MediaError) { } catch (e: JsonError) { }       // ce fichier se montrera par un signe
+        } catch (e: EngineError) { } catch (e: MediaError) { }        // ce fichier se montrera par un signe
     }
     return count;
 }

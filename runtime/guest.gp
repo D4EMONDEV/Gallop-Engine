@@ -1,6 +1,7 @@
 // Le jeu, quand l'éditeur le fait tourner : dans son propre programme, sans fenêtre. Voir runtime/link.gp.
 //
 // Une faute du jeu, une boucle sans fin ou un arrêt du débogueur ne touchent ainsi que lui.
+import blocks;
 import audio;
 import platform.controls;
 import platform.input;
@@ -103,12 +104,12 @@ class Guest {
     }
 }
 
-// Chaque classe de composants du jeu, et ce que contient un composant neuf, en JSON.
+// Chaque classe de composants du jeu, et ce que contient un composant neuf.
 method(string) partsOf(know: (World) => void) {
     let w = newWorld(Input { });
     let ours = w.known().length;
     know(w);
-    let all: Json[string] = [];
-    for (let i, k in w.known()) { if (i >= ours) { all[k.name] = w.dataOf(k.make()); } }
-    return toJson(all, 2);
+    let all: Block[] = [];
+    for (let i, k in w.known()) { if (i >= ours) { all.push(Block { kind: k.name, fields: w.dataOf(k.make()).fields() }); } }
+    return Block { blocks: all }.text();
 }

@@ -2,6 +2,7 @@
 //
 // Il ne connaît pas les classes du jeu : les sources lui en donnent les noms, les champs et les commentaires (guide.gp), et le jeu lui-même, une fois construit,
 // ce que contient un composant neuf. Le jeu que l'on essaie tourne dans son propre programme (play.gp) ; une faute n'arrête que lui.
+import blocks;
 import audio;
 import core;
 import editor.bar;
@@ -217,7 +218,7 @@ class Editor {
     method touch(what: string) { if (!isRunning()) { doc.touch(what, ""); } }
 
     private method attempt(action: () => void) {
-        try { action(); } catch (e: JsonError) { note(e.message, true); } catch (e: EngineError) { note(e.message, true); }
+        try { action(); } catch (e: JsonError) { note(e.message, true); } catch (e: BlocksError) { note(e.message, true); } catch (e: EngineError) { note(e.message, true); }
     }
 
     // Un modèle est un seul objet, qui porte les autres ; et il ne peut pas se contenir lui-même.
@@ -391,12 +392,12 @@ class Editor {
     // --- Les objets modèles ---
 
     // Cet exemplaire a-t-il quelque chose de différent de son modèle ?
-    method(bool) isDifferent(e: Entity) { return world.textOf(e).contains("\"changes\":") || world.textOf(e).contains("\"gone\":"); }
+    method(bool) isDifferent(e: Entity) { return world.isDifferent(e); }
 
     method askTemplate(e: Entity) {
         askName("Garder « ${e.name} » comme modèle", "pièce, sapin...", e.name.toLower(), "Garder", s => {
             if (!isFileName(s)) { return; }
-            let file = "objets/${s}.json";
+            let file = "objets/${s}.prefab";
             if (fileExists(folder + file)) { note("« ${file} » existe déjà", true); return; }
             change("En faire un modèle", "", () => { choose(world.toTemplate(e, file), false); });
             filesAt = 0;
@@ -553,8 +554,8 @@ class Editor {
             show(docs.find(d => !d.isTemplate()) ?? { note("Ouvre une scène pour y jouer", true); return; });
             before = from;
         }
-        let text = world.copyText();
-        let scene = ".engine/play.json";
+        let text = world.toText();
+        let scene = ".engine/play.scene";
         writeFile(folder + scene, text);
         let isStepped = wantsSteps || codes.tracker.stops.any(s => s.isOn);
         wantsSteps = false;
@@ -759,7 +760,7 @@ class Editor {
     }
 
     private method saveDoc(d: Doc) {
-        if (d.path == "") { d.path = "scenes/depart.json"; }
+        if (d.path == "") { d.path = "scenes/depart.scene"; }
         createFolder(folder + "scenes");
         try { if (d.isTemplate()) { d.world.writeTemplate(d.path); } else { d.world.save(folder + d.path); } } catch (e: EngineError) { note(e.message, true); return; }
         if (d.isTemplate()) { spread(d.path, d); }
@@ -796,7 +797,7 @@ class Editor {
     method keep(hasContent: bool) {
         createFolder(folder + ".engine");
         doc.camera = stage.camera;
-        writeFile(folder + ".engine/session.json", toJson(Session { docs: docs.filter(d => d.path != "" || d.isChanged).map(d => d.saved(hasContent)), shown: docs.indexOf(doc) ?? 0,
+        writeFile(folder + ".engine/session.blocks", toBlocks(Session { docs: docs.filter(d => d.path != "" || d.isChanged).map(d => d.saved(hasContent)), shown: docs.indexOf(doc) ?? 0,
             docks: docks.state(), panels: PANELS.length, codes: codes.state(hasContent), code: codes.front?.path ?? "", letters: codes.size, stops: codes.tracker.saved(), watched: codes.tracker.watched }));
         rescued = edits();
         rescueAt = clock() + RESCUE;
@@ -853,6 +854,7 @@ class Editor {
             if (!b.isDone()) { return; }
             building = null;
             let isDone = b.wait() == 0;
+            let texts = docs.map(d => d.world.toText());         // avant d'apprendre : un réglage que l'on n'a pas touché suit la nouvelle classe
             learn();
             codes.server.moved(["gallop.toml"]);        // la première construction vient peut-être de télécharger les paquets
             if (!isDone) {
@@ -865,7 +867,7 @@ class Editor {
             }
             isBuilt = true;
             faults.all = faultsIn(readFile(folder + ".engine/build.txt") ?? "");
-            for (let d in docs) { d.world.refresh(); }           // leurs composants ont peut-être d'autres champs
+            for (let i, d in docs) { d.world.reload(texts[i]); } // leurs composants ont peut-être d'autres champs
             if (isWaiting) { launch(); } else if (hasNews) { note(if (isRunning()) "Le jeu est prêt : relance-le pour voir ce qui a changé" else "Le jeu est prêt", false); }
             return;
         }
@@ -1171,7 +1173,7 @@ class Editor {
     method newScene() {
         askName("Une nouvelle scène", "niveau 1", "", "Créer", s => {
             if (!isFileName(s)) { return; }
-            let file = "scenes/${s}.json";
+            let file = "scenes/${s}.scene";
             if (fileExists(folder + file)) { note("« ${file} » existe déjà", true); return; }
             insert(blank(file));
             save();

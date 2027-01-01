@@ -1,7 +1,9 @@
 // Ce que l'éditeur sait des composants d'un jeu, dont il n'a pas les classes : leurs noms, leurs champs et leurs commentaires par les sources (guide.gp), et
 // ce que contient un composant neuf par le jeu lui-même, une fois construit.
+import blocks;
 import editor.guide;
 import platform.input;
+import platform.system;
 import runtime.kinds;
 import scene;
 
@@ -16,13 +18,15 @@ class Known {
         g.readEngine();
         for (let f in filesOf(folder)) { if (f.endsWith(".gp")) { g.read(f, readFile(folder + f) ?? ""); } }
         guide = g;
-        try { parts = parseJson(readFile(folder + ".engine/parts.json") ?? "{}").fields(); } catch (e: JsonError) { parts = []; }
+        parts = [];
+        try { for (let b in parseBlocks(readFile(folder + PARTS_FILE) ?? "").blocks) { parts[b.kind] = b.data(); } } catch (e: BlocksError) { }
     }
 
     // Apprend à ce monde à lire les composants du jeu qui est dans ce dossier.
     method prepare(w: World, folder: string) {
         w.folder = folder;
         w.foreign = (kind, data) => strange(kind, data);
+        w.foreignFresh = kind => parts[kind];
     }
 
     private method(Component) strange(kind: string, data: Json) {

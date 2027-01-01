@@ -1,0 +1,409 @@
+scene 1
+
+sky {
+    sunHeight = 7
+    sunTurn = 215
+    ambient = 0.55
+    halo = 0.6
+    exposure = 1.1
+}
+
+entity 1 "Pré" {
+    position = 0, -0.5, 0
+    scale = 60, 1, 60
+
+    Shape {
+        color = #62844A
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 2 "Comptoir" {
+    position = 0, 0.5, 0
+    scale = 5.4, 1, 0.5
+
+    Shape {
+        color = #96663E
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 3 "Tablette" {
+    position = 0, 1.03, 0
+    scale = 5.7, 0.06, 0.75
+
+    Shape {
+        color = #C49664
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 4 "Étagère" {
+    position = 0, 0.95, -5
+    scale = 2.3, 0.1, 0.8
+
+    Shape {
+        color = #C49664
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 5 "Pied" {
+    position = -1, 0.45, -5
+    scale = 0.12, 0.9, 0.6
+
+    Shape {
+        color = #96663E
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 6 "Pied" {
+    position = 1, 0.45, -5
+    scale = 0.12, 0.9, 0.6
+
+    Shape {
+        color = #96663E
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 7 "Fond" {
+    position = 0, 1.7, -7
+    scale = 6, 3.4, 0.12
+
+    Shape {
+        color = #2C3E6E
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 8 "Côté" {
+    position = -3, 1.1, -3.5
+    scale = 0.1, 2.2, 6.9
+
+    Shape {
+        color = #344A82
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 9 "Poteau" {
+    position = -3, 1.6, 0
+    scale = 0.14, 3.2, 0.14
+
+    Shape {
+        color = #96663E
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 10 "Côté" {
+    position = 3, 1.1, -3.5
+    scale = 0.1, 2.2, 6.9
+
+    Shape {
+        color = #344A82
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 11 "Poteau" {
+    position = 3, 1.6, 0
+    scale = 0.14, 3.2, 0.14
+
+    Shape {
+        color = #96663E
+        rough = 0.8
+    }
+    Solid { }
+}
+
+entity 12 "Toit" {
+    position = 0, 3.35, -3.4
+    rotation = -3, 0, 0
+
+    entity 13 "Bande" {
+        position = -2.8, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #CE342E
+            rough = 0.9
+        }
+    }
+
+    entity 14 "Bande" {
+        position = -2.0999999999999996, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #EEE8DC
+            rough = 0.9
+        }
+    }
+
+    entity 15 "Bande" {
+        position = -1.4, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #CE342E
+            rough = 0.9
+        }
+    }
+
+    entity 16 "Bande" {
+        position = -0.7, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #EEE8DC
+            rough = 0.9
+        }
+    }
+
+    entity 17 "Bande" {
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #CE342E
+            rough = 0.9
+        }
+    }
+
+    entity 18 "Bande" {
+        position = 0.7, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #EEE8DC
+            rough = 0.9
+        }
+    }
+
+    entity 19 "Bande" {
+        position = 1.4, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #CE342E
+            rough = 0.9
+        }
+    }
+
+    entity 20 "Bande" {
+        position = 2.0999999999999996, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #EEE8DC
+            rough = 0.9
+        }
+    }
+
+    entity 21 "Bande" {
+        position = 2.8, 0, 0
+        scale = 0.7, 0.06, 7.6
+
+        Shape {
+            color = #CE342E
+            rough = 0.9
+        }
+    }
+}
+
+entity 22 "Ampoule" {
+    position = -2.7, 3.02, 0.1
+    scale = 0.12, 0.12, 0.12
+
+    Shape {
+        form = Ball
+        color = #FFD678
+        matter = Light
+        power = 4
+    }
+}
+
+entity 23 "Ampoule" {
+    position = -1.8, 3.02, 0.1
+    scale = 0.12, 0.12, 0.12
+
+    Shape {
+        form = Ball
+        color = #FF966E
+        matter = Light
+        power = 4
+    }
+}
+
+entity 24 "Ampoule" {
+    position = -0.9, 3.02, 0.1
+    scale = 0.12, 0.12, 0.12
+
+    Shape {
+        form = Ball
+        color = #8CDCFF
+        matter = Light
+        power = 4
+    }
+}
+
+entity 25 "Ampoule" {
+    position = 0, 3.02, 0.1
+    scale = 0.12, 0.12, 0.12
+
+    Shape {
+        form = Ball
+        color = #FFD678
+        matter = Light
+        power = 4
+    }
+}
+
+entity 26 "Ampoule" {
+    position = 0.9, 3.02, 0.1
+    scale = 0.12, 0.12, 0.12
+
+    Shape {
+        form = Ball
+        color = #FF966E
+        matter = Light
+        power = 4
+    }
+}
+
+entity 27 "Ampoule" {
+    position = 1.8, 3.02, 0.1
+    scale = 0.12, 0.12, 0.12
+
+    Shape {
+        form = Ball
+        color = #8CDCFF
+        matter = Light
+        power = 4
+    }
+}
+
+entity 28 "Ampoule" {
+    position = 2.7, 3.02, 0.1
+    scale = 0.12, 0.12, 0.12
+
+    Shape {
+        form = Ball
+        color = #FFD678
+        matter = Light
+        power = 4
+    }
+}
+
+entity 29 "Lumière du stand" {
+    position = 0, 2.2, -1.6
+
+    Lamp {
+        color = #FFDCAF
+        power = 6
+    }
+}
+
+copy 32 "objets/boite.prefab" {
+    name = "Boîte"
+    position = -0.54, 1.21, -5
+}
+
+copy 33 "objets/boite.prefab" {
+    name = "Boîte"
+    position = -0.18, 1.21, -5
+
+    change "Shape" { color = #ECE8E0 }
+}
+
+copy 34 "objets/boite.prefab" {
+    name = "Boîte"
+    position = 0.18, 1.21, -5
+}
+
+copy 35 "objets/boite.prefab" {
+    name = "Boîte"
+    position = 0.54, 1.21, -5
+
+    change "Shape" { color = #ECE8E0 }
+}
+
+copy 36 "objets/boite.prefab" {
+    name = "Boîte"
+    position = -0.36, 1.63, -5
+
+    change "Shape" { color = #ECE8E0 }
+}
+
+copy 37 "objets/boite.prefab" {
+    name = "Boîte"
+    position = 0, 1.63, -5
+}
+
+copy 38 "objets/boite.prefab" {
+    name = "Boîte"
+    position = 0.36, 1.63, -5
+
+    change "Shape" { color = #ECE8E0 }
+}
+
+copy 39 "objets/boite.prefab" {
+    name = "Boîte"
+    position = -0.18, 2.05, -5
+}
+
+copy 40 "objets/boite.prefab" {
+    name = "Boîte"
+    position = 0.18, 2.05, -5
+
+    change "Shape" { color = #ECE8E0 }
+}
+
+copy 41 "objets/boite.prefab" {
+    name = "Boîte"
+    position = 0, 2.4699999999999998, -5
+
+    change "Shape" { color = #ECE8E0 }
+}
+
+entity 42 "Par terre" {
+    position = 0, 0.3, -5
+    scale = 20, 0.6, 16
+
+    Zone { }
+    Ground { }
+}
+
+entity 43 "Orgue" {
+    position = 5, 1.5, -3
+
+    Speaker {
+        file = "sons/orgue.ogg"
+        volume = 0.45
+        reach = 25
+    }
+}
+
+entity 44 "Joueur" {
+    position = 0, 0.9, 1.4
+
+    Walker { }
+    Eye { height = 0.7 }
+    Thrower { }
+}
+
+entity 45 "Score" {
+    Score { }
+}

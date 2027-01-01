@@ -4,7 +4,7 @@
 //
 //     method main() {
 //         let g = Game("Mon jeu", 1280, 720, false);
-//         g.world.load("scenes/depart.json");
+//         g.world.load("scenes/depart.scene");
 //         g.run();
 //     }
 import audio;

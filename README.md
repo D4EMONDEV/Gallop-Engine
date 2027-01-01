@@ -145,10 +145,48 @@ C'est tout : l'éditeur trouve la classe, montre `speed` parmi les réglages, av
 | `Speaker` | un son que l'on entend de là : une rivière, une radio, la musique |
 | `Walker` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
 
-Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().copyOf("objets/piece.json", place)` pose un exemplaire d'un modèle,
-`world().open("scenes/niveau 2.json")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
+Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().copyOf("objets/piece.prefab", place)` pose un exemplaire d'un modèle,
+`world().open("scenes/niveau 2.scene")` passe à une autre scène, et `say("...")` écrit au journal. `start()` vient une fois, avant la première image ; `update(seconds)` à chaque pas ; `paint(hud)` écrit par-dessus la 3D. `after(2, () => { ... })` fait quelque chose dans deux secondes, si l'objet est encore là. [Un exemple](samples/premiere-salle/pieces.gp) montre des pièces à ramasser et un score, [l'autre](samples/chamboule-tout/stand.gp) tout ce qui suit.
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
+
+### Les scènes
+
+Une scène est un fichier `.scene`, un modèle un `.prefab`. Ce n'est pas du JSON, mais une écriture à nous, courte, qui se relit, se corrige à la main et se compare dans git :
+
+```
+scene 1
+
+sky {
+    sunHeight = 7
+    ambient = 0.55
+}
+
+entity 2 "Comptoir" {
+    position = 0, 0.5, 0
+    scale = 5.4, 1, 0.5
+
+    Shape {
+        color = #96663E
+        rough = 0.8
+    }
+    Solid { }
+}
+
+copy 33 "objets/boite.prefab" {
+    name = "Boîte"
+    position = -0.18, 1.21, -5
+
+    change "Shape" { color = #ECE8E0 }
+}
+```
+
+- **Seul ce que vous avez réglé est écrit.** Le reste suit la classe du composant : si vous y changez une valeur de départ, tous les objets qui ne l'ont pas réglée à part la suivent.
+- **Un exemplaire d'un modèle** (`copy`) ne dit que ce qu'il a de différent : `change` pour un composant du modèle, `piece` pour un objet qu'il porte.
+- **Une faute se dit**, avec sa ligne : « ligne 12, Shape : « tiles » devrait être un double ».
+- Une `//` commence un commentaire, que l'éditeur ne garde pas quand il enregistre.
+
+Le paquet `blocks` lit et écrit ces fichiers. Un jeu peut s'en servir pour la partie du joueur : `gallop add blocks`, puis `writeFile("partie.blocks", toBlocks(partie))`.
 
 ### Ce qui tombe
 
@@ -184,7 +222,7 @@ Un jeu demande une commande, et non une touche : `input().isDown("Sauter")` tant
 
 ![La fenêtre « Commandes du jeu » : chaque commande, et les touches, boutons et manches qui la donnent](docs/images/commandes.png)
 
-« Projet, Commandes du jeu... » les montre et les change : on clique sur +, puis on appuie sur ce que l'on veut. Elles se gardent dans `commandes.json`. Avancer, reculer, sauter, courir et regarder y sont déjà, et `Walker` s'en sert ; le
+« Projet, Commandes du jeu... » les montre et les change : on clique sur +, puis on appuie sur ce que l'on veut. Elles se gardent dans `commandes.blocks`. Avancer, reculer, sauter, courir et regarder y sont déjà, et `Walker` s'en sert ; le
 jeu ajoute les siennes, comme « Lancer ». Une commande qui n'existe pas arrête le jeu, en disant lesquelles existent.
 
 `input().strength("Avancer")` dit de combien, de 0 à 1 : un manche à moitié poussé fait marcher deux fois moins vite. Les touches se retiennent par leur place : ce qui est « W » sur un clavier américain est « Z » sur un clavier français, au
@@ -208,7 +246,7 @@ Il lit les `.wav` et les `.ogg`. Le lecteur de `.ogg` est écrit en Gallop, comm
 
 Tout se fait pareil, sans rien installer de plus : `SDL3.dll`, dont le moteur se sert, est ici, et chaque nouveau jeu en reçoit une copie.
 
-Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images, ses modèles, ses sons et `commandes.json`, dans le même dossier. Le jeu d'exemple y dessine exactement la même
+Un jeu peut aussi se faire pour Windows depuis Linux : `gallop build --windows main.gp`. Il faut alors donner avec lui `SDL3.dll`, ses scènes, ses images, ses modèles, ses sons et `commandes.blocks`, dans le même dossier. Le jeu d'exemple y dessine exactement la même
 image. Essayé le 1er janvier 2027 sur un vrai Windows 11, avec une GeForce RTX 5070 Ti : tous les essais passent, et le chamboule-tout demande moins d'une milliseconde par image.
 
 ## La lumière
@@ -290,7 +328,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 206 essais, en deux minutes et vingt secondes : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 209 essais, en deux minutes et vingt secondes : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

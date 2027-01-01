@@ -2,4 +2,4 @@
 import engine.runtime;
 import components;
 
-method(int) main(args: string[]) { return runGame("Première salle", "scenes/salle.json", args, w => know(w)); }
+method(int) main(args: string[]) { return runGame("Première salle", "scenes/salle.scene", args, w => know(w)); }
