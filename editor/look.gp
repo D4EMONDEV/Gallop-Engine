@@ -38,7 +38,8 @@ enum Face {
 enum Sign {
     Cube, Sun, Sky, Lamp, Spot, Camera, Player, Folder, File, Scene, Eye, Search, Plus, Close, Arrow, Move, Turn, Size, Globe, Magnet, Grid, Play, Pause, Stop,
     Code, Picture, Check, Down, Right, Fine, Warning, Wrong, Dots, Shape, Solid, Broom, Axes, Sound, Model, Undo, Redo, Empty,
-    Ball, Tube, Cone, Plane, Template, List, Up, Letters, Next, Into, Out, Fall, Zone, Pad, Wheel, Steer, Tap, Clock, Gauge, Hash, Board, Screen, Flame
+    Ball, Tube, Cone, Plane, Template, List, Up, Letters, Next, Into, Out, Fall, Zone, Pad, Wheel, Steer, Tap, Clock, Gauge, Hash, Board, Screen, Flame,
+    Tick, Slide, Choice, Field
 
     method(string) path() {
         return match (this) {
@@ -103,6 +104,10 @@ enum Sign {
             Hash => "M9.5 4 L7.5 20 M16.5 4 L14.5 20 M4.5 9 L20 9 M4 15 L19.5 15";
             Board => "M4 5 L20 5 L20 19 L4 19 Z M4 9 L20 9";
             Screen => "M3 4 L21 4 L21 16 L3 16 Z M8 20 L16 20 M12 16 L12 20";
+            Tick => "M4 4 L20 4 L20 20 L4 20 Z M8 12.2 L11 15.2 L16.2 9";
+            Slide => "M3 12 L9 12 M15 12 L21 12 O12 12 3";
+            Choice => "M3 7 L21 7 L21 17 L3 17 Z M13.5 10.8 L16 13.4 L18.5 10.8";
+            Field => "M3 7 L21 7 L21 17 L3 17 Z M7 9.5 L7 14.5";
             Flame => "M12 3 L15.5 8 L18 12 L18 15.5 L15.6 19 L12 20.5 L8.4 19 L6 15.5 L6.4 12 L8.6 9.4 L9.6 12 L11.6 8 Z M12 14 L13.8 16.4 L12 20.5 L10.2 16.4 Z";
             Pad => "M7 7 L17 7 L21 16 L18 18 L15 14 L9 14 L6 18 L3 16 Z M8 9 L8 12 M6.5 10.5 L9.5 10.5 M15.5 10.5 L16.5 10.5";
             Zone => "M4 9 L4 4 L9 4 M15 4 L20 4 L20 9 M20 15 L20 20 L15 20 M9 20 L4 20 L4 15 M12 11.5 L12 12.5";

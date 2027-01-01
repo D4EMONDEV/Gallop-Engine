@@ -160,6 +160,7 @@ C'est tout : « Nouveau script... », dans le panneau d'un objet, écrit ce fich
 | `CharacterController` | marcher, courir, sauter, regarder autour de soi, monter un escalier, pousser une caisse |
 | `Label`, `Counter`, `Timer` | à l'écran : un texte, un score, un chronomètre |
 | `Button`, `Menu`, `Panel` | à l'écran : un bouton, un menu qui met le jeu en pause, un panneau qui range ce qu'il porte |
+| `CheckBox`, `Slider`, `Dropdown`, `TextField` | à l'écran : une case, un curseur, une liste de choix, un champ à écrire, dont le choix du joueur est gardé |
 | `Picture`, `ProgressBar`, `Widget` | à l'écran : une image, une barre de vie, un groupe |
 
 Un composant connaît son objet par `entity()`, le monde par `world()` : `world().every<Coin>()` rend toutes les pièces, `world().find("Porte")` un objet par son nom, `world().instantiate("objets/piece.prefab", place)` pose un exemplaire d'un modèle,
@@ -206,21 +207,38 @@ De n'importe où, `world().scene().get<Rules>()` le retrouve. Dans une scène po
 
 ### Un écran d'options
 
-Le jeu commence avec les réglages du projet, et peut en changer en jouant. L'image suivante les suit :
+« + », « Élément d'écran... », « Écran d'options » en pose un tout prêt : le volume, le plein écran, le lissage des bords, les ombres et le nombre d'images par seconde. Il marche sans une ligne de code. S'il y a déjà un menu, comme celui de pause, un bouton « Options » s'y ajoute
+pour l'ouvrir.
+
+![Les options de l'exemple « conduite », en plein jeu, avec la liste des ombres ouverte](docs/images/options.png)
+
+On en retire, on en change l'ordre, et l'on y ajoute les siennes. Il y a quatre éléments : une case, un curseur, une liste de choix et un champ à écrire. À la souris, au clavier ou à la manette, sauf le champ, qui demande un clavier.
+
+- **« Règle »** : il change le jeu lui-même, aussitôt. Il part de ce que disent les réglages du projet.
+- **« Gardé sous »** : un choix propre au jeu, sous le nom que l'on veut, comme une difficulté ou le nom d'un pilote.
+- **« S'il change »** : un signal, à brancher sur une méthode. Il part à chaque changement, et au début du jeu si le joueur avait déjà choisi. Dans `samples/conduite`, le curseur « Recul de la caméra » appelle ainsi `moveBack(meters: double)`.
+
+**Le joueur retrouve ses choix la fois d'après**, même dans une nouvelle version du jeu : ils sont avec ses parties. Ce qu'il n'a pas touché continue de suivre le projet.
+
+Un choix se relit de n'importe quelle scène, et un réglage se change aussi par le code :
 
 ```gallop
 import engine;
 
-class Options extends Component {
-    method light() {
-        world().graphics.antialiasing = Antialiasing.FXAA;
-        world().graphics.shadows = ShadowQuality.Low;
-        world().graphics.maxFps = 60;
+class Race extends Component {
+    override method start() {
+        let level = world().options().load<int>("difficulté") ?? 1;     // une liste garde le rang de la ligne : la première est 0
+        let pilot = world().options().load<string>("pilote") ?? "Sans nom";
+        say("${pilot}, niveau ${level}");
     }
-    method fill(isFull: bool) { world().window.isFullscreen = isFull; }
-    method loud(volume: double) { world().volume = volume; }
+    method light() {
+        world().graphics.shadows = ShadowQuality.Low;                   // dès l'image suivante
+        world().keepSetting(GameSetting.Shadows);                       // et les prochaines fois
+    }
 }
 ```
+
+Une liste garde un rang : une ligne ajoutée plus tard se met donc à la fin. Dans l'éditeur, « Plein écran » se coche et se garde, mais ne se voit que dans la fenêtre du jeu. « Effacer les parties d'essai » oublie aussi les options que l'on a essayées.
 
 ### Relier les objets
 
@@ -397,7 +415,7 @@ La carte graphique calcule seule où est chacune, à partir de sa naissance : 10
 
 ### Les écrans
 
-« + », « Élément d'écran... » pose un texte, un bouton, un compteur, un chronomètre, une barre, une image, un panneau, ou un menu de pause tout fait. Dès qu'on en choisit un, la scène laisse la place à **ce que verra le joueur** : on y
+« + », « Élément d'écran... » pose un texte, un bouton, un compteur, un chronomètre, une barre, une image, un panneau, une case, un curseur, une liste ou un champ à écrire ; et, tout faits, un menu de pause et un [écran d'options](#un-écran-doptions). Dès qu'on en choisit un, la scène laisse la place à **ce que verra le joueur** : on y
 déplace et on y agrandit les éléments à la souris. Un clic à côté revient à la scène.
 
 ![Le menu de pause de l'exemple « conduite », posé par-dessus ce que voit le joueur](docs/images/ecrans.png)
@@ -427,8 +445,6 @@ class Crosshair extends Widget {
     }
 }
 ```
-
-Il n'y a pas encore de case à cocher, de curseur, ni de champ où le joueur écrirait.
 
 ### Garder la partie du joueur
 
@@ -585,7 +601,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | | |
 |---|---|
 | `core.gp` | vecteurs, angles, places, caméra |
-| `platform/` | la fenêtre, le clavier, la souris, les manettes et le son, par SDL3 ; les commandes d'un jeu (`controls.gp`) ; un autre programme à qui parler (`partner.gp`), et de la mémoire à partager avec lui (`shared.gp`) ; ce qui change d'un système à l'autre (`system.gp`), et où un jeu livré trouve ses fichiers (`shipped.gp`) |
+| `platform/` | la fenêtre, le clavier, la souris, les manettes et le son, par SDL3 ; les commandes d'un jeu (`controls.gp`) ; une ligne que l'on écrit (`line.gp`), et ce que l'on copie (`clipboard.gp`) ; un autre programme à qui parler (`partner.gp`), et de la mémoire à partager avec lui (`shared.gp`) ; ce qui change d'un système à l'autre (`system.gp`), et où un jeu livré trouve ses fichiers (`shipped.gp`) |
 | `animation/` | les os et les mouvements d'un personnage |
 | `asset/` | les images et les modèles : `.glb`, `.gltf`, `.obj`, et les formes simples ; les sons, `.wav` et `.ogg` (`vorbis.gp`) ; les scènes en binaire d'un jeu livré (`packed.gp`) |
 | `render/` | ce qu'une image doit montrer (`frame.gp`), et le dessin à plat (`front.gp`) |
@@ -599,9 +615,9 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `vehicle.gp` | les roues et la conduite ; le calcul des suspensions et des pneus est dans `physics/wheel.gp` |
 | `audio.gp` | ce que l'on entend, de quel côté, de combien et à quelle hauteur |
 | `particles.gp` | le feu, la fumée, les étincelles : quand et d'où elles partent ; leur dessin est dans `shaders/specks.vert` |
-| `widgets.gp`, `widgets/` | les écrans d'un jeu : textes, boutons, menus, compteurs ; leur place, et ce que leur font la souris, le clavier et la manette (`desk.gp`) |
+| `widgets.gp`, `widgets/` | les écrans d'un jeu : textes, boutons, menus, compteurs ; ceux d'un écran d'options (`options.gp`) ; leur place, et ce que leur font la souris, le clavier et la manette (`desk.gp`) |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
-| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), les particules toutes prêtes (`effects.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`) et les réglages du projet (`options.gp`), le jeu que l'on donne (`export.gp`, sa fenêtre `shipping.gp`, son icône et son nom `stamp.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
+| `editor/` | l'éditeur : un fichier par panneau (`things`, `inspector`, `files`, `journal`, `faults`, `meter`), leur rangement (`docks.gp`), ce que contient un onglet (`doc.gp`), les menus (`bar.gp`), les particules et les écrans tout prêts (`effects.gp`, `screens.gp`), la recherche (`search.gp`), les images des fichiers (`pictures.gp`), les commandes (`controls.gp`) et les réglages du projet (`options.gp`), le jeu que l'on donne (`export.gp`, sa fenêtre `shipping.gp`, son icône et son nom `stamp.gp`), l'écoute d'un son (`hearing.gp`), la vue 3D et ses poignées (`stage.gp`), l'écran du joueur (`overlay.gp`), le jeu que l'on essaie (`play.gp`), l'éditeur de code (`code/` : le texte, ses couleurs, ce que l'on y tape, la page, et le dialogue avec `gallop lsp`), son aspect (`look.gp`), et la création d'un jeu |
 | `main.gp` | l'écran d'accueil |
 | `benchmarks/` | de quoi mesurer sa vitesse, et refaire les images de l'éditeur que montre cette page (`photos.gp`) |
 | `SDL3.dll` | SDL 3.4.16 pour Windows, faite depuis ses sources ; sa licence, zlib, permet de la donner avec un jeu |
@@ -610,7 +626,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), et les archives du paquet [`zip`](https://gallop-packages.darklash.fr/zip), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 331 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 353 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

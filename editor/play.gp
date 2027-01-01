@@ -21,7 +21,9 @@ class Play {
     var images: int = 0;                    // combien il en a donné
     var isMuted: bool = false;              // il joue sans un bruit
     var freesMouse: bool = false;           // il a de quoi cliquer : la souris est au joueur,
-    var isOnButton: bool = false;           // et elle est sur un bouton
+    var pointer: Pointer = Pointer.Arrow;   // et voici ce qu'elle montre
+    var isTyping: bool = false;             // il écrit dans un champ
+    var copied: string? = null;             // ce qu'il vient d'y copier
     var keepsEscape: bool = false;          // Échap ouvre ou ferme un de ses menus
     var isOver: bool = false;               // il demande à se fermer
     var aimed: ((Entity?) => void)? = null; // qui attend de savoir ce qui est sous la souris
@@ -127,7 +129,9 @@ class Play {
         played = r.played;
         drawn = r.drawn;
         freesMouse = r.freesMouse;
-        isOnButton = r.isOnButton;
+        pointer = r.pointer;
+        isTyping = r.isTyping;
+        copied = r.copied ?? copied;
         keepsEscape = r.keepsEscape;
         isOver = r.isOver;
         if (isMemoryNew) { memory!.forget(); isMemoryNew = false; }

@@ -2,6 +2,7 @@
 import asset.sound;
 import links;
 import maths.space;
+import platform.input;
 import scene;
 import tests.robot;
 import widgets;
@@ -85,13 +86,23 @@ test "un ballon dans le but compte, et l'écran de fin s'ouvre quand le temps es
         let a = r.ed.stage.place;
         let s = min(a.width / 1280, a.height / 720);
         r.go(a.x + a.width / 2, a.y + a.height / 2 + 30 * s);
-        check(r.until(() => r.ed.play!.isOnButton));
+        check(r.until(() => r.ed.play!.pointer == Pointer.Hand));
         r.press(1, 1);
         r.follow(2);
         r.release(1);
         check(r.until(() => !r.ed.play!.freesMouse) && r.ed.isRunning());
         r.ed.choose(r.named("Record"), false);
         check(r.until(() => r.ed.chosen()[0].get<Counter>()!.value == 1));
+    });
+}
+
+test "le joueur règle la caméra de l'exemple dans ses options, et la retrouve ainsi" {
+    sample("conduite", r => {
+        createFolder(r.folder + "/.engine/saves/options");
+        writeFile(r.folder + "/.engine/saves/options/caméra.blocks", "value = 12\n");
+        r.ed.choose(r.named("Caméra"), false);
+        let distance = () => r.ed.world.dataOf(r.ed.chosen()[0].all().last())["distance"].toDouble() ?? 0;
+        check(r.launch() && r.until(() => distance() == 12) && r.journal() == "");
     });
 }
 

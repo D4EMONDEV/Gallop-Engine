@@ -1,6 +1,7 @@
 // Les écrans d'un jeu, posés et réglés dans l'éditeur, puis joués.
 import editor.overlay;
 import maths.space;
+import platform.input;
 import scene;
 import tests.robot;
 import widgets;
@@ -97,7 +98,7 @@ test "le menu de pause marche dans le jeu, et la souris se libère pour cliquer"
         let middle = (y: double) => a.y + a.height / 2 + y * s;
         r.go(a.x + a.width / 2, middle(-36));
         r.follow(3);
-        check(p.isOnButton);
+        check(p.pointer == Pointer.Hand);
         r.press(1, 1);
         r.follow(2);
         r.release(1);

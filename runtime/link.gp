@@ -65,7 +65,9 @@ struct Answer {
     states: State[] = [];
     aimed: int? = null;
     freesMouse: bool = false;               // la souris est au joueur, pour cliquer,
-    isOnButton: bool = false;               // et elle est sur un bouton
+    pointer: Pointer = Pointer.Arrow;       // et voici ce qu'elle montre
+    isTyping: bool = false;                 // il écrit dans un champ
+    copied: string? = null;                 // ce qu'il vient d'y copier
     keepsEscape: bool = false;              // Échap sert au jeu
     isOver: bool = false;                   // il demande à se fermer
 }

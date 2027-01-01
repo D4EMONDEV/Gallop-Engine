@@ -2,11 +2,18 @@
 import core;
 import native;
 import native.sdl;
+import platform.clipboard;
 import platform.input;
 import platform.system;
 
+// Celui de l'ordinateur, que tous ses programmes partagent.
+private class SystemClipboard extends Clipboard {
+    override method(string) read() { return SDL_GetClipboardText() ?? ""; }
+    override method write(text: string) { SDL_SetClipboardText(text); }
+}
+
 class Screen {
-    let input: Input = Input { };
+    let input: Input = Input { clipboard: SystemClipboard { } };
     var isOpen: bool = true;
     var dropped: string[] = [];             // les fichiers que l'on vient d'y déposer
     private let window: int;                // celle de SDL
@@ -99,8 +106,8 @@ class Screen {
     }
 
     // Le texte copié, et comment en copier un.
-    method(string) copied() { return SDL_GetClipboardText() ?? ""; }
-    method copy(text: string) { SDL_SetClipboardText(text); }
+    method(string) copied() { return input.clipboard.read(); }
+    method copy(text: string) { input.clipboard.write(text); }
 
     // Sa largeur et sa hauteur, en vrais pixels.
     method(int[2]) size() {

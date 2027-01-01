@@ -15,7 +15,7 @@ private class Paper {
     let texts: string[] = [];
     method(Hud) hud(scale: double, fromX: double, fromY: double) {
         return Hud { width: 1280, height: 720, scale: scale, fromX: fromX, fromY: fromY, write: (x, y, text, size, color, font) => { texts.push(text); }, measure: (text, size, font) => text.length * size / 2, tall: (size, font) => size,
-            fill: (x, y, w, h, radius, color) => { }, edge: (x, y, w, h, radius, thickness, color) => { }, paste: (file, x, y, w, h, color) => { },
+            fill: (x, y, w, h, radius, color) => { }, edge: (x, y, w, h, radius, thickness, color) => { }, stroke: (x, y, a, b, thickness, color) => { }, paste: (file, x, y, w, h, color) => { },
             sizeOf: file => if (file == "coeur.png") [64.0, 32.0] else null };
     }
 }

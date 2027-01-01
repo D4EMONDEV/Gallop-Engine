@@ -381,8 +381,9 @@ entity 60 "But" {
         Trigger { }
 
         Goal {
-            ball { entity = 28 }
             explosion = "objets/but.prefab"
+
+            ball { entity = 28 }
 
             scored {
                 calls = ["67 Counter.add", "72 Counter.add"]
@@ -454,7 +455,7 @@ entity 80 "Jauge du turbo" {
 entity 73 "Menu de pause" {
     Menu {
         width = 400
-        height = 340
+        height = 410
         layout = Column
         gap = 14
     }
@@ -481,6 +482,18 @@ entity 73 "Menu de pause" {
             height = 56
             text = Recommencer
             action = Restart
+        }
+    }
+
+    entity 95 "Options" {
+        Button {
+            width = 300
+            height = 56
+            text = Options
+
+            clicked {
+                calls = ["87 Menu.open"]
+            }
         }
     }
 
@@ -546,6 +559,97 @@ entity 70 "Fin" {
             height = 56
             text = Quitter
             action = Quit
+        }
+    }
+}
+
+entity 87 "Écran d'options" {
+    Menu {
+        width = 640
+        height = 560
+        color = #12161E
+        layout = Column
+        gap = 14
+        control = ""
+    }
+
+    entity 88 "Titre" {
+        Label {
+            size = 44
+            text = Options
+        }
+    }
+
+    entity 89 "Volume" {
+        Slider {
+            width = 560
+            height = 44
+            text = Volume
+            setting = Volume
+        }
+    }
+
+    entity 96 "Recul de la caméra" {
+        Slider {
+            width = 560
+            height = 44
+            text = "Recul de la caméra"
+            keepAs = "caméra"
+            value = 7
+            minValue = 4
+            maxValue = 14
+            step = 0.5
+            isPercent = false
+            suffix = "m"
+
+            changed {
+                calls = ["49 Follow.moveBack"]
+            }
+        }
+    }
+
+    entity 90 "Plein écran" {
+        CheckBox {
+            width = 560
+            height = 44
+            text = "Plein écran"
+            setting = Fullscreen
+        }
+    }
+
+    entity 91 "Lissage des bords" {
+        Dropdown {
+            width = 560
+            height = 44
+            text = "Lissage des bords"
+            setting = Antialiasing
+        }
+    }
+
+    entity 92 "Ombres" {
+        Dropdown {
+            width = 560
+            height = 44
+            text = Ombres
+            setting = Shadows
+        }
+    }
+
+    entity 93 "Images par seconde" {
+        Dropdown {
+            width = 560
+            height = 44
+            text = "Images par seconde"
+            setting = MaxFps
+        }
+    }
+
+    entity 94 "Retour" {
+        Button {
+            width = 300
+            height = 56
+            text = Retour
+            action = CloseMenu
         }
     }
 }

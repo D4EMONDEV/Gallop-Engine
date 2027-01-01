@@ -171,6 +171,12 @@ Les lignes 10, 13, 14, 19, 20, 27, 28 et 85 touchent à l'écriture du langage :
 | 90 | un programme ne sait pas où il est, et ne peut pas changer de dossier | un jeu livré doit trouver ses fichiers à côté de lui, même lancé d'un raccourci | `SDL_GetBasePath()`, et `chdir` ou `SetCurrentDirectoryW` par `extern` |
 | 91 | `gallop build` ne sait donner à un programme de Windows ni icône, ni nom, ni version | tout programme fait en Gallop a l'icône vide de Windows, et rien dans ses propriétés | `editor/stamp.gp` les ajoute au `.exe` fini, en 200 lignes de Gallop |
 
+### Trouvé en écrivant l'écran d'options
+
+| | | |
+|---|---|---|
+| 92 | un type qui n'existe pas est expliqué par une méthode du même nom | `let x: byte = 3;`, et dans un autre fichier `private method(int) byte(x: double)` : « Je ne connais pas le type « byte ». Pourquoi : ce nom est « private » dans b.gp ». Ce n'est pas un type : enlever `private` n'y changerait rien | ne pas suivre le conseil ; ici, `int[]` |
+
 ## Ce qui marche bien
 
 - **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.

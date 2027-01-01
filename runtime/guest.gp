@@ -36,6 +36,7 @@ class Guest {
         world = w;
         know(w);
         w.use(readProject(PROJECT_FILE));
+        w.recallSettings();
         w.load(scene);
         follower = Follower(w);             // l'éditeur part de la même scène
         w.begin();
@@ -76,7 +77,15 @@ class Guest {
         let end = clock();
         return Answer { number: t.number, width: t.width, height: t.height, played: (middle - start) * 1000, drawn: (end - middle) * 1000,
             news: follower.look(true), states: states(t), aimed: if (let a = t.aim) aimed(a) else null,
-            freesMouse: world.freesMouse(), isOnButton: world.screens?.isOnButton() ?? false, keepsEscape: world.keepsEscape(), isOver: world.isOver };
+            freesMouse: world.freesMouse(), pointer: world.screens?.pointer() ?? Pointer.Arrow, isTyping: world.screens?.isTyping() ?? false, copied: copied(), keepsEscape: world.keepsEscape(), isOver: world.isOver };
+    }
+
+    // Ce que le joueur vient de copier : ce programme n'a pas de fenêtre, et donc pas le presse-papiers de l'ordinateur.
+    private method(string?) copied() {
+        let c = world.input.clipboard;
+        if (!c.hasNew) { return null; }
+        c.hasNew = false;
+        return c.text;
     }
 
     private method draw(t: Ask) {

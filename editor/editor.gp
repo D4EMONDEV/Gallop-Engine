@@ -27,6 +27,7 @@ import editor.options;
 import editor.panels;
 import editor.play;
 import editor.project;
+import editor.screens;
 import editor.search;
 import editor.shipping;
 import editor.stage;
@@ -403,74 +404,14 @@ class Editor {
     // Une voiture prête à rouler, que l'on habille ensuite : son corps, ce que l'on en voit, et quatre roues. Sa taille reste 1 : ses roues tourneraient de travers.
     // Ce qui se pose à l'écran : dans le menu ou le panneau choisi, s'il y en a un.
     method askWidget(x: double, y: double, parent: Entity?) {
-        let names = ["Menu de pause", "Écran d'accueil", "", "Texte", "Bouton", "Compteur", "Chronomètre", "Barre", "Image", "", "Panneau", "Groupe"];
-        ui.menu(x, y, 190, names, -1, i => change("Ajouter « ${names[i]} »", "", () => addWidget(names[i], parent)));
+        let names = screens();
+        ui.menu(x, y, 190, names, -1, i => change("Ajouter « ${names[i]} »", "", () => addWidget(this, names[i], parent)));
     }
 
     // Ce qui brûle, fume, pleut ou explose.
     method askEffect(x: double, y: double, parent: Entity?) {
         let names = effects();
         ui.menu(x, y, 190, names, -1, i => change("Ajouter « ${names[i]} »", "", () => addEffect(this, names[i], parent)));
-    }
-
-    private method addWidget(name: string, parent: Entity?) {
-        // Un score se voit pendant le jeu : il n'entre pas de lui-même dans un menu.
-        let isScore = name is "Compteur" or "Chronomètre" or "Barre";
-        let near = screenHolder();
-        let home = parent ?? (if (isScore && near?.get<Menu>() != null) null else near);
-        // Un menu se pose sur tout l'écran, à moins qu'on ne le demande ailleurs.
-        let put = (name: string, to: Entity?, kind: string) => { let e = added(name, to, vec(1, 1, 1), [kind]); e.position = vec(0, 0, 0); return e; };
-        let button = (menu: Entity, text: string, action: ButtonAction) => {
-            let b = put(text, menu, "Button").get<Button>()!;
-            b.text = text;
-            b.action = action;
-            b.width = 300;
-            b.height = 56;
-            return b;
-        };
-        match (name) {
-            "Menu de pause", "Écran d'accueil" => {
-                let isHome = name == "Écran d'accueil";
-                let menu = put(name, parent, "Menu");
-                let m = menu.get<Menu>()!;
-                m.layout = Layout.Column;
-                m.gap = 14;
-                let title = put("Titre", menu, "Label").get<Label>()!;
-                title.text = if (isHome) this.name else "Pause";
-                title.size = if (isHome) 72 else 44;
-                if (isHome) {
-                    m.isOpen = true;
-                    m.control = "";
-                    m.pausesGame = false;
-                    m.radius = 0;
-                    m.color = rgb(18, 22, 30);
-                    button(menu, "Jouer", ButtonAction.LoadScene).scene = files.find(f => isScene(f) && f != doc.path) ?? "";
-                } else {
-                    m.width = 400;
-                    m.height = 340;
-                    button(menu, "Reprendre", ButtonAction.CloseMenu);
-                    button(menu, "Recommencer", ButtonAction.Restart);
-                }
-                button(menu, "Quitter", ButtonAction.Quit);
-                choose(menu, false);
-            }
-            "Texte" => { put("Texte", home, "Label"); }
-            "Bouton" => { let b = put("Bouton", home, "Button").get<Button>()!; b.width = 240; b.height = 56; }
-            "Compteur" => { let c = put("Score", home, "Counter").get<Counter>()!; c.prefix = "Score : "; if (home == null) { c.anchor = Anchor.TopLeft; c.x = 30; c.y = 24; } }
-            "Chronomètre" => { let t = put("Chronomètre", home, "Timer").get<Timer>()!; t.size = 44; if (home == null) { t.anchor = Anchor.Top; t.y = 20; } }
-            "Barre" => { let b = put("Barre", home, "ProgressBar").get<ProgressBar>()!; if (home == null) { b.anchor = Anchor.BottomLeft; b.x = 30; b.y = -30; } }
-            "Image" => { let p = put("Image", home, "Picture").get<Picture>()!; p.file = files.find(f => isImage(f)) ?? ""; }
-            "Panneau" => { let p = put("Panneau", home, "Panel").get<Panel>()!; p.width = 480; p.height = 320; }
-            else => { put("Groupe", home, "Widget"); }
-        }
-    }
-    // Celui qui recevra un nouvel élément : le panneau choisi, ou celui qui porte ce que l'on a choisi.
-    private method(Entity?) screenHolder() {
-        if (chosen().length == 0) { return null; }
-        let e = chosen().last();
-        let w = e.get<Widget>() ?? return null;
-        if (w is Panel || lookOf(e).sign == Sign.Screen) { return e; }
-        return if (let p = e.parent()) (if (p.get<Widget>() != null) p else null) else null;
     }
 
     private method addCar(parent: Entity?) {

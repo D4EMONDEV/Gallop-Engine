@@ -9,6 +9,7 @@ method know(w: World) {
     w.know<Flash>("Flash");
     w.know<Follow>("Follow");
     w.link<Follow, VehicleController>("car", p => p.car, (p, x) => { p.car = x; });
+    w.act<Follow, double>("moveBack", (p, x) => p.moveBack(x));
     w.know<Goal>("Goal");
     w.linkEntity<Goal>("ball", p => p.ball, (p, x) => { p.ball = x; });
     w.signal<Goal>("scored", p => p.scored);

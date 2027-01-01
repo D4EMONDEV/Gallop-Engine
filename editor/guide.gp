@@ -59,6 +59,7 @@ class Guide {
         read("audio.gp", readFile(inside("../audio.gp"))!, true);
         read("particles.gp", readFile(inside("../particles.gp"))!, true);
         read("widgets.gp", readFile(inside("../widgets.gp"))!, true);
+        read("widgets/options.gp", readFile(inside("../widgets/options.gp"))!, true);
     }
 
     // Retient ce que contient ce fichier du jeu.
@@ -317,8 +318,8 @@ test "un commentaire dit entre quoi un nombre se règle, et ce qu'il mesure" {
 test "le guide connaît les composants du moteur" {
     let g = Guide { };
     g.readEngine();
-    check(g.parts(true).map(k => k.name) == ["AudioSource", "Button", "Camera", "CharacterController", "Collider", "Counter", "Label", "Light", "Menu", "Model", "Panel", "ParticleSystem", "Picture", "ProgressBar", "RigidBody", "Shape", "Timer",
-        "Trigger", "VehicleController", "WheelCollider", "Widget"]);
+    check(g.parts(true).map(k => k.name) == ["AudioSource", "Button", "Camera", "CharacterController", "CheckBox", "Collider", "Counter", "Dropdown", "Label", "Light", "Menu", "Model", "Panel", "ParticleSystem", "Picture", "ProgressBar", "RigidBody", "Shape", "Slider",
+        "TextField", "Timer", "Trigger", "VehicleController", "WheelCollider", "Widget"]);
     check(g.enums["Form"]!.length == 5);
     check(g.kinds["Sky"]!.fields[0].name == "isReal" && g.kinds["Sky"]!.fields.length == 9);
     check(g.field("CharacterController", "jump")!.help.contains("6"));

@@ -6,6 +6,7 @@
 //     world().graphics.antialiasing = Antialiasing.FXAA;
 //     world().window.isFullscreen = true;
 //     world().volume = 0.5;
+//     world().keepSetting(GameSetting.Volume);            // et le joueur le retrouvera la prochaine fois
 import blocks;
 import core;
 
@@ -16,6 +17,9 @@ let PROJECT_FILE = "projet.blocks";
 enum Antialiasing { None, FXAA, MSAA2, MSAA4, MSAA8 }
 
 enum ShadowQuality { None, Low, Medium, High }
+
+// Ceux que l'on montre souvent au joueur : une case, un curseur ou une liste s'en charge sans une ligne de code. Voir widgets/options.gp.
+enum GameSetting { None, Volume, Fullscreen, Vsync, MaxFps, Antialiasing, Shadows, Halo, RenderScale }
 
 struct WindowSettings {
     width: int = 1280;                      // de la fenêtre, à l'ouverture, en pixels
@@ -52,6 +56,18 @@ struct ProjectSettings {
     graphics: GraphicsSettings = GraphicsSettings { };
     physics: PhysicsSettings = PhysicsSettings { };
     audio: AudioSettings = AudioSettings { };
+}
+
+// Ce que le joueur a choisi lui-même ; null : il n'y a pas touché, et le projet en décide. Une nouvelle version du jeu peut donc changer le reste.
+struct PlayerSettings {
+    volume: double? = null;
+    isFullscreen: bool? = null;
+    hasVsync: bool? = null;
+    maxFps: int? = null;
+    antialiasing: Antialiasing? = null;
+    shadows: ShadowQuality? = null;
+    hasHalo: bool? = null;
+    renderScale: double? = null;
 }
 
 // Ceux de ce fichier. Un réglage qu'il ne dit pas, ou un fichier qui manque, garde sa valeur de départ.

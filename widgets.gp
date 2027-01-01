@@ -10,10 +10,13 @@
 //     class Crosshair extends Widget {
 //         override method paint(hud: Hud) { let r = rect(); hud.box(r.x, r.y, r.width, r.height, r.width / 2, Color.White); }
 //     }
+import platform.input;
 import scene;
 import signals;
 import ui;
 import widgets.desk;
+import widgets.drawing;
+import widgets.options;
 
 // Les composants de ce fichier, pour un monde qui doit savoir les lire.
 method knowWidgets(w: World) {
@@ -44,6 +47,23 @@ method knowWidgets(w: World) {
     w.know<Button>("Button");
     seen<Button>(w);
     w.signal<Button>("clicked", b => b.clicked);
+    w.know<CheckBox>("CheckBox");
+    seen<CheckBox>(w);
+    w.signal<CheckBox>("changed", b => b.changed);
+    w.act<CheckBox, bool>("set", (b, value) => b.set(value));
+    w.know<Slider>("Slider");
+    seen<Slider>(w);
+    w.signal<Slider>("changed", s => s.changed);
+    w.act<Slider, double>("set", (s, value) => s.set(value));
+    w.know<Dropdown>("Dropdown");
+    seen<Dropdown>(w);
+    w.signal<Dropdown>("changed", d => d.changed);
+    w.act<Dropdown, int>("set", (d, value) => d.set(value));
+    w.know<TextField>("TextField");
+    seen<TextField>(w);
+    w.signal<TextField>("changed", f => f.changed);
+    w.signal<TextField>("submitted", f => f.submitted);
+    w.act<TextField, string>("write", (f, text) => f.write(text));
     w.know<Menu>("Menu");
     seen<Menu>(w);
     w.act<Menu>("open", m => m.open());
@@ -194,7 +214,7 @@ class Counter extends TextWidget {
     method add(points: int) { value += points; }
     method set(value: double) { this.value = value; }
     method reset() { value = myFirst; }
-    override method(string) words() { return prefix + number(value, decimals) + suffix; }
+    override method(string) words() { return prefix + decimal(value, decimals) + suffix; }
 }
 
 // Un chronomètre : il descend jusqu'à zéro, ou il monte. Il s'arrête avec le jeu quand un menu le met en pause.
@@ -231,17 +251,6 @@ class Timer extends TextWidget {
         let text = if (whole >= 3600) "${whole / 3600}:${two(whole / 60 % 60)}:${two(whole % 60)}" else "${whole / 60}:${two(whole % 60)}";
         return if (hasTenths) "${text},${all % 10}" else text;
     }
-}
-
-// « 3,50 » : ce nombre, avec tant de chiffres après la virgule.
-private method(string) number(x: double, decimals: int) {
-    let count = max(0, min(decimals, 6));
-    var ten = 1;
-    for (let i in 1..count) { ten *= 10; }
-    let all = round(abs(x) * ten);
-    var rest = "${all % ten}";
-    while (rest.length < count) { rest = "0" + rest; }
-    return (if (x < 0 && all > 0) "-" else "") + "${all / ten}" + (if (count > 0) "," + rest else "");
 }
 
 // --- Des images et des barres ---
@@ -310,41 +319,59 @@ class Menu extends Panel {
     method(bool) canLeave() { return !wasOpen; }
 }
 
-// --- Des boutons ---
+// --- Ce que l'on choisit ---
+
+// Ce que le joueur choisit, à la souris, au clavier ou à la manette : un bouton, ou ce qui se règle dans un écran d'options (widgets/options.gp).
+abstract class Selectable extends Widget {
+    var isEnabled: bool = true;             // sinon, il est gris, et ne fait rien
+    private var amLit: bool = false;        // la souris est dessus, ou c'est lui que l'on choisirait,
+    private var amDown: bool = false;       // et on l'enfonce
+    private var amMarked: bool = false;     // on le choisit au clavier ou à la manette
+
+    // Cette couleur de fond, puis celle d'un texte, telles qu'elles sont en ce moment.
+    method(Color) shaded(c: Color) { return if (!isEnabled) rgb(90, 96, 106, c.alpha()) else if (amDown) toward(c, Color.Black, 0.2) else if (amLit) toward(c, Color.White, 0.16) else c; }
+    method(Color) inked(c: Color) { return if (isEnabled) c else faded(c, 110); }
+    // Le trait qui l'entoure quand on le choisit sans la souris.
+    method surround(hud: Hud, r: Rect, radius: double) { if (amMarked) { hud.frame(r.x - 4, r.y - 4, r.width + 8, r.height + 8, radius + 4, 2.5, Color.White); } }
+
+    // --- Pour Desk ---
+
+    method light(isLit: bool, isDown: bool, isMarked: bool) { amLit = isLit; amDown = isDown; amMarked = isMarked; }
+    // Ce que montre la souris quand elle est dessus.
+    method(Pointer) pointer() { return Pointer.Hand; }
+    // On l'a choisi.
+    method pick() { }
+    // La souris l'enfonce ici, ou l'y tient encore ; le garde-t-elle si elle en sort ?
+    method grab(x: double, y: double, isFirst: bool) { }
+    method(bool) keepsMouse() { return false; }
+    // Vers la gauche, -1, ou la droite, 1 : vrai s'il s'en sert. Sinon, on passe à son voisin.
+    method(bool) nudge(way: int) { return false; }
+    // Garde-t-il pour lui tout ce que fait le joueur, comme une liste ouverte ? `capture` le lui donne alors, et rend vrai s'il s'en est servi.
+    method(bool) isCapturing() { return false; }
+    method(bool) isWriting() { return false; }
+    method(bool) isField() { return false; }
+    method(bool) capture(input: Input, x: double, y: double, way: double[]?, isByMouse: bool) { return false; }
+    method abandon() { }
+}
 
 // Un bouton. On clique dessus, ou on le choisit au clavier ou à la manette.
-class Button extends Widget {
+class Button extends Selectable {
     var text: string = "Bouton";            // ce qui s'écrit dessus
     var size: double = 24;                  // la hauteur des lettres
     var color: Color = rgb(52, 104, 214);
     var textColor: Color = Color.White;
     var font: string = "";                  // un fichier .ttf ; vide : la police habituelle
     var radius: double = 10;                // l'arrondi de ses coins
-    var isEnabled: bool = true;             // sinon, il est gris, et ne fait rien
     var action: ButtonAction = ButtonAction.None;           // ce qu'il fait, en plus de son signal
     var scene: string = "";                 // la scène qu'il ouvre
     let clicked: Signal = Signal { };       // on vient de le choisir
-    private var amLit: bool = false;        // la souris est dessus, ou c'est lui que l'on choisirait,
-    private var amDown: bool = false;       // et on l'enfonce
-    private var amMarked: bool = false;     // on le choisit au clavier ou à la manette
 
     override method(double[]) natural(hud: Hud) { return [hud.textWidth(text, size, font) + 2 * size, hud.lineHeight(size, font) + 0.8 * size]; }
 
     override method paint(hud: Hud) {
         let r = rect();
-        let ground = if (!isEnabled) rgb(90, 96, 106, color.alpha()) else if (amDown) toward(color, Color.Black, 0.2) else if (amLit) toward(color, Color.White, 0.16) else color;
-        hud.box(r.x, r.y, r.width, r.height, radius, ground);
-        if (amMarked) { hud.frame(r.x - 4, r.y - 4, r.width + 8, r.height + 8, radius + 4, 2.5, Color.White); }
-        let ink = if (isEnabled) textColor else rgb(textColor.red(), textColor.green(), textColor.blue(), 110);
-        hud.text(r.x + (r.width - hud.textWidth(text, size, font)) / 2, r.y + (r.height - hud.lineHeight(size, font)) / 2, text, size, ink, font);
+        hud.box(r.x, r.y, r.width, r.height, radius, shaded(color));
+        surround(hud, r, radius);
+        hud.text(r.x + (r.width - hud.textWidth(text, size, font)) / 2, r.y + (r.height - hud.lineHeight(size, font)) / 2, text, size, inked(textColor), font);
     }
-
-    // --- Pour Desk ---
-    method light(isLit: bool, isDown: bool, isMarked: bool) { amLit = isLit; amDown = isDown; amMarked = isMarked; }
-}
-
-// Cette couleur, rapprochée d'une autre.
-private method(Color) toward(c: Color, other: Color, part: double) {
-    let one = (a: int, b: int) => round(a + (b - a) * part);
-    return rgb(one(c.red(), other.red()), one(c.green(), other.green()), one(c.blue(), other.blue()), c.alpha());
 }

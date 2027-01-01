@@ -10,6 +10,7 @@ import physics;
 import scene;
 import vehicle;
 import widgets;
+import widgets.options;
 
 // Une ligne de la liste, et où poser les objets que l'on déplace.
 private struct Row { entity: Entity; depth: int; }
@@ -258,7 +259,7 @@ method(Look) lookOf(e: Entity) {
         return Look { sign: match (s.form) { Box => Sign.Cube; Sphere => Sign.Ball; Cylinder => Sign.Tube; Cone => Sign.Cone; Plane => Sign.Plane; }, ink: Ink.Red };
     }
     if (let w = e.get<Widget>()) {
-        return Look { sign: signOf(if (w is Menu) "Menu" else if (w is Panel) "Panel" else if (w is Button) "Button" else if (w is Timer) "Timer" else if (w is Counter) "Counter" else if (w is Label) "Label"
+        return Look { sign: signOf(if (w is Menu) "Menu" else if (w is Panel) "Panel" else if (w is Button) "Button" else if (w is CheckBox) "CheckBox" else if (w is Slider) "Slider" else if (w is Dropdown) "Dropdown" else if (w is TextField) "TextField" else if (w is Timer) "Timer" else if (w is Counter) "Counter" else if (w is Label) "Label"
             else if (w is Picture) "Picture" else if (w is ProgressBar) "ProgressBar" else "Widget"), ink: Ink.Blue };
     }
     if (e.get<ParticleSystem>() != null) { return Look { sign: Sign.Flame, ink: Ink.Hot }; }
@@ -274,7 +275,7 @@ method(Sign) signOf(kind: string) {
         "Shape" => Sign.Shape; "Model" => Sign.Model; "Light" => Sign.Lamp; "Collider" => Sign.Solid; "Camera" => Sign.Camera; "CharacterController" => Sign.Player;
         "RigidBody" => Sign.Fall; "Trigger" => Sign.Zone; "AudioSource" => Sign.Sound; "ParticleSystem" => Sign.Flame; "WheelCollider" => Sign.Wheel; "VehicleController" => Sign.Steer;
         "Widget" => Sign.Screen; "Menu" => Sign.List; "Panel" => Sign.Board; "Button" => Sign.Tap; "Timer" => Sign.Clock; "Counter" => Sign.Hash; "Label" => Sign.Letters;
-        "Picture" => Sign.Picture; "ProgressBar" => Sign.Gauge;
+        "Picture" => Sign.Picture; "ProgressBar" => Sign.Gauge; "CheckBox" => Sign.Tick; "Slider" => Sign.Slide; "Dropdown" => Sign.Choice; "TextField" => Sign.Field;
         else => Sign.Code;
     };
 }
@@ -282,7 +283,7 @@ method(Ink) inkOf(kind: string) {
     return match (kind) {
         "Shape" => Ink.Blue; "Model" => Ink.Red; "Light" => Ink.Yellow; "Collider" => Ink.Good; "Camera" => Ink.Violet; "CharacterController" => Ink.Good;
         "RigidBody" => Ink.Good; "Trigger" => Ink.Sky; "AudioSource" => Ink.Violet; "ParticleSystem" => Ink.Hot; "WheelCollider", "VehicleController" => Ink.Good;
-        "Widget", "Menu", "Panel", "Button", "Timer", "Counter", "Label", "Picture", "ProgressBar" => Ink.Blue;
+        "Widget", "Menu", "Panel", "Button", "Timer", "Counter", "Label", "Picture", "ProgressBar", "CheckBox", "Slider", "Dropdown", "TextField" => Ink.Blue;
         else => Ink.Sky;
     };
 }

@@ -6,8 +6,9 @@ import platform.input;
 import scene;
 import ui;
 import widgets;
+import widgets.options;
 
-private let WAIT = 0.4;                     // une direction que l'on tient avance d'un bouton, attend,
+private let WAIT = 0.4;                     // une direction que l'on tient avance d'un cran, attend,
 private let AGAIN = 0.12;                   // puis recommence
 
 // Un élément, celui qui le porte, et le menu dont il fait partie.
@@ -30,8 +31,10 @@ class Desk implements Screens {
     private var mouseX: double = -1;
     private var mouseY: double = -1;
     private var isByMouse: bool = true;     // sinon, au clavier ou à la manette
-    private var focus: Button? = null;      // celui que l'on choisirait,
-    private var held: Button? = null;       // et celui que la souris enfonce
+    private var focus: Selectable? = null;  // celui que l'on choisirait,
+    private var held: Selectable? = null;   // celui que la souris enfonce,
+    private var taken: Selectable? = null;  // et celui qui garde tout pour lui : une liste ouverte, un champ où l'on écrit
+    private let late: OptionWidget[] = [];  // ceux dont le nouveau choix n'est pas encore gardé
     private var left: double = 0;           // avant de répéter une direction
 
     // --- Qui porte qui ---
@@ -121,6 +124,7 @@ class Desk implements Screens {
         track();
         for (let n in nodes) { if (n.isSeen && n.menu == null) { n.part.paint(hud); } }
         for (let m in open) { for (let n in nodes) { if (n.isSeen && n.menu == m) { n.part.paint(hud); } } }
+        if (taken is Dropdown(d)) { d.paintList(hud); }
     }
 
     // Ce qui se voit, chacun devant ceux d'avant : pour l'éditeur.
@@ -135,20 +139,21 @@ class Desk implements Screens {
 
     // --- Choisir ---
 
-    // Les boutons qui marchent : ceux du menu de devant, s'il y en a un.
-    private method(Button[]) buttons() {
+    // Ce qui marche, parmi ce que l'on choisit : ce qui est dans le menu de devant, s'il y en a un.
+    private method(Selectable[]) choices() {
         let m = front();
-        let all: Button[] = [];
-        for (let n in nodes) { if (n.part is Button(b)) { if ((m == null || n.menu == m) && isShown(n)) { all.push(b); } } }
+        let all: Selectable[] = [];
+        for (let n in nodes) { if (n.part is Selectable(s)) { if (s.isEnabled && (m == null || n.menu == m) && isShown(n)) { all.push(s); } } }
         return all;
     }
 
     method(bool) stopsGame() { return nodes.any(n => (if (n.part is Menu(m)) m.pausesGame else false) && isShown(n)); }
-    method(bool) hasButtons() { return nodes.any(n => n.part is Button && isShown(n)); }
-    method(bool) isOnButton() { return isByMouse && focus != null; }
+    method(bool) hasButtons() { return nodes.any(n => n.part is Selectable && isShown(n)); }
+    method(Pointer) pointer() { return if (isByMouse) (taken ?? focus)?.pointer() ?? Pointer.Arrow else Pointer.Arrow; }
+    method(bool) isTyping() { return taken?.isWriting() ?? false; }
     method(bool) keepsEscape() {
         for (let n in nodes) {
-            if (n.part is Button) { if (isShown(n)) { return true; } continue; }
+            if (n.part is Selectable) { if (isShown(n)) { return true; } continue; }
             if (n.part is Menu(m)) { if (m.isPlaying() && m.control != "" && m.world().input.bound(m.control).contains("Escape")) { return true; } }
         }
         return false;
@@ -156,13 +161,23 @@ class Desk implements Screens {
 
     method step(world: World, seconds: double) {
         refresh(world);
-        if (nodes.length == 0) { return; }
+        let wasTyping = isTyping();
+        for (let n in nodes) { if (n.part is OptionWidget(o)) { o.live(world, seconds); } }
+        if (nodes.length > 0) { listen(world, seconds); } else { focus = null; held = null; taken = null; }
+        for (let n in nodes) { if (n.part is OptionWidget(o)) { if (o.isLate() && !late.contains(o)) { late.push(o); } } }
+        for (let o in late.copy()) { if (o.keepLater(world, seconds)) { late.removeAt(late.indexOf(o)!); } }
+        // La touche qui finit un champ est encore une lettre : Échap ne ferme pas aussi le menu.
+        world.input.isTyping = wasTyping || isTyping();
+    }
+
+    private method listen(world: World, seconds: double) {
         track();
         let input = world.input;
-        if (leaf(input)) { track(); }
-        let all = buttons().filter(b => b.isEnabled);
+        if (taken == null && leaf(input)) { track(); }
+        let all = choices();
         if (let f = focus) { if (!all.contains(f)) { focus = null; } }
         if (let h = held) { if (!all.contains(h)) { held = null; } }
+        if (let t = taken) { if (!all.contains(t)) { t.abandon(); taken = null; } }
         let x = (input.mouseX - fromX) / scale;
         let y = (input.mouseY - fromY) / scale;
         let hasClicked = input.wasClicked(MouseButton.Left);
@@ -170,27 +185,48 @@ class Desk implements Screens {
         mouseX = x;
         mouseY = y;
         if (input.pressed()?.startsWith("Pad ") ?? false) { isByMouse = false; }
-        if (all.length > 0) {
-            if (let way = direction(input, seconds)) {
-                let isFirst = isByMouse && focus == null;
-                isByMouse = false;
-                focus = if (isFirst || focus == null) all[0] else next(all, focus!, way);
+        let way = if (all.length > 0) direction(input, seconds) else null;
+        if (way != null) { isByMouse = false; }
+        if (let t = taken) {
+            let isUsed = t.capture(input, x, y, way, isByMouse);
+            focus = t;
+            if (!t.isCapturing()) {
+                taken = null;
+                // Tab passe au suivant, et y écrit si c'est un champ.
+                if (t.isField() && input.wasPressed(Key.Tab)) {
+                    isByMouse = false;
+                    focus = all[((all.indexOf(t) ?? 0) + (if (input.isDown(Key.Shift)) all.length - 1 else 1)) % all.length];
+                    if (focus!.isField()) { focus!.pick(); taken = focus; }
+                }
             }
+            if (isUsed) { lightUp(); return; }
+        } else if (way != null) {
+            if (focus == null) { focus = all[0]; } else if (way[0] == 0 || !focus!.nudge(int(way[0]))) { focus = next(all, focus!, way); }
         }
-        var chosen: Button? = null;
+        var chosen: Selectable? = null;
         if (isByMouse) {
             focus = null;
             for (let b in all) { if (b.rect().has(x, y)) { focus = b; } }
             if (hasClicked) { held = focus; }
+            if (let h = held) {
+                if (h.keepsMouse()) { focus = h; }
+                h.grab(x, y, hasClicked);
+                if (h.isCapturing()) { taken = h; held = null; }
+            }
             if (input.wasReleased(MouseButton.Left)) { if (held != null && held == focus) { chosen = held; } held = null; }
         } else {
             held = null;
             if (focus == null && all.length > 0) { focus = all[0]; }
             if (focus != null && input.wasPressed("Valider")) { chosen = focus; }
         }
-        for (let n in nodes) { if (n.part is Button(b)) { b.light(b == focus, b == held && b == focus, b == focus && !isByMouse); } }
-        if (let b = chosen) { press(world, b); }
+        lightUp();
+        if (let c = chosen) {
+            if (c is Button(b)) { press(world, b); return; }
+            c.pick();
+            if (c.isCapturing()) { taken = c; }
+        }
     }
+    private method lightUp() { for (let n in nodes) { if (n.part is Selectable(s)) { s.light(s == focus, s == held && s == focus, s == focus && !isByMouse && s != taken); } } }
 
     // Ouvre ou ferme un menu, si sa commande vient d'être donnée. Vrai s'il l'a fait.
     private method(bool) leaf(input: Input) {
@@ -238,8 +274,8 @@ class Desk implements Screens {
         return null;
     }
 
-    // Le bouton le plus proche dans cette direction ; au bout, on revient de l'autre côté.
-    private static method(Button) next(all: Button[], from: Button, way: double[]) {
+    // Le plus proche dans cette direction ; au bout, on revient de l'autre côté.
+    private static method(Selectable) next(all: Selectable[], from: Selectable, way: double[]) {
         var best = from;
         var least = 1e300;
         var back = from;
@@ -255,5 +291,5 @@ class Desk implements Screens {
         }
         return if (best == from) back else best;
     }
-    private static method(double[]) middle(b: Button) { let r = b.rect(); return [r.x + r.width / 2, r.y + r.height / 2]; }
+    private static method(double[]) middle(b: Selectable) { let r = b.rect(); return [r.x + r.width / 2, r.y + r.height / 2]; }
 }

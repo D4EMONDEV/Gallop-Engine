@@ -93,18 +93,20 @@ class Game {
     method run() {
         var isInHand = true;
         var last = clock();
+        follow();                           // le joueur a pu choisir le plein écran la dernière fois
         draw();                             // les boutons ont leur place avant le premier clic
         while (screen.isOpen && !world.isOver) {
             screen.read();
             let input = world.input;
             if (input.wasPressed(Key.Escape) && !world.keepsEscape()) { if (isInHand && !world.freesMouse()) { isInHand = false; } else { quit(); } }
             if (input.wasClicked(MouseButton.Left)) { isInHand = true; }
-            if (input.wasPressed(Key.F11)) { world.window.isFullscreen = !world.window.isFullscreen; }
+            if (input.wasPressed(Key.F11)) { world.window.isFullscreen = !world.window.isFullscreen; world.keepSetting(GameSetting.Fullscreen); }
             let now = clock();
             advance(world, min(now - last, LONGEST));
             last = now;
             screen.hold(isInHand && !world.freesMouse());
-            screen.point(if (world.screens?.isOnButton() ?? false) Pointer.Hand else Pointer.Arrow);
+            screen.point(world.screens?.pointer() ?? Pointer.Arrow);
+            screen.ask(world.screens?.isTyping() ?? false);
             follow();
             draw();
             pace();
@@ -165,6 +167,7 @@ method(int) runGame(title: string, scene: string, args: string[], know: (World) 
         g.use(p);
         // Une photo ne dépend pas de ce que l'on a joué, et n'y change rien.
         g.world.saves = Saves { folder: if (!isPlayed) createTempFolder()! + "/" else if (isShipped) savesFolder(if (p.saves != "") p.saves else name) else TRIALS };
+        g.world.recallSettings();
         g.world.load(first);
         match (option) {
             "--photo" => { advance(g.world, 0.5); g.photo(photo); }

@@ -22,6 +22,7 @@ class Hud {
     let tall: (double, string) => double;
     let fill: (double, double, double, double, double, Color) => void;
     let edge: (double, double, double, double, double, double, Color) => void;
+    let stroke: (double, double, double, double, double, Color) => void;
     let paste: (string, double, double, double, double, Color) => void;
     let sizeOf: (string) => double[]?;
 
@@ -36,6 +37,9 @@ class Hud {
     method box(x: double, y: double, width: double, height: double, radius: double, color: Color) { fill(x, y, width, height, radius, color); }
     // Seulement son tour.
     method frame(x: double, y: double, width: double, height: double, radius: double, thickness: double, color: Color) { edge(x, y, width, height, radius, thickness, color); }
+
+    // Un trait, d'un point à un autre.
+    method line(x1: double, y1: double, x2: double, y2: double, thickness: double, color: Color) { stroke(x1, y1, x2, y2, thickness, color); }
 
     // Une image du jeu, à cette taille : hud.image("images/coeur.png", 20, 20, 32, 32).
     method image(file: string, x: double, y: double, width: double, height: double) { paste(file, x, y, width, height, Color.White); }

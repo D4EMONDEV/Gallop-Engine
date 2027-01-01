@@ -6,6 +6,8 @@ import editor.guide;
 import editor.inspector;
 import editor.look;
 import editor.panels;
+import saves;
+import scene;
 import settings;
 
 private let LINE = 42.0;
@@ -20,9 +22,11 @@ class SettingsBox {
     private let data: Json;
     private let usual: Json = parseJson(toJson(ProjectSettings { }));
     private let lines: Line[] = [];
+    private let hasTried: bool;             // l'écran d'options du jeu a déjà servi, dans l'éditeur
 
     constructor(ed: Editor) {
         data = parseJson(toJson(ed.options));
+        hasTried = (listFolder(ed.folder + TRIALS + PLAYER) ?? []).length > 0;
         let kinds = ed.guide.kinds;
         let all = kinds["ProjectSettings"]!.fields;
         lines.push(Line { part: "" });
@@ -52,6 +56,7 @@ class SettingsBox {
         });
         let end = area(b.x, b.bottom() - 30, b.width, 30);
         if (ed.isRunning()) { ui.label(end.beforeRight(110), "Le jeu qui tourne les prendra quand tu le relanceras.", SMALL, Ink.Pale.color()); }
+        else if (hasTried) { ui.label(end.beforeRight(110), "En jouant, tu as choisi des options : elles passent avant, jusqu'à « Projet, Effacer les parties d'essai ».", SMALL, Ink.Yellow.color()); }
         if (ui.button(end.atRight(100), "Fermer", true, true) || !wasTyping && !ui.isBusy() && ui.input.wasPressed(Key.Escape)) { ui.close(); }
     }
 

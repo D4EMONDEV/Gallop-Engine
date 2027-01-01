@@ -9,6 +9,9 @@ class Follow extends Component {
     var speed: double = 5;                  // de 1 à 20 : plus c'est fort, plus vite elle se remet derrière
     private var yaw: double? = null;
 
+    // Le curseur des options l'appelle, et dit au début ce que le joueur avait choisi.
+    method moveBack(meters: double) { distance = meters; }
+
     override method update(seconds: double) {
         let e = car?.entity() ?? return;
         let back = e.pose().back;

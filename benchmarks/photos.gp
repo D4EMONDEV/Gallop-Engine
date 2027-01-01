@@ -79,6 +79,34 @@ private method screens() {
     });
 }
 
+// Les options de « conduite », ouvertes pendant le jeu, et une de ses listes.
+private method choices() {
+    sample("conduite", r => {
+        let middle = (name: string) => { let b = r.named(name).get<Widget>()!.rect(); return [b.x + b.width * 0.7 - 640, b.y + b.height / 2 - 360]; };
+        r.ed.choose(r.named("Options"), false);
+        r.wait(3);
+        let button = middle("Options");
+        r.ed.choose(r.named("Ombres"), false);
+        r.wait(3);
+        let list = middle("Ombres");
+        r.launch();
+        r.step(i => i.setKey(27, 41, true, false));
+        r.follow(3);
+        r.step(i => i.setKey(27, 41, false, false));
+        for (let at in [button, list]) {
+            let a = r.ed.stage.place;
+            let s = min(a.width / 1280, a.height / 720);
+            r.go(a.x + a.width / 2 + at[0] * s, a.y + a.height / 2 + at[1] * s);
+            r.follow(3);
+            r.press(1, 1);
+            r.follow(3);
+            r.release(1);
+            r.follow(3);
+        }
+        save(r, "options");
+    });
+}
+
 // Le jeu « conduite », que l'on vient de livrer.
 private method ship() {
     sample("conduite", r => {
@@ -128,6 +156,7 @@ method main(args: string[]) {
     if (wants("voiture")) { drive(); }
     if (wants("particules")) { burst(); }
     if (wants("ecrans")) { screens(); }
+    if (wants("options")) { choices(); }
     if (wants("export")) { ship(); }
     if (wants("code")) { fault(); }
     if (wants("steps")) { steps(); }

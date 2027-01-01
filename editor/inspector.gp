@@ -16,6 +16,7 @@ import platform.input;
 import scene;
 import template;
 import widgets;
+import widgets.options;
 
 // Un réglage que l'on peut chercher : son nom, celui de son composant, et comment le montrer.
 struct Setting { name: string; title: string; sign: Sign; ink: Ink; go: () => void; }
@@ -70,7 +71,7 @@ private method(string?) particleNameOf(name: string) {
 }
 // Ceux des éléments d'écran : widgets.gp.
 private method(string?) widgetNameOf(name: string, owner: string) {
-    if (!(owner is "Widget" or "TextWidget" or "Label" or "Counter" or "Timer" or "Picture" or "ProgressBar" or "Panel" or "Menu" or "Button")) { return null; }
+    if (!(owner is "Widget" or "TextWidget" or "Label" or "Counter" or "Timer" or "Picture" or "ProgressBar" or "Panel" or "Menu" or "Button" or "Selectable")) { return optionNameOf(name, owner); }
     return match (name) {
         "anchor" => "Accroché"; "x" => "Vers la droite"; "y" => "Vers le bas"; "width" => "Largeur"; "text" => "Texte"; "align" => "Aligné"; "font" => "Police"; "hasShadow" => "Ombre";
         "value" => if (owner == "Counter") "Nombre" else "Remplie"; "prefix" => "Écrit avant"; "suffix" => "Écrit après"; "decimals" => "Décimales"; "seconds" => "Durée";
@@ -80,12 +81,22 @@ private method(string?) widgetNameOf(name: string, owner: string) {
         else => null;
     };
 }
+// Et ceux d'un écran d'options : widgets/options.gp.
+private method(string?) optionNameOf(name: string, owner: string) {
+    if (!(owner is "OptionWidget" or "CheckBox" or "Slider" or "Dropdown" or "TextField")) { return null; }
+    return match (name) {
+        "text" => "Texte"; "size" => "Lettres de"; "background" => "Fond"; "textColor" => "Lettres"; "font" => "Police"; "keepAs" => "Gardé sous"; "setting" => "Règle"; "changed" => "S'il change";
+        "isChecked" => "Cochée"; "minValue" => "De"; "maxValue" => "À"; "step" => "Cran"; "showsValue" => "Écrit le nombre"; "isPercent" => "En pour cent"; "suffix" => "Écrit après"; "options" => "Lignes";
+        "value" => match (owner) { "Slider" => "Valeur"; "Dropdown" => "Choisie"; else => "Écrit dedans"; }; "placeholder" => "S'il est vide"; "maxLength" => "Lettres au plus"; "submitted" => "Après Entrée";
+        else => null;
+    };
+}
 private method(string?) kindName(name: string) {
     return match (name) {
         "Shape" => "Forme"; "Model" => "Fichier 3D"; "Light" => "Lumière"; "Collider" => "Collision"; "Camera" => "Caméra"; "CharacterController" => "Personnage";
         "RigidBody" => "Corps rigide"; "Trigger" => "Zone"; "AudioSource" => "Son"; "ParticleSystem" => "Particules"; "WheelCollider" => "Roue"; "VehicleController" => "Conduite";
         "Widget" => "Groupe d'écran"; "Panel" => "Panneau"; "Label" => "Texte"; "Counter" => "Compteur"; "Timer" => "Chronomètre"; "Picture" => "Image"; "ProgressBar" => "Barre";
-        "Button" => "Bouton"; "Menu" => "Menu";
+        "Button" => "Bouton"; "Menu" => "Menu"; "CheckBox" => "Case à cocher"; "Slider" => "Curseur"; "Dropdown" => "Liste de choix"; "TextField" => "Champ à écrire";
         else => null;
     };
 }
@@ -95,6 +106,12 @@ private method(string?) valueName(name: string, type: string) {
     if (type == "ParticleForm") { return match (name) { "Soft" => "Rond flou"; "Smoke" => "Bouffée"; "Spark" => "Étincelle"; "Square" => "Papier"; else => null; }; }
     if (type == "ButtonAction") {
         return match (name) { "None" => "Son signal"; "LoadScene" => "Ouvre une scène"; "Restart" => "Recommence"; "CloseMenu" => "Ferme le menu"; "Quit" => "Quitte le jeu"; else => null; };
+    }
+    if (type == "GameSetting") {
+        return match (name) {
+            "None" => "Rien du jeu"; "Volume" => "Le volume"; "Fullscreen" => "Le plein écran"; "Vsync" => "L'attente de l'écran"; "MaxFps" => "Images par seconde"; "Antialiasing" => "Le lissage"; "Shadows" => "Les ombres";
+            "Halo" => "Le halo"; "RenderScale" => "La finesse"; else => null;
+        };
     }
     return match (name) {
         "Box" => "Cube"; "Sphere" => "Boule"; "Cylinder" => "Cylindre"; "Cone" => "Cône"; "Plane" => "Sol plat"; "Plain" => "Ordinaire";
@@ -364,6 +381,9 @@ class Inspector {
         if (shown(p) is Widget(w)) {
             // Ce qu'un panneau range n'a pas de place à lui.
             if (name is "x" or "y") { return deskOf(ed.world)?.isPlacedByHolder(w) ?? false; }
+            // Un réglage du jeu se garde tout seul, et part de ce que dit le projet.
+            if (w is OptionWidget && name is "keepAs" or "value" or "isChecked") { return (data["setting"].text() ?? "None") != "None"; }
+            if (w is Slider && name == "suffix") { return data["isPercent"].toBool() ?? false; }
             return w is Button && name == "scene" && data["action"].text() != "LoadScene" || w is Panel && name is "gap" or "padding" or "isCentered" && data["layout"].text() == "None";
         }
         if (shown(p) is ParticleSystem(s)) {
@@ -407,13 +427,16 @@ class Inspector {
         let ui = ed.ui;
         let r = named(ui, a, nameOf(info.name, info.owner) ?? spaced(info.name), info.help, back);
         ui.put(id, r);
-        if (let cases = ed.guide.enums[info.type]) {
+        if (let all = ed.guide.enums[info.type]) {
+            // Un curseur ne propose que ce qu'il sait régler.
+            let cases = if (info.type == "GameSetting") settingsFor(info.owner).map(s => "${s}") else all;
             let now = value.text() ?? "";
             ui.choice(r, cases.map(c => valueName(c, info.type) ?? spaced(c)), cases.indexOf(now) ?? -1, i => change(Json.Text(cases[i])));
             return;
         }
         if (let kind = ed.guide.targetOf(info)) { if (Guide.isMany(info)) { targets(ed, a, id, r, kind, value, change); } else { target(ed, id, r, kind, value, change); } return; }
         if (let type = Guide.signalOf(info)) { plugs(ed, a, id, r, type, value, change); return; }
+        if (info.type == "string[]") { texts(ed, a, id, r, value, change); return; }
         if (info.type == "Color") { ui.tint(r, colorOf(value), ed.guide.isOf(info.owner, "Widget") || info.owner == "ParticleSystem", c => change(parseJson(toJson(c)))); return; }
         match (value) {
             Bool(b) => { let now = ui.check(r, b); if (now != b) { change(Json.Bool(now)); } }
@@ -481,6 +504,19 @@ class Inspector {
             let line = row(a).afterLeft(WORDS);
             designated(ed, line.beforeRight(26), kind, v);
             if (isCut(ed.ui, "${id} ${i}", line)) { change(Json.List(all.filter(x => x != v))); return; }
+        }
+    }
+
+    // Des textes : un par ligne.
+    private method texts(ed: Editor, a: Area, id: string, r: Area, value: Json, change: (Json) => void) {
+        let all = value.items().map(v => v.text() ?? "");
+        let set = (list: string[]) => change(Json.List(list.map(s => Json.Text(s))));
+        if (plus(ed.ui, id, r, if (all.length == 0) "Aucune" else if (all.length == 1) "1 ligne" else "${all.length} lignes")) { set(all + ["Ligne ${all.length + 1}"]); ed.ui.focus("${id} ${all.length}"); return; }
+        explain(ed.ui, a);
+        for (let i, s in all) {
+            let line = row(a).afterLeft(WORDS);
+            ed.ui.field("${id} ${i}", line.beforeRight(26), s, "", t => { all[i] = t; set(all); });
+            if (isCut(ed.ui, "${id} ${i}", line)) { all.removeAt(i); set(all); return; }
         }
     }
 

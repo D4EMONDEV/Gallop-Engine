@@ -9,6 +9,7 @@ import scene;
 import ui;
 import widgets;
 import widgets.desk;
+import widgets.options;
 
 private let PACE = 10.0;                    // un pas, quand on avance par pas
 private let LEAST = 4.0;                    // la plus petite taille que l'on donne à la souris
@@ -27,6 +28,7 @@ class Overlay {
     private var screen: Area = area(0, 0, 1, 1);        // celui du joueur, dans la fenêtre
     private var started: Start[] = [];
     private var hasMoved: bool = false;
+    private let usual: World = World(Input { });            // ne sert qu'à porter les réglages du projet
 
     // Se montre-t-il ? Dès que ce que l'on a choisi est à l'écran, ou dans ce qui y est.
     static method(bool) isWanted(ed: Editor) {
@@ -56,7 +58,11 @@ class Overlay {
         ui.within(a, () => {
             ui.frame(screen.inner(-1), Ink.Line.color(), 0);
             ui.label(area(screen.x, screen.y - 26, screen.width, 22), "L'écran du joueur", SMALL, Ink.Pale.color());
+            // Un écran d'options montre ce que dit le projet : c'est par là que le jeu commencera.
+            usual.use(ed.options);
+            let backs = ed.world.group<OptionWidget>().map(o => o.preview(usual));
             desk.paint(ed.world, hudOf(ui.front, view.files, screen.x * k, screen.y * k, screen.width * k, screen.height * k));
+            for (let back in backs) { back(); }
             // Ce que le jeu dessine lui-même ne se voit pas ici : sa place, oui.
             for (let w in desk.shown()) { if (!isDrawn(ed, w)) { ui.frame(areaOf(w.rect()), Ink.Faint.color(), 2); } }
             touch(ed, desk, a);
@@ -73,7 +79,7 @@ class Overlay {
     }
 
     // Un groupe, ou l'élément d'un jeu dont l'éditeur n'a pas le code, ne montre rien.
-    private static method(bool) isDrawn(ed: Editor, w: Widget) { return w is TextWidget || w is Picture || w is ProgressBar || w is Panel || w is Button; }
+    private static method(bool) isDrawn(ed: Editor, w: Widget) { return w is TextWidget || w is Picture || w is ProgressBar || w is Panel || w is Selectable; }
 
     private method outline(ed: Editor, w: Widget, isAlone: bool) {
         let b = areaOf(w.rect());

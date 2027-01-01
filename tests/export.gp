@@ -80,6 +80,14 @@ test "exporter depuis l'éditeur" {
     });
 }
 
+test "une scène qui ne se lit pas arrête l'export sans abîmer celui d'avant" {
+    let folder = createTempFolder()! + "/jeu/";
+    createProject(folder);
+    writeFile(folder + "scenes/autre.scene", "scene 1\n\nentity 1 \"Porte\" {\n    Label { text = porte }\n}\n");
+    let refused = tryExport(folder, false);
+    check(refused.export == null && refused.problem.contains("autre.scene") && refused.problem.contains("porte") && !folderExists(folder + "export"));
+}
+
 test "un jeu sans première scène, ou qui ne se construit pas, ne se livre pas" {
     let folder = createTempFolder()! + "/jeu/";
     createProject(folder.substring(0, folder.length - 1));

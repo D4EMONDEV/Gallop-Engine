@@ -78,7 +78,9 @@ class Stage {
                 // Un clic dans un panneau reprend la main au jeu.
                 if (ui.input.wasClicked(MouseButton.Left) && !ed.screen.isHolding()) { isInHand = ui.isOver(a) && !(isOnCard(ui) && !isInHand); }
                 ed.screen.hold(isInHand && p.images > 0 && !p.freesMouse);
-                if (p.isOnButton && ui.isOver(a)) { ui.show(Pointer.Hand); }
+                if (p.pointer != Pointer.Arrow && ui.isOver(a)) { ui.show(p.pointer); }
+                if (p.isTyping && isInHand) { ui.listen(); }
+                if (let s = p.copied) { ed.screen.copy(s); p.copied = null; }
                 if (isInHand) { return; }
                 hint(ui, a, "Clique pour prendre la main. Échap la rend. F5 arrête le jeu.");
                 eyes(ed, cards[0]);

@@ -5,6 +5,7 @@
 // « Tirer » est une commande : platform/controls.gp dit ce qui la déclenche.
 import core;
 import native.sdl;
+import platform.clipboard;
 import platform.controls;
 
 // Ce que montre la souris.
@@ -28,6 +29,7 @@ struct Touches {
     lookX: double = 0;
     lookY: double = 0;
     typed: string = "";
+    pasted: string? = null;                 // ce que vient d'apporter Ctrl + V
     clicks: int = 0;
 }
 
@@ -49,6 +51,9 @@ class Input {
     var across: double = 0;                 // de même vers la droite, pour une souris ou un pavé tactile qui le permet
     var typed: string = "";                 // texte tapé depuis l'image d'avant
     var clicks: int = 0;                    // 2 au second clic d'un double clic
+    var isTyping: bool = false;             // on écrit dans un champ : les touches sont des lettres, et ne donnent plus de commande
+    var clipboard: Clipboard = Clipboard { };       // ce que l'on a copié
+    private var pasted: string? = null;
     private var lookX: double = 0;
     private var lookY: double = 0;
     private var controls: string[][string] = usualControls();
@@ -61,14 +66,16 @@ class Input {
 
     // Vient-elle d'être donnée ? Vrai pendant une seule image.
     method(bool) wasPressed(control: string) {
-        for (let s in sourcesOf(control)) { if (freshSources[s] ?? false) { return true; } }
+        for (let s in sourcesOf(control)) { if (!isLetter(s) && (freshSources[s] ?? false)) { return true; } }
         return false;
     }
+    private method(bool) isLetter(source: int) { return isTyping && source < MOUSE; }
 
     // De combien on la pousse, de 0 à 1 : une touche ne sait dire que 0 ou 1, et le manche d'une manette tout ce qu'il y a entre les deux.
     method(double) strength(control: string) {
         var most = 0.0;
         for (let s in sourcesOf(control)) {
+            if (isLetter(s)) { continue; }
             most = max(most, if (freshSources[s] ?? false) 1 else if (s >= PAD) pads[s] ?? 0 else if (if (s >= MOUSE) buttons[s - MOUSE] ?? false else held(s)) 1 else 0);
         }
         return most;
@@ -188,6 +195,7 @@ class Input {
         mouseY = y;
         wheel += o.wheel;
         typed += o.typed;
+        if (o.isDown(Key.Control) && o.wasTyped(Key.V)) { pasted = o.clipboard.read(); }        // l'autre programme n'a pas celui de l'ordinateur
         let moved = o.look();
         lookX += moved[0];
         lookY += moved[1];
@@ -199,8 +207,9 @@ class Input {
         let moved = look();
         let t = Touches { keys: down(keys), spots: down(spots), buttons: down(buttons), fresh: fresh.keys(), freshSources: freshSources.keys(), pads: pads.keys(), amounts: pads.values(),
             typedKeys: typedKeys.keys(), freshButtons: freshButtons.keys(),
-            doneButtons: doneButtons.keys(), x: mouseX, y: mouseY, wheel: wheel, lookX: moved[0], lookY: moved[1], typed: typed, clicks: clicks };
+            doneButtons: doneButtons.keys(), x: mouseX, y: mouseY, wheel: wheel, lookX: moved[0], lookY: moved[1], typed: typed, pasted: pasted, clicks: clicks };
         forget();
+        pasted = null;
         return t;
     }
     private static method(int[]) down(from: bool[int]) { return from.keys().filter(k => from[k]!); }
@@ -222,6 +231,7 @@ class Input {
         mouseY = t.y;
         wheel = t.wheel;
         typed = t.typed;
+        if (let s = t.pasted) { clipboard.text = s; }
         clicks = t.clicks;
         lookX += t.lookX;
         lookY += t.lookY;
@@ -349,6 +359,33 @@ test "la manette passe aussi d'un programme à l'autre" {
     check(abs(other.side() - 0.5) < 1e-9 && other.wasPressed(JUMP));
     other.take(mine.share());
     check(!other.isDown(JUMP) && other.side() > 0.4);
+}
+
+test "ce que l'on tape dans un champ ne donne pas de commande" {
+    let i = Input { };
+    i.isTyping = true;
+    i.setKey(SDLK_Z, SDL_SCANCODE_W, true, false);
+    i.setKey(SDLK_SPACE, SDL_SCANCODE_SPACE, true, false);
+    check(i.ahead() == 0 && !i.isDown(JUMP) && !i.wasPressed(JUMP) && i.wasPressed(Key.Space));
+    i.setPad(SDL_GAMEPAD_BUTTON_SOUTH, true);
+    check(i.wasPressed(JUMP));                          // la manette, elle, n'écrit rien
+    i.isTyping = false;
+    check(i.ahead() == 1);
+}
+
+test "ce que l'on colle passe d'un programme à l'autre" {
+    let window = Input { };
+    let mine = Input { };
+    let other = Input { };
+    window.clipboard.write("Bob");
+    mine.absorb(window, 0, 0);
+    other.take(fromJson<Touches>(toJson(mine.share())));
+    check(other.clipboard.read() == "");                // tant que l'on ne colle pas, il ne le sait pas
+    window.setKey(SDLK_LCTRL, SDL_SCANCODE_LCTRL, true, false);
+    window.setKey(SDLK_V, SDL_SCANCODE_V, true, false);
+    mine.absorb(window, 0, 0);
+    other.take(fromJson<Touches>(toJson(mine.share())));
+    check(other.clipboard.read() == "Bob" && other.wasTyped(Key.V) && !other.clipboard.hasNew);
 }
 
 test "une commande qui n'existe pas le dit" {

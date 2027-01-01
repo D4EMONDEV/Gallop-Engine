@@ -52,6 +52,7 @@ method(Hud) hudOf(front: Front, files: Files, x: double, y: double, width: doubl
         tall: (size, font) => { use(font); return front.textHeight(size * k) / k; },
         fill: (a, b, w, h, radius, color) => front.roundRect(x + a * k, y + b * k, w * k, h * k, radius * k, color),
         edge: (a, b, w, h, radius, thickness, color) => front.roundRect(x + a * k, y + b * k, w * k, h * k, radius * k, max(1, thickness * k), color),
+        stroke: (a, b, c, d, thickness, color) => front.line(x + a * k, y + b * k, x + c * k, y + d * k, thickness * k, color),
         paste: (file, a, b, w, h, color) => { if (let i = files.image(file)) { front.image(i, x + a * k, y + b * k, w * k, h * k, color); } },
         sizeOf: file => { let i = files.image(file) ?? return null; return [double(i.width), double(i.height)]; } };
 }

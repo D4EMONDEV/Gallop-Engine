@@ -304,7 +304,8 @@ interface Screens {
     method paint(world: World, hud: Hud);
     method(bool) stopsGame();               // un menu ouvert met le jeu en pause
     method(bool) hasButtons();              // il y a de quoi cliquer,
-    method(bool) isOnButton();              // et la souris est dessus
+    method(Pointer) pointer();              // et ce que montre la souris : une main, sur un bouton
+    method(bool) isTyping();                // le joueur écrit dans un champ
     method(bool) keepsEscape();             // Échap sert au jeu : elle ouvre un menu, ou le ferme
 }
 
@@ -324,6 +325,7 @@ private struct Aimed { part: Component; link: Link; ids: int[]; }
 // Un objet que l'on donne à un modèle, et celui de ses objets qui le portera.
 private struct Arrived { holder: int; block: Block; }
 
+let PLAYER = "settings";                    // où sont les réglages du joueur, parmi ce que le jeu garde
 let VERSION = 1;                            // celle de l'écriture des scènes, que dit leur première ligne
 private let WORDS = ["scene", "prefab", "sky", "entity", "copy", "piece", "change"];        // ce qu'une scène dit d'elle-même : aucun composant ne s'appelle ainsi
 
@@ -392,6 +394,43 @@ class World {
         gravity = p.physics.gravity;
         volume = p.audio.volume;
     }
+
+    // --- Les choix du joueur ---
+
+    // Ce qu'il a choisi pour ce jeu, à part de ses parties et gardé de la même façon : world().options().load<int>("difficulté") ?? 1.
+    method(Saves) options() { return Saves { folder: saves.folder + "options/" }; }
+
+    // Garde ce réglage tel qu'il est : le jeu le reprendra chaque fois que le joueur le lancera. Les autres suivent le projet.
+    method keepSetting(s: GameSetting) {
+        let all = playerSaves();
+        var p = all.load<PlayerSettings>(PLAYER) ?? PlayerSettings { };
+        match (s) {
+            None => { return; }
+            Volume => { p.volume = volume; }
+            Fullscreen => { p.isFullscreen = window.isFullscreen; }
+            Vsync => { p.hasVsync = graphics.hasVsync; }
+            MaxFps => { p.maxFps = graphics.maxFps; }
+            Antialiasing => { p.antialiasing = graphics.antialiasing; }
+            Shadows => { p.shadows = graphics.shadows; }
+            Halo => { p.hasHalo = graphics.hasHalo; }
+            RenderScale => { p.renderScale = graphics.renderScale; }
+        }
+        all.save(PLAYER, p);
+    }
+
+    // Reprend ceux qu'il a choisis. Le moteur s'en charge, avant la première scène.
+    method recallSettings() {
+        let p = playerSaves().load<PlayerSettings>(PLAYER) ?? return;
+        volume = p.volume ?? volume;
+        window.isFullscreen = p.isFullscreen ?? window.isFullscreen;
+        graphics.hasVsync = p.hasVsync ?? graphics.hasVsync;
+        graphics.maxFps = p.maxFps ?? graphics.maxFps;
+        graphics.antialiasing = p.antialiasing ?? graphics.antialiasing;
+        graphics.shadows = p.shadows ?? graphics.shadows;
+        graphics.hasHalo = p.hasHalo ?? graphics.hasHalo;
+        graphics.renderScale = p.renderScale ?? graphics.renderScale;
+    }
+    private method(Saves) playerSaves() { return Saves { folder: saves.folder + PLAYER + "/" }; }
 
     // Écrit cette ligne dans le journal de l'éditeur, ou dans le terminal.
     method say(text: string) { if (let h = hear) { h(text); } else { println(text); } }

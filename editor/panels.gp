@@ -4,6 +4,7 @@
 // Les longueurs sont en pixels ordinaires : sur un écran très fin, tout s'agrandit de lui-même.
 import editor.look;
 import platform.input;
+import platform.line;
 import platform.screen;
 import render.front;
 
@@ -57,27 +58,13 @@ private class Popup {
 }
 
 // Le champ où l'on écrit.
-private class Writing {
+private class Writing extends TextLine {
     let id: string;
     let start: string;
     let done: (string) => void;
     var area: Area;
-    var text: string;
-    var caret: int;                         // des rangs de caractères
-    var anchor: int;                        // l'autre bout de ce qui est choisi
     var shift: double = 0;                  // de combien le texte a glissé vers la gauche
     var isSeen: bool = true;
-
-    method(int) low() { return min(caret, anchor); }
-    method(int) high() { return max(caret, anchor); }
-
-    // Remplace ce qui est choisi.
-    method put(s: string) {
-        let at = low();
-        text = text.substring(0, at) + s + text.substring(high(), text.length);
-        caret = at + s.length;
-        anchor = caret;
-    }
 }
 
 class Ui {
@@ -468,46 +455,18 @@ class Ui {
     }
 
     private method typeIn(w: Writing, inside: Area) {
-        let isControl = input.isDown(Key.Control) && !input.isDown(Key.Alt);       // Windows dit les deux pour AltGr
-        let isShift = input.isDown(Key.Shift);
-        let go = (to: int) => {
-            w.caret = max(0, min(to, w.text.length));
-            if (!isShift) { w.anchor = w.caret; }
-        };
+        let rank = () => w.rankAt(x - inside.x + w.shift, s => textWidth(s, NORMAL));
         if (input.wasClicked(MouseButton.Left) && w.area.has(x, y)) {
-            if (input.clicks == 2) { w.anchor = 0; w.caret = w.text.length; } else { go(rankAt(w, inside)); }
-        } else if (input.isMouseDown(MouseButton.Left) && (movedX != 0 || movedY != 0)) { w.caret = rankAt(w, inside); }
-        if (isControl) {
-            if (input.wasTyped(Key.A)) { w.anchor = 0; w.caret = w.text.length; }
-            if ((input.wasTyped(Key.C) || input.wasTyped(Key.X)) && w.low() < w.high()) {
-                screen.copy(w.text.substring(w.low(), w.high()));
-                if (input.wasTyped(Key.X)) { w.put(""); }
-            }
-            if (input.wasTyped(Key.V)) { w.put(screen.copied().replace("\n", " ")); }
-        } else if (input.typed != "") { w.put(input.typed); }
-        if (input.wasTyped(Key.Left)) { go(if (w.low() < w.high() && !isShift) w.low() else if (isControl) 0 else w.caret - 1); }
-        if (input.wasTyped(Key.Right)) { go(if (w.low() < w.high() && !isShift) w.high() else if (isControl) w.text.length else w.caret + 1); }
-        if (input.wasTyped(Key.Home)) { go(0); }
-        if (input.wasTyped(Key.End)) { go(w.text.length); }
-        if (input.wasTyped(Key.Backspace)) { if (w.low() == w.high() && w.caret > 0) { w.anchor = w.caret - 1; } w.put(""); }
-        if (input.wasTyped(Key.Delete)) { if (w.low() == w.high() && w.caret < w.text.length) { w.anchor = w.caret + 1; } w.put(""); }
+            if (input.clicks == 2) { w.chooseAll(); } else { w.go(rank(), input.isDown(Key.Shift)); }
+        } else if (input.isMouseDown(MouseButton.Left) && (movedX != 0 || movedY != 0)) { w.go(rank(), true); }
+        w.type(input);
         if (input.wasPressed(Key.Escape)) { finish(false); }
         else if (input.wasPressed(Key.Enter)) { finish(true); }
         else if (input.wasPressed(Key.Tab) && fields.length > 0) {
             let i = fields.indexOf(w.id) ?? 0;
             finish(true);
-            focus(fields[(i + (if (isShift) fields.length - 1 else 1)) % fields.length]);
+            focus(fields[(i + (if (input.isDown(Key.Shift)) fields.length - 1 else 1)) % fields.length]);
         }
-    }
-
-    private method(int) rankAt(w: Writing, inside: Area) {
-        var room = x - inside.x + w.shift;
-        for (let i, c in w.text) {
-            let wide = textWidth("${c}", NORMAL);
-            if (room < wide / 2) { return i; }
-            room -= wide;
-        }
-        return w.text.length;
     }
 
     // Ce nombre, avec moins de décimales s'il n'a pas la place : un « 1... » ne dirait rien.
