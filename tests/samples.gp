@@ -1,5 +1,6 @@
 // Les jeux d'exemple, essayés dans l'éditeur comme par quelqu'un.
 import asset.sound;
+import links;
 import tests.robot;
 
 test "au chamboule-tout, une balle bien lancée fait tomber les boîtes" {
@@ -17,6 +18,8 @@ test "au chamboule-tout, une balle bien lancée fait tomber les boîtes" {
         check(r.until(() => r.ed.chosen()[0].worldPosition().distance(from) > 0.5));
         check(r.until(() => r.ed.chosen()[0].worldPosition().y < 1));
         check(r.ed.isRunning() && r.journal() == "");
+        let score = r.ed.world.dataOf(r.named("Score").all()[0]);
+        check(refIn(score["thrower"]) == r.named("Joueur").id && score["won"]["calls"].items().length == 1);
     });
 }
 

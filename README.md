@@ -22,8 +22,9 @@ Ce que l'on a ouvert est au milieu, scènes, modèles et codes, chacun dans son 
 vers un autre côté, on tire un bord pour agrandir, un clic droit sur l'onglet le ferme, et le menu Affichage le rouvre ou remet tout en place. Chaque jeu retrouve les siens comme on les a laissés.
 
 - **Les objets.** De petits signes disent de quoi chacun est fait ; un clic sur l'un d'eux mène à ce composant. Le soleil et le ciel ont leur ligne, en haut.
-- **Les réglages.** Un bloc par composant, avec un curseur quand un nombre a des bornes, et seulement ce qui sert : la rugosité ne se montre pas pour une matière mate.
-- **Les fichiers.** Chaque modèle, chaque scène et chaque image se voit tel qu'il est. Un double clic l'ouvre ; tiré dans la scène, un modèle s'y pose, et une image se colle sur l'objet qu'elle touche. Renommer un fichier corrige les
+- **Les réglages.** Un bloc par composant, avec un curseur quand un nombre a des bornes, et seulement ce qui sert : la rugosité ne se montre pas pour une matière mate. Un champ qui attend un autre objet se choisit dans une liste, ou se tire
+  depuis celle des objets ; un signal se branche de même : voir [Relier les objets](#relier-les-objets).
+- **Les fichiers.** Chaque modèle, chaque scène et chaque image se voit tel qu'il est. Un double clic l'ouvre ; tiré dans la scène, un modèle ou une autre scène s'y pose, et une image se colle sur l'objet qu'elle touche. Renommer un fichier corrige les
   scènes, les modèles et les codes qui s'en servent ; l'effacer le met à la corbeille, après avoir dit qui s'en sert encore.
 - **Les erreurs.** Une ligne par faute, avec sa solution ; un clic mène au code.
 - **Les mesures.** Ce que prend chaque image, le jeu et son dessin à part, contre le trait des 60 images par seconde.
@@ -55,6 +56,9 @@ Le modèle s'ouvre dans son onglet, par un double clic : on y change une couleur
 modèle pour le reste. Une flèche, à côté du réglage, y renonce ; un clic droit sur l'objet le rend tout entier pareil au modèle, donne au contraire ses différences au modèle, ou l'en détache. La scène n'enregistre que ces différences.
 
 Un modèle peut en contenir d'autres, mais pas lui-même. S'il manque, l'exemplaire se voit en rouge dans la liste, et rien de lui n'est perdu : il revient avec son fichier.
+
+**Une scène se pose dans une autre** de la même façon : une tribune, une maison meublée, un coin de forêt. On la tire depuis les fichiers, autant de fois que l'on veut, et elle se règle, s'ouvre et se met à jour comme un modèle. Son ciel ne
+compte pas : c'est celui de la scène où elle est posée.
 
 ### Jouer
 
@@ -150,6 +154,47 @@ Un composant connaît son objet par `entity()`, le monde par `world()` : `world(
 
 `gallop run`, dans le dossier du jeu, le lance sans l'éditeur, et `gallop build` en fait un programme. `gallop run main.gp --photo vue.png` en fait une image, `--mesure` donne sa vitesse.
 
+### Relier les objets
+
+Un composant désigne un objet, ou le composant d'un autre, par un champ ordinaire ; et il dit ce qui lui arrive par un **signal**, sans savoir qui l'écoute :
+
+```gallop
+import engine;
+
+class Door extends Component {
+    let opened: Signal = Signal { };
+
+    method open() {
+        entity().rotation.y = 90;
+        opened.send();
+    }
+}
+
+class Alarm extends Component {
+    var door: Door? = null;                 // celle qu'elle surveille
+
+    override method start() { door?.opened.connect(() => ring()); }
+
+    method ring() { playSound("sons/alarme.ogg"); }
+}
+```
+
+`door` se choisit dans l'éditeur, parmi les objets qui ont une `Door`. Il vaut `null` tant que l'on n'a rien choisi, et le redevient si la porte s'en va : le `?` oblige à y penser. `Entity?` désigne n'importe quel objet, et `Door[]` ou
+`Entity[]` plusieurs. Ces champs s'écrivent tels quels dans le composant, et non dans une struct qu'il contiendrait.
+
+**Un signal se branche aussi sans code.** À côté de `opened`, dans les réglages, un clic sur « + » montre tout ce que savent faire les objets de la scène : chaque méthode qui ne rend rien et ne reçoit rien, comme `Alarm.ring`. L'alarme
+ci-dessus n'a alors plus besoin ni de `door`, ni de `start`.
+
+![Le score du chamboule-tout : il désigne le joueur, et sa victoire fait jouer la fanfare](docs/images/signaux.png)
+
+| | |
+|---|---|
+| `Signal { }` | `opened.connect(() => ...)`, `opened.send()` |
+| `SignalOf<int> { }` | il apporte une valeur : `scored.connect(points => ...)`, `scored.send(3)`. L'éditeur propose alors aussi les méthodes qui la reçoivent |
+| `opened.disconnect(this)` | ne plus écouter. Un composant qui s'en va le fait tout seul |
+| `Trigger` | `entered` et `exited` apportent l'objet qui entre ou qui sort |
+| `AudioSource` | sait `play` et `stop` : une porte fait sonner une cloche sans une ligne de code |
+
 ### Les scènes
 
 Une scène est un fichier `.scene`, un modèle un `.prefab`. Ce n'est pas du JSON, mais une écriture à nous, courte, qui se relit, se corrige à la main et se compare dans git :
@@ -182,7 +227,8 @@ copy 33 "objets/boite.prefab" {
 ```
 
 - **Seul ce que vous avez réglé est écrit.** Le reste suit la classe du composant : si vous y changez une valeur de départ, tous les objets qui ne l'ont pas réglée à part la suivent.
-- **Un exemplaire d'un modèle** (`copy`) ne dit que ce qu'il a de différent : `change` pour un composant du modèle, `piece` pour un objet qu'il porte.
+- **Un exemplaire d'un modèle** (`copy`) ne dit que ce qu'il a de différent : `change` pour un composant du modèle, `piece` pour un objet qu'il porte. Une scène posée dans une autre s'écrit pareil : `copy 5 "scenes/tribune.scene"`.
+- **Un objet se désigne par son numéro** : `door { entity = 12 }`, et un signal garde ce qu'il appelle : `opened { calls = ["4 Alarm.ring"] }`. Une copie et un exemplaire d'un modèle désignent leurs propres objets.
 - **Une faute se dit**, avec sa ligne : « ligne 12, Shape : « tiling » devrait être un double ».
 - Une `//` commence un commentaire, que l'éditeur ne garde pas quand il enregistre.
 
@@ -270,7 +316,7 @@ Sur la puce graphique d'un portable de 2020, en 1280 × 720, avec le soleil, ses
 | 10 000 | 26 ms | 10 ms | 1 ms |
 | 20 000 | 37 ms | 15 ms | 2 ms |
 
-Il faut 16 ms pour 60 images par seconde. Créer 100 000 objets prend 15 ms, et relire une scène de 10 000, 68 ms.
+Il faut 16 ms pour 60 images par seconde. Créer 100 000 objets prend 21 ms, et relire une scène de 10 000, 68 ms.
 
 Et une ville de 2 000 formes, avec le soleil et ses ombres :
 
@@ -316,6 +362,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 | `render/vulkan/` | comment la carte graphique le dessine : la seule partie qui parle Vulkan |
 | `ui.gp` | ce qu'un jeu écrit par-dessus la 3D |
 | `scene.gp`, `template.gp` | le monde, les objets, les composants, les scènes enregistrées ; les modèles, et ce qu'un exemplaire a de différent |
+| `signals.gp`, `links.gp` | les signaux ; ce que le monde sait de chaque classe, et les objets qui se désignent par leur numéro |
 | `physics.gp`, `physics/` | ce qui arrête, ce qui tombe et ce qui marche ; dans le dossier, les solides (`hull.gp`, `piece.gp`, `mesh.gp`), qui est près de qui (`tree.gp`), l'écart entre deux solides (`gap.gp`), où ils se touchent (`clash.gp`), et ce que cela change à leurs vitesses (`solver.gp`), le tout mené par `rigid.gp` |
 | `audio.gp` | ce que l'on entend, de quel côté et de combien |
 | `runtime.gp`, `runtime/` | un jeu dans sa fenêtre, une image après l'autre ; ou sans fenêtre, quand l'éditeur le fait tourner (`guest.gp`), et ce que les deux se disent (`link.gp`) |
@@ -328,7 +375,7 @@ Un jeu se construit en 0,8 s quand le portable est branché. Sur batterie, il lu
 
 Vulkan et SDL3 viennent du paquet [`native`](https://gallop-packages.darklash.fr/native), que Gallop télécharge tout seul. Un jeu terminé n'emporte rien de l'éditeur.
 
-`gallop test` lance les 209 essais, en deux minutes et vingt secondes : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
+`gallop test` lance les 231 essais, en deux minutes et demie : des images dessinées puis relues, et un robot qui clique, tire, tape et écrit du code dans l'éditeur, le tout dans des fenêtres cachées. `./prepare.sh` prépare les shaders après un
 changement ; il faut `glslc`.
 
 La suite est dans [le plan](docs/plan.md). Ce que ce moteur révèle de Gallop, bugs compris, est dans [le journal](docs/journal-gallop.md).

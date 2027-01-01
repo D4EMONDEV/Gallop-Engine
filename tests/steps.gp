@@ -63,7 +63,7 @@ test "un point rouge arrête le jeu, montre ce que vaut chaque nom, et l'on avan
         check(isAt(r, 8));
         check(r.ed.docks.isSeen(Panel.Steps) && r.ed.codes.front!.path == "spin.gp" && r.ed.codes.front!.text.caret.line == 7);
         check(t.calls[0].name == "Spin.update" && t.calls[0].isOurs && !t.calls[1].isOurs && t.calls.last().name == "main");
-        check(value(t, "this/speed") == "90.0" && value(t, "this/turns") == "0" && value(t, "this/hasStarted") == "(rien)");
+        check(value(t, "this/speed") == "90.0" && value(t, "this/turns") == "0" && value(t, "this/amStarted") == "(rien)" && value(t, "this/myKind") == "(rien)");
         check(value(t, "this/entity()").startsWith("Entity { id: "));
         // La ligne suivante, puis dans la méthode qu'elle appelle, et retour.
         r.key(F10);

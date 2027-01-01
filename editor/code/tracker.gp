@@ -356,11 +356,11 @@ class Tracker {
         ask("variables", ["variablesReference": Json.Int(code), "start": Json.Int(start), "count": Json.Int(MOST_PARTS)], (r, problem) => {
             var all = r["variables"].items();
             // D'un composant, on montre ce qu'en écrit le jeu, et l'objet qui le porte.
-            let isPart = path == "this" && all.any(v => v["name"].text() == "owner") && all.any(v => v["name"].text() == "hasStarted");
-            if (isPart) { all = all.filter(v => v["name"].text() != "hasStarted"); all.sortBy(v => if (v["name"].text() is "owner" or "isActive") 1 else 0); }
+            let isPart = path == "this" && all.any(v => v["name"].text() == "myEntity") && all.any(v => v["name"].text() == "amStarted");
+            if (isPart) { all = all.filter(v => !(v["name"].text() is "amStarted" or "myKind" or "myTies")); all.sortBy(v => if (v["name"].text() is "myEntity" or "isActive") 1 else 0); }
             let found = all.map(v => {
                 let name = v["name"].text() ?? "";
-                let n = valueOf(v, if (isPart && name == "owner") "entity()" else name, if (path == "") name else "${path}.${name}");
+                let n = valueOf(v, if (isPart && name == "myEntity") "entity()" else name, if (path == "") name else "${path}.${name}");
                 n.isNew = (old[who + n.path] ?? n.text) != n.text;
                 return n;
             });
@@ -419,7 +419,7 @@ class Tracker {
 }
 
 // Le débogueur lit les champs, et n'appelle aucune méthode : celles-ci ne font que rendre un champ de Component et d'Entity.
-private method(string) readable(expression: string) { return expression.replace("entity()", "owner").replace("world()", "owner.home"); }
+private method(string) readable(expression: string) { return expression.replace("entity()", "myEntity").replace("world()", "myEntity.home"); }
 
 private method(string) capital(s: string) { return if (s == "") s else "${s[0]}".toUpper() + s.substring(1); }
 

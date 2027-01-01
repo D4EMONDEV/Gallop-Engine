@@ -11,13 +11,18 @@ import physics.piece;
 import physics.rigid;
 import platform.controls;
 import scene;
+import signals;
 
 // Les composants de ce fichier, pour un monde qui doit savoir les lire ; et de quoi les faire bouger.
 method knowPhysics(world: World, files: Files) {
     world.know<Collider>("Collider");
     world.know<RigidBody>("RigidBody");
+    world.act<RigidBody, Vec3>("push", (b, way) => b.push(way));
     world.know<Trigger>("Trigger");
+    world.signal<Trigger>("entered", t => t.entered);
+    world.signal<Trigger>("exited", t => t.exited);
     world.know<CharacterController>("CharacterController");
+    world.act<CharacterController, Vec3>("push", (c, way) => c.push(way));
     world.forces = Rigid(files);
 }
 
@@ -66,7 +71,10 @@ class RigidBody extends Collider {
 }
 
 // Un endroit : il n'arrête rien, mais ses composants savent qui y entre et qui en sort, par touched et left.
-class Trigger extends Skin { }
+class Trigger extends Skin {
+    let entered: SignalOf<Entity> = SignalOf<Entity> { };   // quelqu'un entre
+    let exited: SignalOf<Entity> = SignalOf<Entity> { };    // quelqu'un sort
+}
 
 private let SKIN = 0.001;                   // ce qui reste toujours entre un marcheur et un mur, en mètres
 private let STEEP = 0.64;                   // une pente de plus de cinquante degrés ne se monte pas

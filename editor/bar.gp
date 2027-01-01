@@ -29,6 +29,7 @@ class Bar {
     private let search: Search = Search { };
 
     method find(ed: Editor) { search.open(ed); }
+    method pick(ed: Editor, hint: string, all: Found[]) { search.pick(ed, hint, all); }
 
     method draw(ed: Editor, a: Area) {
         let ui = ed.ui;

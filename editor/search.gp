@@ -10,7 +10,7 @@ import platform.input;
 import scene;
 
 // Une chose que l'on peut trouver. `detail` dit ce qu'elle est.
-private struct Found { name: string; detail: string; sign: Sign; ink: Ink; go: () => void; }
+struct Found { name: string; detail: string; sign: Sign; ink: Ink; go: () => void; }
 
 private let TALL = 30.0;                    // une ligne
 private let MOST = 60;                      // au-delà, il faut taper une lettre de plus
@@ -34,19 +34,31 @@ class Search {
         if (ui.wasClicked(a)) { open(ed); }
     }
 
-    method open(ed: Editor) {
+    method open(ed: Editor) { ask(ed, "Un objet, un fichier, un réglage, une action...", s => found(ed, s)); }
+
+    // Fait choisir l'une de ces choses.
+    method pick(ed: Editor, hint: string, all: Found[]) {
+        ask(ed, hint, s => {
+            let words = wordsIn(s);
+            let best: Found[][] = [[], [], []];
+            for (let f in all) { best[if (words.length == 0) 0 else rankOf(plain(f.name), plain(f.detail), words) ?? continue].push(f); }
+            return best[0] + best[1] + best[2];
+        });
+    }
+
+    private method ask(ed: Editor, hint: string, find: (string) => Found[]) {
         let ui = ed.ui;
         text = "";
         at = 0;
         let wide = min(620, ui.width - 40);
         let tall = min(66 + 13 * TALL, ui.height - 100);
         ui.open(area((ui.width - wide) / 2, 58, wide, tall), false, a => {
-            ui.field("search", area(a.x + 12, a.y + 12, a.width - 24, 32), text, "Un objet, un fichier, un réglage, une action...", s => { text = s; });
+            ui.field("search", area(a.x + 12, a.y + 12, a.width - 24, 32), text, hint, s => { text = s; });
             let input = ui.input;
             if (input.wasPressed(Key.Escape)) { ui.close(); return; }
             let now = ui.valueOf("search", text);
             if (now != text) { text = now; at = 0; }
-            let all = found(ed, now);
+            let all = find(now);
             if (input.wasTyped(Key.Down)) { at++; }
             if (input.wasTyped(Key.Up)) { at--; }
             at = if (all.length == 0) 0 else (at + all.length) % all.length;
@@ -76,7 +88,7 @@ class Search {
 
     // Ce qui porte ces mots, le plus proche d'abord. Sans rien taper : les actions.
     private static method(Found[]) found(ed: Editor, text: string) {
-        let words = plain(text).split(" ").filter(w => w != "");
+        let words = wordsIn(text);
         let all: Found[][] = [[], [], []];
         let look = (f: Found) => {
             let name = plain(f.name);
@@ -113,6 +125,8 @@ class Search {
         return if (best.length > MOST) best.slice(0, MOST) else best;
     }
 }
+
+private method(string[]) wordsIn(text: string) { return plain(text).split(" ").filter(w => w != ""); }
 
 // 0 : le nom commence ainsi ; 1 : l'un de ses mots ; 2 : ces lettres y sont ; null : il manque un mot.
 private method(int?) rankOf(name: string, detail: string, words: string[]) {

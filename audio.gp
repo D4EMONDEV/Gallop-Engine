@@ -163,5 +163,8 @@ method(double[]) heard(place: Vec3, reach: double, here: Vec3, right: Vec3) {
 
 method knowSounds(w: World, files: Files) {
     w.know<AudioSource>("AudioSource");
+    w.act<AudioSource>("play", a => a.play());
+    w.act<AudioSource>("stop", a => a.stop());
+    w.act<AudioSource, string>("play", (a, file) => a.play(file));
     w.sounds = Mixer(files);
 }

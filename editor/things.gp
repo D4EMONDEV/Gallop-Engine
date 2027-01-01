@@ -59,21 +59,32 @@ class Things {
             if (isMoving(ed) && rest.has(ui.x, ui.y)) { dropAt = Drop { parent: null, rank: ed.world.tops().length }; ui.rect(rest.atTop(2), Ink.Blue.color()); }
         });
         if (!isMoving(ed)) { return; }
-        if (let d = dropAt) { if (ui.wasDropped()) { move(ed, d); } }
+        if (let d = dropAt) {
+            if (!ui.wasDropped()) { return; }
+            let e = moving(ed)[0];
+            if (!ed.isChosen(e)) { ed.choose(e, false); }
+            move(ed, d);
+        }
     }
 
     // L'objet que l'on déplace suit la souris, par-dessus les panneaux.
     method drag(ed: Editor) {
-        if (!isMoving(ed)) { return; }
         let ui = ed.ui;
-        let all = ed.chosen();
+        let all = moving(ed);
+        if (all.length == 0) { return; }
         let text = if (all.length == 1) all[0].name else "${all.length} objets";
         let b = area(ui.x + 12, ui.y + 6, ui.textWidth(text, SMALL) + 20, 24);
         ui.box(b, Ink.Hover.color(), 6);
         ui.centered(b, text, SMALL, Ink.Text.color());
     }
 
-    private static method(bool) isMoving(ed: Editor) { return ed.ui.isDragging() && ed.ui.heldId().startsWith("object ") && !ed.isRunning() && ed.chosen().length > 0; }
+    // L'objet que l'on tire de la liste, ou tous ceux qui sont choisis s'il en est : vers un autre objet, ou vers un réglage qui en attend un.
+    static method(Entity[]) moving(ed: Editor) {
+        if (!ed.ui.isDragging() || !ed.ui.heldId().startsWith("object ")) { return []; }
+        let e = ed.world.find(ed.ui.heldId().substring(7).toInt() ?? return []) ?? return [];
+        return if (ed.isChosen(e)) ed.chosen() else [e];
+    }
+    private static method(bool) isMoving(ed: Editor) { return !ed.isRunning() && moving(ed).length > 0; }
 
     private method gather(e: Entity, depth: int, rows: Row[]) {
         if (e.isGone) { return; }
@@ -83,7 +94,7 @@ class Things {
     }
 
     // Un exemplaire se montre d'un bloc, tant qu'on ne l'ouvre pas.
-    private method(bool) isFolded(e: Entity) { return folded[e.id] ?? (e.head() == e && e.origin != 0 && e.parent()?.head() != e); }
+    private method(bool) isFolded(e: Entity) { return folded[e.id] ?? (e.head() == e && e.lost == null); }
 
     // Ce qui est derrière une ligne : du bleu si elle est choisie.
     private static method ground(ui: Ui, a: Area, isOn: bool) {
@@ -121,7 +132,7 @@ class Things {
         for (let m in marksOf(ed, e, look.sign)) {
             let spot = area(end - 3, a.y + 3, 19, 19);
             ui.put("sign ${m.kinds[0]} ${e.name}", spot);
-            ui.explain(spot, if (m.sign == Sign.Template) "Ouvrir son modèle" else if (m.sign == Sign.Code) "Ouvrir son code" else "Régler : ${m.kinds.map(k => titleOf(k).toLower()).join(", ")}");
+            ui.explain(spot, if (m.sign == Sign.Template) openName(e.template) else if (m.sign == Sign.Code) "Ouvrir son code" else "Régler : ${m.kinds.map(k => titleOf(k).toLower()).join(", ")}");
             if (ui.mark(spot, m.sign, 13, (if (isMine) Ink.Pale else Ink.Faint).color())) { follow(ed, e, m, spot); return; }
             end -= 19;
         }
@@ -141,15 +152,15 @@ class Things {
         if (ui.wasRightClicked(a)) { if (!isMine) { ed.choose(e, false); } ed.askAbout(e, ui.x, ui.y); return; }
         if (ui.wasClicked(a)) {
             let isMore = ui.input.isDown(Key.Control);
-            if (ui.input.isDown(Key.Shift) && ed.chosen().length > 0) { ed.chooseTo(e); } else if (isMore || !isMine) { ed.choose(e, isMore); }
+            if (ui.input.isDown(Key.Shift) && ed.chosen().length > 0) { ed.chooseTo(e); } else if (isMore) { ed.choose(e, true); }
         }
         ui.hold("object ${e.id}", a);
-        // Pris parmi plusieurs, il les emmène ; un simple clic ne garde que lui.
-        if (isMine && ed.doc.chosen.length > 1 && ui.wasTapped("object ${e.id}") && !ui.input.isDown(Key.Control) && !ui.input.isDown(Key.Shift)) { ed.choose(e, false); }
+        // Il se choisit quand on le relâche : on peut ainsi le tirer vers un réglage d'un autre. Pris parmi plusieurs, il les emmène ; un simple clic ne garde que lui.
+        if (ui.wasTapped("object ${e.id}") && !ui.input.isDown(Key.Control) && !ui.input.isDown(Key.Shift)) { ed.choose(e, false); }
         if (let f = Files.carried(ui)) {
-            if (a.has(ui.x, ui.y) && !isScene(f)) { ui.frame(a, Ink.Blue.color(), 6); if (ui.wasDropped()) { ed.dropFile(f, e); } }
+            if (a.has(ui.x, ui.y)) { ui.frame(a, Ink.Blue.color(), 6); if (ui.wasDropped()) { ed.dropFile(f, e); } }
         }
-        if (!isMoving(ed) || !a.has(ui.x, ui.y) || ed.chosen().any(c => c == e || e.isIn(c))) { return; }
+        if (!isMoving(ed) || !a.has(ui.x, ui.y) || moving(ed).any(c => c == e || e.isIn(c))) { return; }
         // Dans l'objet, ou entre deux.
         let part = (ui.y - a.y) / a.height;
         let line = (y: double) => ui.rect(area(at + 12, y - 1, a.right() - at - 12, 2), Ink.Blue.color());
@@ -200,6 +211,9 @@ class Things {
         });
     }
 }
+
+// Ce que dit le bouton qui ouvre ce modèle, ou cette scène.
+method(string) openName(file: string) { return if (isScene(file)) "Ouvrir la scène" else "Ouvrir le modèle"; }
 
 // Le signe d'un objet, et sa couleur, qui dit de quelle sorte il est.
 struct Look { sign: Sign; ink: Ink; }

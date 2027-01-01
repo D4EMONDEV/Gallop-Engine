@@ -52,6 +52,8 @@ class Thrower extends Component {
 
 // Compte les boîtes tombées, et dit quand c'est fini.
 class Score extends Component {
+    var thrower: Thrower? = null;           // qui lance les balles
+    let won: Signal = Signal { };           // toutes les boîtes sont par terre
     private var isOver: bool = false;
     private var isWon: bool = false;
 
@@ -62,9 +64,9 @@ class Score extends Component {
         if (left == 0) {
             isOver = true;
             isWon = true;
-            world().playSound("sons/gagne.ogg");
+            won.send();
             after(6, () => again());
-        } else if (world().every<Thrower>().all(t => t.balls == 0)) {
+        } else if (thrower?.balls == 0) {
             // La dernière balle roule peut-être encore.
             isOver = true;
             after(4, () => { if (world().every<Can>().all(c => c.isDown)) { isOver = false; } else { again(); } });
@@ -74,10 +76,9 @@ class Score extends Component {
 
     override method paint(hud: Hud) {
         let cans = world().every<Can>();
-        let balls = world().every<Thrower>().map(t => t.balls).sum();
         hud.box(16, 16, 196, 66, 8, rgb(0, 0, 0, 130));
         hud.text(28, 24, "Boîtes : ${cans.filter(c => c.isDown).length} / ${cans.length}", 18, Color.Gold);
-        hud.text(28, 50, "Balles : ${balls}", 18, Color.White);
+        hud.text(28, 50, "Balles : ${thrower?.balls ?? 0}", 18, Color.White);
         if (isWon) { hud.centered(hud.height / 3, "Chamboulé !", 64, Color.White); }
     }
 }

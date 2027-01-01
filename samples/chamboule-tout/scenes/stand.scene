@@ -405,5 +405,20 @@ entity 44 "Joueur" {
 }
 
 entity 45 "Score" {
-    Score { }
+    Score {
+        thrower { entity = 44 }
+
+        won {
+            calls = ["46 AudioSource.play"]
+        }
+    }
+}
+
+entity 46 "Fanfare" {
+    AudioSource {
+        file = "sons/gagne.ogg"
+        range = 0
+        isLooping = false
+        isOn = false
+    }
 }

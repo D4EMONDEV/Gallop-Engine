@@ -15,6 +15,7 @@
 //     coin.add(Spin { speed: 180 });
 import blocks;
 import core;
+import links;
 import maths.space;
 import platform.input;
 import template;
@@ -26,8 +27,10 @@ import ui;
 // et sont gardés avec la scène ; un champ « private » ne sert que pendant le jeu.
 abstract class Component {
     var isActive: bool = true;
-    private weak var owner: Entity? = null;
-    private var hasStarted: bool = false;
+    private weak var myEntity: Entity? = null;
+    private var amStarted: bool = false;
+    private var myKind: Kind? = null;           // sa classe, telle que le monde la connaît
+    private var myTies: Json[string]? = null;   // les objets que la scène lui fait désigner, et que l'on n'a pas encore trouvés
 
     // Une seule fois, quand le jeu commence ou que l'objet y arrive.
     method start() { }
@@ -43,7 +46,7 @@ abstract class Component {
     // À chaque image, par-dessus la 3D : un score, un message.
     method paint(hud: Hud) { }
 
-    method(Entity) entity() { return owner ?? throw EngineError { message: "ce composant n'est dans aucun objet" }; }
+    method(Entity) entity() { return myEntity ?? throw EngineError { message: "ce composant n'est dans aucun objet" }; }
     method(World) world() { return entity().world(); }
     method(Input) input() { return world().input; }
     method say(text: string) { world().say(text); }
@@ -57,19 +60,30 @@ abstract class Component {
     method playSound(file: string, volume: double) { playSound(file, volume, 30); }
     method playSound(file: string, volume: double, range: double) { world().sounds?.play(file, entity(), volume, range); }
 
-    // --- Pour Entity ---
+    // --- Pour Entity et World ---
 
     method join(e: Entity) {
-        if (owner != null) { throw EngineError { message: "ce composant est déjà dans un objet" }; }
-        owner = e;
+        if (myEntity != null) { throw EngineError { message: "ce composant est déjà dans un objet" }; }
+        myEntity = e;
     }
-    method leave() { owner = null; }
+    method leave() { myEntity = null; }
+    method(Entity?) ownerOrNull() { return myEntity; }
+    method(World?) worldOrNull() { return myEntity?.worldOrNull(); }
+    method(Kind?) kindInWorld() { return myKind; }
+    method sortAs(k: Kind?) { myKind = k; }
+    method(Json[string]?) tiesInScene() { return myTies; }
+    method tieLater(all: Json[string]?) { myTies = all; }
     // Son objet est-il encore dans le monde ?
-    method(bool) isThere() { return if (let e = owner) !e.isGone && e.isHome() else false; }
+    method(bool) isThere() { return if (let e = myEntity) !e.isGone && e.isHome() else false; }
 
     // Prend-il part au jeu en ce moment ?
-    method(bool) isPlaying() { return isActive && (if (let e = owner) !e.isGone else false); }
-    method begin() { if (!hasStarted && isPlaying()) { hasStarted = true; start(); } }
+    method(bool) isPlaying() { return isActive && (if (let e = myEntity) !e.isGone else false); }
+    method begin() {
+        if (amStarted || !isPlaying()) { return; }
+        amStarted = true;
+        if (let w = worldOrNull()) { w.acting = this; }
+        start();
+    }
 }
 
 // Un composant dont ce programme-ci n'a pas la classe : l'éditeur n'a pas celles d'un jeu. Il garde ce qu'il contient, sans rien en faire.
@@ -92,10 +106,11 @@ class Unknown extends Component {
 // Ce que montre ce composant : lui-même, sauf pour un Unknown.
 method(Component) shown(p: Component) { return if (p is Unknown(u)) u.twin ?? p else p; }
 
+// Un objet du monde. world().add("Pièce", place) en fait un.
 class Entity {
-    let id: int;                            // le même dans le fichier de la scène, et pendant le jeu
-    var name: string;
-    var position: Vec3;                     // son milieu, vu de l'objet qui le porte, ou du monde
+    let id: int = 0;                        // le même dans le fichier de la scène, et pendant le jeu
+    var name: string = "";
+    var position: Vec3 = Vec3 { };          // son milieu, vu de l'objet qui le porte, ou du monde
     var rotation: Vec3 = Vec3 { };          // penché vers nous (x), tourné comme une toupie (y), penché sur le côté (z)
     var scale: Vec3 = Vec3 { x: 1, y: 1, z: 1 };
     var isGone: bool = false;
@@ -112,13 +127,6 @@ class Entity {
     private var knownTurn: Vec3 = Vec3 { };
     private var knownSize: Vec3 = Vec3 { x: 1, y: 1, z: 1 };
 
-    constructor(home: World, id: int, name: string, place: Vec3) {
-        this.home = home;
-        this.id = id;
-        this.name = name;
-        this.position = place;
-    }
-
     method(World) world() { return home ?? throw EngineError { message: "« ${name} » n'est plus dans aucun monde" }; }
 
     // --- Ses composants ---
@@ -127,7 +135,7 @@ class Entity {
     method(T) add<T>(part: T) {
         part.join(this);
         parts.push(part);
-        home?.change();
+        if (let w = home) { w.greet(part); w.change(); }
         return part;
     }
 
@@ -142,11 +150,19 @@ class Entity {
 
     // Met ce composant à la place de celui de ce rang ; null le retire.
     method replace(rank: int, part: Component?) {
-        parts[rank].leave();
-        home?.change();
-        if (part == null) { parts.removeAt(rank); return; }
-        part.join(this);
-        parts[rank] = part;
+        let old = parts[rank];
+        let ties = home?.tiesTo(this) ?? [];            // qui le désignait désigne le nouveau
+        old.leave();
+        if (part == null) { parts.removeAt(rank); } else {
+            part.join(this);
+            parts[rank] = part;
+        }
+        if (let w = home) {
+            if (part != null) { w.greet(part); w.succeed(old, part); }
+            w.change();
+            w.tieAll(false);
+        }
+        for (let t in ties) { t(); }
     }
 
     // --- Ceux qu'il porte ---
@@ -213,8 +229,10 @@ class Entity {
 
     method hold(e: Entity, rank: int?) { e.holder = this; held.insert(rank ?? held.length, e); }
     method drop(e: Entity) { e.holder = null; if (let i = held.indexOf(e)) { held.removeAt(i); } }
+    method enter(w: World) { home = w; }
     method forget() { home = null; }
     method(bool) isHome() { return home != null; }
+    method(World?) worldOrNull() { return home; }
     // Fait partie de cet exemplaire ; null : ne vient plus d'aucun modèle.
     method follow(head: Entity?, origin: int, template: string) { first = head; this.origin = origin; this.template = template; }
 }
@@ -266,16 +284,6 @@ interface Sounds {
 // Ce qu'un composant a demandé pour plus tard.
 private class Later { var left: double; let part: Component; let action: () => void; }
 
-// Ce que le monde sait d'une classe de composants.
-class Kind {
-    let name: string;
-    let read: (Json) => Component;
-    let suits: (Component) => bool;
-
-    // Un composant neuf.
-    method(Component) make() { return read(parseJson("{}")); }
-}
-
 // Tous les composants d'une classe.
 private interface Kept { }
 private class Group<T> implements Kept {
@@ -283,8 +291,11 @@ private class Group<T> implements Kept {
     let same: Component[] = [];             // les mêmes ; T peut être une interface, qui ne dit pas si le composant joue
 }
 
-// Ce qui est écrit d'une scène.
-struct SavedPart { kind: string; data: Json; }
+// Ce que le composant de ce rang, dans cet objet, désigne par ce champ.
+private struct Tie { entity: int; rank: int; field: string; value: Json; }
+private struct Aimed { part: Component; link: Link; ids: int[]; }
+// Un objet que l'on donne à un modèle, et celui de ses objets qui le portera.
+private struct Arrived { holder: int; block: Block; }
 
 let VERSION = 1;                            // celle de l'écriture des scènes, que dit leur première ligne
 private let WORDS = ["scene", "prefab", "sky", "entity", "copy", "piece", "change"];        // ce qu'une scène dit d'elle-même : aucun composant ne s'appelle ainsi
@@ -317,11 +328,19 @@ class World {
     private var lowestId: int = 0;
     private var next: string? = null;       // la scène demandée par un composant
     private var waiting: Later[] = [];
+    var acting: Component? = null;          // celui qui est en train de jouer, hors de sa méthode update : voir actor
+    private var playing: Component[] = [];
+    private var turn: int = -1;             // le rang, dans `playing`, de celui dont c'est le tour
+    private var hasLinks: bool = false;     // une classe au moins désigne d'autres objets
+    private var loose: Component[] = [];    // ceux qui désignent des objets que l'on n'a pas encore trouvés
+    private var numbered: Entity[int]? = null;
+    private let told: bool[string] = [];
 
     constructor(input: Input) {
         this.input = input;
         know<Shape>("Shape");
         know<Model>("Model");
+        act<Model, string>("play", (m, name) => m.play(name));
         know<Light>("Light");
         know<Camera>("Camera");
     }
@@ -334,7 +353,8 @@ class World {
     // Un nouvel objet, vide, à cet endroit.
     method(Entity) add(name: string, place: Vec3) { return add(name, place, null); }
     method(Entity) add(name: string, place: Vec3, parent: Entity?) {
-        let e = Entity(this, freshId(), name, place);
+        let e = Entity { id: freshId(), name: name, position: place };
+        e.enter(this);
         settle(e, parent, null);
         return e;
     }
@@ -346,7 +366,13 @@ class World {
         if (e != null) { named[name] = e; }
         return e;
     }
-    method(Entity?) find(id: int) { return all().find(e => e.id == id); }
+    method(Entity?) find(id: int) {
+        if (let known = numbered) { return known[id]; }
+        let all: Entity[int] = [];
+        for (let e in this.all()) { if (!all.contains(e.id)) { all[e.id] = e; } }
+        numbered = all;
+        return all[id];
+    }
 
     // Ceux que personne ne porte.
     method(Entity[]) tops() { return roots; }
@@ -397,6 +423,7 @@ class World {
         changes++;
         flat = null;
         running = null;
+        numbered = null;
         if (groups.length > 0) { groups.clear(); }
         if (named.length > 0) { named.clear(); }
     }
@@ -410,6 +437,7 @@ class World {
     private method settle(e: Entity, parent: Entity?, rank: int?) {
         if (parent != null) { parent.hold(e, rank); } else if (rank != null) { roots.insert(rank, e); } else { roots.push(e); }
         change();
+        tieAll(false);
     }
 
     private method take(e: Entity) {
@@ -420,6 +448,18 @@ class World {
     // Le retire tout de suite, avec ceux qu'il porte. Pendant le jeu, un composant écrit plutôt entity().remove().
     method delete(e: Entity) {
         take(e);
+        lose(e);
+    }
+
+    // Cet objet et ceux qu'il porte ne sont plus dans ce monde : leurs composants ne désignent et n'écoutent plus personne.
+    private method lose(e: Entity) {
+        for (let c in e.children()) { lose(c); }
+        for (let p in e.all()) {
+            let k = p.kindInWorld() ?? continue;
+            for (let l in k.links) { let hide = l.hide; hide(p); }
+            for (let s in k.signals) { let of = s.of; of(p)?.clear(); }
+        }
+        e.isGone = true;
         e.forget();
     }
 
@@ -435,17 +475,27 @@ class World {
     // --- Le jeu ---
 
     // Fait commencer les composants qui n'ont pas commencé : tous connaissent alors le monde entier, avant le premier pas et la première image.
-    method begin() { for (let p in components()) { p.begin(); } }
+    method begin() {
+        tieAll(true);
+        for (let p in components()) { p.begin(); }
+        acting = null;
+    }
 
     method update(seconds: double) {
         begin();
-        for (let p in components()) { if (p.isPlaying()) { p.update(seconds); } }       // un composant ajouté pendant ce pas attend le suivant
+        playing = components();                 // un composant ajouté pendant ce pas attend le suivant
+        for (let i, p in playing) { if (p.isPlaying()) { turn = i; p.update(seconds); } }
+        turn = -1;
         if (waiting.length > 0) { hurry(seconds); }
+        acting = null;
         if (hasGone) { sweep(); }
         if (let f = forces) { f.step(this, seconds); }
         if (hasGone) { sweep(); }
         if (let s = next) { next = null; load(folder + s); }
     }
+
+    // Celui qui est en train de jouer : un signal retient ainsi qui s'y branche.
+    method(Component?) actor() { return acting ?? (if (turn >= 0) playing[turn] else null); }
 
     // Voir Component.after.
     method later(seconds: double, part: Component, action: () => void) { waiting.push(Later { left: seconds, part: part, action: action }); }
@@ -461,7 +511,7 @@ class World {
         }
         waiting = rest;
         due.sortBy(w => w.left);
-        for (let w in due) { if (w.part.isThere()) { let f = w.action; f(); } }
+        for (let w in due) { if (w.part.isThere()) { acting = w.part; let f = w.action; f(); } }
     }
 
     // Fait entendre ce fichier, .wav ou .ogg, partout pareil : une musique, le bruit d'un bouton.
@@ -479,12 +529,27 @@ class World {
     // Retire tous ceux qui sont partis pendant ce pas.
     private method sweep() {
         hasGone = false;
+        for (let e in all().filter(x => x.isGone)) { mark(e); }
+        if (hasLinks) { cut(); }
         for (let e in all().filter(x => x.isGone)) {
             if (let p = e.parent()) { p.drop(e); }
-            e.forget();
+            lose(e);
         }
         roots = roots.filter(e => !e.isGone);
         change();
+    }
+
+    // Ceux que porte un objet s'en vont avec lui.
+    private static method mark(e: Entity) { for (let c in e.children()) { c.isGone = true; mark(c); } }
+    // Plus personne ne désigne ceux qui s'en vont.
+    private method cut() {
+        for (let p in components()) {
+            for (let l in (kindAt(p) ?? continue).links) {
+                let targets = l.targets;
+                let all = targets(p);
+                if (all.any(e => e.isGone)) { let aim = l.aim; aim(p, all.filter(e => !e.isGone)); }
+            }
+        }
     }
 
     // Passe à cette scène à la fin de ce pas de jeu : world().loadScene("scenes/niveau 2.scene").
@@ -499,23 +564,162 @@ class World {
     }
     method(Kind[]) known() { return kinds; }
 
+    // Ce que désigne, ce qu'envoie et ce que sait faire la classe que l'on vient de donner à know. Là aussi, l'éditeur s'en charge.
+    //
+    //     w.link<Alarm, Door>("door", p => p.door, (p, x) => { p.door = x; });
+    //     w.signal<Door>("opened", p => p.opened);
+    //     w.act<Alarm>("ring", p => p.ring());
+    method link<P, T>(name: string, get: (P) => T?, set: (P, T?) => void) {
+        addLink(Link { name: name, isList: false,
+            targets: p => { if (p is P(x)) { if (let t = get(x)) { if (let e = t.ownerOrNull()) { return [e]; } } } return []; },
+            aim: (p, all) => { if (p is P(x)) { set(x, if (all.length > 0) all[0].get<T>() else null); } },
+            hide: p => { if (p is P(x)) { let old = get(x); set(x, null); return () => set(x, old); } return () => { }; } });
+    }
+    method links<P, T>(name: string, get: (P) => T[]) {
+        addLink(Link { name: name, isList: true,
+            targets: p => { let all: Entity[] = []; if (p is P(x)) { for (let t in get(x)) { all.push(t.ownerOrNull() ?? continue); } } return all; },
+            aim: (p, all) => { if (p is P(x)) { let list = get(x); list.clear(); for (let e in all) { list.push(e.get<T>() ?? continue); } } },
+            hide: p => { if (p is P(x)) { let list = get(x); let old = list.copy(); list.clear(); return () => list.pushAll(old); } return () => { }; } });
+    }
+    // De même, pour un objet et non un de ses composants.
+    method linkEntity<P>(name: string, get: (P) => Entity?, set: (P, Entity?) => void) {
+        addLink(Link { name: name, isList: false,
+            targets: p => { if (p is P(x)) { if (let e = get(x)) { return [e]; } } return []; },
+            aim: (p, all) => { if (p is P(x)) { set(x, if (all.length > 0) all[0] else null); } },
+            hide: p => { if (p is P(x)) { let old = get(x); set(x, null); return () => set(x, old); } return () => { }; } });
+    }
+    method linkEntities<P>(name: string, get: (P) => Entity[]) {
+        addLink(Link { name: name, isList: true,
+            targets: p => { return if (p is P(x)) get(x).copy() else []; },
+            aim: (p, all) => { if (p is P(x)) { let list = get(x); list.clear(); list.pushAll(all); } },
+            hide: p => { if (p is P(x)) { let list = get(x); let old = list.copy(); list.clear(); return () => list.pushAll(old); } return () => { }; } });
+    }
+    private method addLink(l: Link) { kinds.last().links.push(l); hasLinks = true; }
+
+    method signal<P>(name: string, get: (P) => Plug) { kinds.last().signals.push(SignalField { name: name, of: p => { if (p is P(x)) { return get(x); } return null; } }); }
+
+    // Une méthode qu'un signal peut appeler ; avec ce qu'il apporte, ou sans.
+    method act<P>(name: string, run: (P) => void) { kinds.last().acts.push(PlainAct { name: name, run: p => { if (p is P(x)) { run(x); } } }); }
+    method act<P, T>(name: string, run: (P, T) => void) { kinds.last().acts.push(ActOf<T> { name: name, run: (p, v) => { if (p is P(x)) { run(x, v); } } }); }
+
+    // Fait ce que dit une ligne d'un signal, « 12 Door.open ».
+    method call<T>(text: string, value: T) {
+        let c = orderIn(text);
+        let e = if (c == null) null else find(c.entity);
+        if (c == null || e == null || e.isGone) { return; }          // l'objet est parti : il n'y a plus personne à prévenir
+        let k = kinds.find(k => k.name == c.kind);
+        let p = if (k == null) null else e.all().find(p => { let suits = k.suits; return suits(p); });
+        if (k == null || p == null) { warn("« ${e.name} » n'a pas de ${c.kind} : le signal qui devait faire ${c.kind}.${c.act} n'y fait rien"); return; }
+        acting = p;
+        for (let a in k.acts) { if (a.name == c.act && a is ActOf<T>(own)) { let run = own.run; run(p, value); return; } }
+        for (let a in k.acts) { if (a.name == c.act && a is PlainAct(own)) { let run = own.run; run(p); return; } }
+        warn("${c.kind} n'a pas de méthode ${c.act} qu'un signal peut appeler");
+    }
+    private method warn(text: string) { if (!(told[text] ?? false)) { told[text] = true; say(text); } }
+
+    // La classe de ce composant ; null si personne ne l'a donnée.
+    private method(Kind?) kindAt(p: Component) {
+        if (p is Unknown) { return null; }
+        if (let k = p.kindInWorld()) { return k; }
+        var best: Kind? = null;
+        for (let k in kinds) { if (k.suits(p) && (best == null || best.suits(k.make()))) { best = k; } }     // la plus précise, si l'une hérite d'une autre
+        p.sortAs(best);
+        return best;
+    }
+
+    // Un composant arrive : ses signaux savent qui les envoie.
+    method greet(p: Component) { if (let k = kindAt(p)) { for (let s in k.signals) { let of = s.of; of(p)?.plugTo(p); } } }
+
+    // Il en remplace un autre, de la même classe : ceux qui écoutaient l'ancien l'écoutent.
+    method succeed(old: Component, new: Component) {
+        let k = kindAt(new) ?? return;
+        if (kindAt(old) != k) { return; }
+        for (let s in k.signals) { let of = s.of; if (let was = of(old)) { of(new)?.takeOver(was); } }
+    }
+
+    // De quoi faire désigner de nouveau cet objet à tous ceux qui le désignent.
+    method((() => void)[]) tiesTo(e: Entity) {
+        let found: (() => void)[] = [];
+        if (!hasLinks) { return found; }
+        for (let p in components()) {
+            for (let l in (kindAt(p) ?? continue).links) {
+                let targets = l.targets;
+                let all = targets(p);
+                if (all.contains(e)) { let aim = l.aim; found.push(() => aim(p, all)); }
+            }
+        }
+        return found;
+    }
+
+    // Met les vrais objets à la place des numéros qu'une scène a donnés. `isLast` : ce qui manque encore ne viendra plus.
+    method tieAll(isLast: bool) {
+        if (loose.length == 0) { return; }
+        let all = loose;
+        loose = [];
+        for (let p in all) { if (!tie(p) && !isLast) { loose.push(p); } }
+    }
+    private method(bool) tie(p: Component) {
+        let ties = p.tiesInScene() ?? return true;
+        for (let l in (kindAt(p) ?? return true).links) {
+            let v = ties[l.name] ?? continue;
+            let ids = if (l.isList) v.items().map(x => refIn(x) ?? -1) else [refIn(v) ?? -1];
+            let found: Entity[] = [];
+            for (let id in ids) { found.push(find(id) ?? continue); }
+            let aim = l.aim;
+            aim(p, found);
+            let targets = l.targets;
+            if (targets(p).length == ids.length) { ties.remove(l.name); }
+        }
+        if (ties.length == 0) { p.tieLater(null); }
+        return ties.length == 0;
+    }
+
     // Le nom de la classe de ce composant.
     method(string) kindOf(p: Component) {
         if (p is Unknown(u)) { return u.kind; }
-        var best: Kind? = null;
-        for (let k in kinds) { if (k.suits(p) && (best == null || best.suits(k.make()))) { best = k; } }     // la plus précise, si l'une hérite d'une autre
-        return best?.name ?? throw EngineError { message: "un composant de « ${p.entity().name} » est d'une classe inconnue : il manque world.know<...>(\"...\")" };
+        return kindAt(p)?.name ?? throw EngineError { message: "un composant de « ${p.entity().name} » est d'une classe inconnue : il manque world.know<...>(\"...\")" };
     }
 
     // Ce qu'il contient : une copie, que l'on peut changer.
-    method(Json) dataOf(p: Component) { return parseJson(if (p is Unknown(u)) toJson(u.data) else toJson(p)); }
+    method(Json) dataOf(p: Component) {
+        if (p is Unknown(u)) { return parseJson(toJson(u.data)); }
+        let links = kindAt(p)?.links ?? [];
+        if (links.length == 0) { return parseJson(toJson(p)); }
+        // Un objet désigné s'écrit par son numéro, et non avec tout ce qu'il contient.
+        let now = links.map(l => written(p, l));
+        let backs = links.map(l => { let hide = l.hide; return hide(p); });
+        let data = parseJson(toJson(p));
+        for (let back in backs) { back(); }
+        for (let i, l in links) { data.fields()[l.name] = now[i]; }
+        return data;
+    }
+    private method(Json) written(p: Component, l: Link) {
+        let targets = l.targets;
+        let all = targets(p).filter(e => !e.isGone);
+        if (let v = (p.tiesInScene() ?? [])[l.name]) { if (l.isList || all.length == 0) { return v; } }        // ce que l'on n'a pas trouvé n'est pas perdu
+        return if (l.isList) Json.List(all.map(e => refTo(e.id))) else if (all.length == 0) Json.Null else refTo(all[0].id);
+    }
 
     method(Component) read(kind: string, data: Json) {
         let k = kinds.find(x => x.name == kind);
         if (k == null) { if (let make = foreign) { return make(kind, data); } }
         if (k == null) { throw EngineError { message: "la scène contient un composant « ${kind} » inconnu : il manque world.know<${kind}>(\"${kind}\")" }; }
-        return k.read(data);
+        if (k.links.length == 0) { return sorted(k, k.read(data)); }
+        let fields = data.fields().copy();
+        let ties: Json[string] = [];
+        for (let l in k.links) {
+            let v = fields[l.name] ?? continue;
+            fields.remove(l.name);
+            if (v is Null || v is List(all) && all.length == 0) { continue; }
+            let isRight = if (l.isList) v is List(all) && all.all(x => refIn(x) != null) else refIn(v) != null;
+            if (!isRight) { throw JsonError { message: "« ${l.name} » désigne ${if (l.isList) "des objets" else "un objet"}, comme { entity = 12 }" }; }
+            ties[l.name] = v;
+        }
+        let p = sorted(k, k.read(Json.Object(fields)));
+        if (ties.length > 0) { p.tieLater(ties); loose.push(p); }
+        return p;
     }
+    private static method(Component) sorted(k: Kind, p: Component) { p.sortAs(k); return p; }
 
     // --- Garder une scène dans un fichier ---
 
@@ -562,13 +766,14 @@ class World {
             return all;
         }
         let t = templateOf(e.template);
+        let numbers = numbersOf(e);
         let ids: string[] = [];
         let isThere: bool[int] = [];
         let pieces: Block[] = [];
         for (let p in piecesOf(e)) {
             isThere[p.origin] = true;
             if (p != e) { ids.push("${p.origin}:${p.id}"); }
-            let c = changeOf(this, p, t) ?? continue;
+            let c = changeOf(this, p, t, numbers) ?? continue;
             if (p != e) { pieces.push(c); continue; }
             for (let name, value in c.fields) { all.fields[name] = value; }
             all.blocks.pushAll(c.blocks);
@@ -586,25 +791,25 @@ class World {
         return b.blocks.length > 0 || ["scale", "gone", "hasOwnParts"].any(name => b.fields.contains(name));
     }
 
-    // L'objet que décrit ce bloc. `isCopy` : c'est un autre, qui lui ressemble.
-    private method(Entity) made(b: Block, isCopy: bool) {
-        let id = if (isCopy) freshId() else b.id ?? throw BlocksError { message: "ligne ${b.line} : il manque le numéro de cet objet, comme entity 12 \"Arbre\"", line: b.line };
+    // L'objet que décrit ce bloc.
+    private method(Entity) made(b: Block) {
+        let id = b.id ?? throw BlocksError { message: "ligne ${b.line} : il manque le numéro de cet objet, comme entity 12 \"Arbre\"", line: b.line };
         lastId = max(lastId, id);
-        if (b.kind == "copy") { return copied(b, id, isCopy); }
-        let e = Entity(this, id, b.name ?? "", pointIn(b, "position") ?? Vec3 { });
+        if (b.kind == "copy") { return copied(b, id); }
+        let e = Entity { id: id, name: b.name ?? "", position: pointIn(b, "position") ?? Vec3 { } };
+        e.enter(this);
         e.rotation = pointIn(b, "rotation") ?? e.rotation;
         e.scale = pointIn(b, "scale") ?? e.scale;
-        addAll(e, b, isCopy);
+        addAll(e, b);
         return e;
     }
 
     // Lui donne les composants et les objets qui sont dans ce bloc.
-    private method addAll(e: Entity, b: Block, isCopy: bool) {
+    private method addAll(e: Entity, b: Block) {
         for (let c in b.blocks) {
-            if (isObject(c)) { e.hold(made(c, isCopy), null); } else if (!WORDS.contains(c.kind)) { e.add(readPart(c)); }
+            if (isObject(c)) { e.hold(made(c), null); } else if (!WORDS.contains(c.kind)) { e.add(readPart(c)); }
         }
     }
-    private static method(bool) isObject(b: Block) { return b.kind is "entity" or "copy"; }
 
     private method(Component) readPart(b: Block) {
         try { return read(b.kind, b.data()); } catch (e: JsonError) { throw BlocksError { message: "ligne ${b.line}, ${b.kind} : ${e.message}", line: b.line }; }
@@ -614,10 +819,18 @@ class World {
     method(string) textOf(e: Entity) { return Block { blocks: [blockOf(e)] }.text(); }
     // De même, sans modèle : pour qui n'a pas à le lire.
     method(string) wholeTextOf(e: Entity) { return Block { blocks: [blockOf(e, true)] }.text(); }
+    // `isCopy` : c'est un autre, qui lui ressemble. Il prend de nouveaux numéros, et ses objets se désignent entre eux comme avant.
     method(Entity) fromText(text: string, parent: Entity?, rank: int?, isCopy: bool) {
-        let b = parseBlocks(text).blocks.find(x => isObject(x)) ?? throw BlocksError { message: "il n'y a aucun objet", line: 0 };
-        if (!isCopy) { lastId = max(lastId, highest(b)); }
-        let e = made(b, isCopy);
+        var b = parseBlocks(text).blocks.find(x => isObject(x)) ?? throw BlocksError { message: "il n'y a aucun objet", line: 0 };
+        if (isCopy) {
+            let to: int[int] = [];
+            renumber(b, () => freshId(), to);
+            b = renumbered(b, to, false);
+        } else { lastId = max(lastId, highest(b)); }
+        return install(b, parent, rank);
+    }
+    private method(Entity) install(b: Block, parent: Entity?, rank: int?) {
+        let e = made(b);
         settle(e, parent, rank);
         return e;
     }
@@ -644,10 +857,12 @@ class World {
     private method fill(sky: Sky, all: Block[]) {
         lastId = 0;
         for (let b in all) { lastId = max(lastId, highest(b)); }
-        let read = all.map(b => made(b, false));
-        for (let e in roots) { e.forget(); }
+        loose = [];
+        let read = all.map(b => made(b));
+        for (let e in roots) { lose(e); }
         roots = read;
         change();
+        tieAll(false);
         this.sky = sky;
     }
 
@@ -655,7 +870,7 @@ class World {
     private static method(int) highest(b: Block) {
         var id = if (isObject(b)) b.id ?? 0 else 0;
         if (b.kind == "copy") { for (let of, here in idsIn(b)) { id = max(id, here); } }
-        for (let c in b.blocks) { if (isObject(c) || c.kind == "piece") { id = max(id, highest(c)); } }
+        for (let c in b.blocks) { id = max(id, if (isObject(c) || c.kind == "piece") highest(c) else highestTie(c)); }
         return id;
     }
 
@@ -665,7 +880,7 @@ class World {
     method(Entity) instantiate(path: string, place: Vec3) { return copyOf(path, place, null); }
     method(Entity) copyOf(path: string, place: Vec3, parent: Entity?) {
         let t = templateOf(path);
-        let e = pieceOf(t, t.root, Copying { isNew: true }, path, null);
+        let e = pieceOf(t, t.root, Copying { }, path, null);
         e.position = place;
         settle(e, parent, null);
         return e;
@@ -680,59 +895,149 @@ class World {
 
     // L'objet du modèle dont celui-ci est la copie, et ce que contiennent ses composants ; null s'il ne vient d'aucun modèle.
     method(Entity?) originalOf(e: Entity) { return if (let h = e.head()) templateOf(h.template).pieces[e.origin] else null; }
-    method(SavedPart[]) originalParts(e: Entity) { return if (let h = e.head()) templateOf(h.template).parts[e.origin] ?? [] else []; }
+    method(SavedPart[]) originalParts(e: Entity) {
+        let h = e.head() ?? return [];
+        let ids = numbersOf(h);
+        return (templateOf(h.template).parts[e.origin] ?? []).map(p => SavedPart { kind: p.kind, data: readdressed(p.data, id => ids[id]) });
+    }
+
+    // Le numéro, ici, de chaque objet du modèle de cet exemplaire.
+    private method(int[int]) numbersOf(head: Entity) {
+        let ids: int[int] = [];
+        for (let p in piecesOf(head)) { ids[p.origin] = p.id; }
+        return ids;
+    }
 
     // Le modèle `path` est-il `other`, ou s'en sert-il ? Un modèle ne peut pas se contenir lui-même.
     method(bool) isMadeOf(path: string, other: string) { return path == other || templateOf(path).home.all().any(e => e.template == other); }
 
     // Remet cet exemplaire comme son modèle, à la même place.
-    method(Entity) renew(e: Entity) { return again(e, e.template); }
-    private method(Entity) again(e: Entity, path: string) {
+    method(Entity) renew(e: Entity) { return again(e, e.template, numbersOf(e)); }
+    // `ids` : le numéro, ici, de chaque objet du modèle.
+    private method(Entity) again(e: Entity, path: string, ids: int[int]) {
         let t = templateOf(path);
-        let n = pieceOf(t, t.root, Copying { ids: [t.root.id: e.id] }, path, null);
+        ids[t.root.id] = e.id;
+        let n = pieceOf(t, t.root, Copying { ids: ids }, path, null);
         n.name = e.name;
         n.position = e.position;
         n.rotation = e.rotation;
         let parent = e.parent();
         let rank = rankOf(e);
-        delete(e);
-        settle(n, parent, rank);
+        rebuilding(() => {
+            delete(e);
+            settle(n, parent, rank);
+        });
         return n;
+    }
+
+    // `action` refait des objets, sous les mêmes numéros : qui désignait les anciens désigne les nouveaux.
+    method rebuilding(action: () => void) {
+        let known: Aimed[] = [];
+        if (hasLinks) {
+            for (let p in components()) {
+                for (let l in (kindAt(p) ?? continue).links) {
+                    let targets = l.targets;
+                    let ids = targets(p).map(e => e.id);
+                    if (ids.length > 0) { known.push(Aimed { part: p, link: l, ids: ids }); }
+                }
+            }
+        }
+        action();
+        for (let a in known) {
+            if (!a.part.isThere()) { continue; }
+            let now: Entity[] = [];
+            for (let id in a.ids) { now.push(find(id) ?? continue); }
+            let aim = a.link.aim;
+            aim(a.part, now);
+        }
     }
 
     // Garde cet objet dans ce fichier, avec ceux qu'il porte, comme modèle ; il en devient le premier exemplaire.
     method(Entity) toTemplate(e: Entity, path: string) {
+        let ties = outward(e);
         let w = workshop([]);
-        w.fromText(textOf(e), null, null, true).position = Vec3 { };
+        let to: int[int] = [];
+        let b = blockOf(e);
+        renumber(b, () => w.freshId(), to);
+        w.install(renumbered(b, to, true), null, null).position = Vec3 { };
         w.writeTemplate(path);
         templates.remove(path);
-        return again(e, path);
+        return relinked(again(e, path, turned(to)), ties);
+    }
+
+    // Ce que désignent, hors de cet objet, ses composants et ceux des objets qu'il porte : son modèle ne peut pas le savoir, et cela reste à lui.
+    private method(Tie[]) outward(e: Entity) {
+        let all: Entity[] = [];
+        gather(e, all);
+        let isIn: int[int] = [];
+        for (let x in all) { isIn[x.id] = x.id; }
+        let found: Tie[] = [];
+        for (let x in all) {
+            for (let i, p in partsOf(x)) {
+                for (let name, v in p.data.fields()) { if (readdressed(v, id => isIn[id]) != v) { found.push(Tie { entity: x.id, rank: i, field: name, value: v }); } }
+            }
+        }
+        return found;
+    }
+    private method(Entity) relinked(head: Entity, ties: Tie[]) {
+        for (let t in ties) {
+            let e = find(t.entity) ?? continue;
+            if (t.rank >= e.all().length) { continue; }
+            let p = e.all()[t.rank];
+            let data = dataOf(p);
+            data.fields()[t.field] = t.value;
+            e.replace(t.rank, read(kindOf(p), data));
+        }
+        return head;
+    }
+    private static method(int[int]) turned(ids: int[int]) {
+        let all: int[int] = [];
+        for (let a, b in ids) { all[b] = a; }
+        return all;
     }
 
     // Donne à son modèle tout ce que cet exemplaire a de différent : les autres le suivront.
     method(Entity) teach(e: Entity) {
         let path = e.template;
+        if (isSceneFile(path) && (e.all().length > 0 || e.scale != vec(1, 1, 1))) {
+            throw EngineError { message: "une scène n'a ni taille ni composants : mets-les sur un de ses objets, et non sur « ${e.name} »" };
+        }
         let old = templateOf(path);
         let t = opened(path);                   // un autre, que l'on peut changer
         let w = t.home;
+        let ties = outward(e);
         let isThere: bool[int] = [];
+        let to: int[int] = [];                  // le numéro, dans le modèle, de chaque objet de cet exemplaire
+        let arrivals: Arrived[] = [];
         for (let p in piecesOf(e)) {
             isThere[p.origin] = true;
-            if (changeOf(this, p, old) == null) { continue; }
+            to[p.id] = p.origin;
+        }
+        for (let p in piecesOf(e)) {
+            for (let c in p.children()) {
+                if (c.head() == e) { continue; }
+                let b = blockOf(c);
+                renumber(b, () => w.freshId(), to);
+                arrivals.push(Arrived { holder: p.origin, block: b });
+            }
+        }
+        let ids = numbersOf(e);
+        for (let p in piecesOf(e)) {
+            if (changeOf(this, p, old, ids) == null) { continue; }
             let o = t.pieces[p.origin] ?? continue;
             if (p != e) { o.name = p.name; o.position = p.position; o.rotation = p.rotation; }
             o.scale = p.scale;
             while (o.all().length > 0) { o.replace(o.all().length - 1, null); }
-            for (let s in partsOf(p)) { o.add(w.read(s.kind, s.data)); }
-            for (let c in p.children()) { if (c.head() != e) { w.fromText(textOf(c), o, null, true); } }
+            for (let s in partsOf(p)) { o.add(w.read(s.kind, readdressed(s.data, id => to[id]))); }
         }
+        for (let a in arrivals) { w.install(renumbered(a.block, to, true), t.pieces[a.holder], null); }
         for (let id, o in t.pieces) { if (!(isThere[id] ?? false) && (o.parent() == null || (isThere[o.parent()!.id] ?? false))) { w.delete(o); } }
         let id = e.id;
         let text = toText();                    // les autres exemplaires, par rapport au modèle d'avant
         w.writeTemplate(path);
         templates.clear();
         fromText(text);
-        return renew(find(id)!);
+        return relinked(again(find(id)!, path, turned(to)), ties);
     }
 
     // Des modèles ont changé sur le disque : les relit, et leurs exemplaires les suivent.
@@ -749,7 +1054,14 @@ class World {
     // Écrit le premier objet de ce monde dans ce fichier : c'est un modèle entier.
     method writeTemplate(path: string) {
         createFolder(folder + path.substring(0, path.lastIndexOf("/") ?? 0));
-        if (!writeFile(folder + path, Block { blocks: [Block { kind: "prefab", id: VERSION }, blockOf(roots[0])] }.text())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
+        let root = blockOf(roots[0]);
+        var all = [Block { kind: "prefab", id: VERSION }, root];
+        if (isSceneFile(path)) {
+            // Son ciel n'a pas changé : il n'est pas dans ce monde.
+            let sky = openedText(readFile(folder + path) ?? "", "scene").first("sky") ?? Block { kind: "sky" };
+            all = [Block { kind: "scene", id: VERSION }, sky] + root.blocks.filter(b => isObject(b));
+        }
+        if (!writeFile(folder + path, Block { blocks: all }.text())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; }
     }
 
     // Ouvre un modèle pour le changer : ce monde ne contient plus que lui.
@@ -778,11 +1090,13 @@ class World {
         return t;
     }
     private method(Template) opened(path: string) {
-        if (opening.contains(path)) { throw EngineError { message: "le modèle « ${path} » se contient lui-même" }; }
+        if (opening.contains(path)) { throw EngineError { message: "« ${path} » se contient lui-même" }; }
         let w = workshop(opening + [path]);
-        let text = readFile(folder + path) ?? throw EngineError { message: "le modèle « ${path} » manque" };
+        let text = readFile(folder + path) ?? throw EngineError { message: "${if (isSceneFile(path)) "la scène" else "le modèle"} « ${path} » manque" };
         try {
-            let all = openedText(text, "prefab").blocks.filter(b => isObject(b));
+            var all = openedText(text, if (isSceneFile(path)) "scene" else "prefab").blocks.filter(b => isObject(b));
+            // Une scène n'a pas de premier objet : celui-ci porte tous les siens.
+            if (isSceneFile(path)) { all = [Block { kind: "entity", id: 0, name: path.substring((path.lastIndexOf("/") ?? -1) + 1, path.lastIndexOf(".")!), blocks: all }]; }
             if (all.length != 1) { throw BlocksError { message: "un modèle est un seul objet, qui porte les autres", line: 0 }; }
             w.fill(Sky { }, all);
             problems.pushAll(w.problems);
@@ -803,17 +1117,18 @@ class World {
     }
 
     // L'exemplaire que décrit une scène. Si son modèle manque, il ne se voit pas, mais ce que la scène en disait n'est pas perdu.
-    private method(Entity) copied(b: Block, id: int, isCopy: bool) {
+    private method(Entity) copied(b: Block, id: int) {
         let path = b.name ?? "";
         var e: Entity? = null;
         try {
             let t = templateOf(path);
-            let c = copyingOf(b, t.root.id, isCopy);
+            let c = copyingOf(b, t.root.id);
             c.ids[t.root.id] = id;
             e = pieceOf(t, t.root, c, path, null);
         } catch (wrong: EngineError) {
             if (!problems.contains(wrong.message)) { problems.push(wrong.message); }
-            let left = Entity(this, id, "", Vec3 { });
+            let left = Entity { id: id };
+            left.enter(this);
             left.scale = pointIn(b, "scale") ?? left.scale;
             left.lost = b;
             left.template = path;
@@ -827,11 +1142,10 @@ class World {
 
     // La copie de cet objet d'un modèle, et de ceux qu'il porte. `head` : l'exemplaire, ou null si c'est lui.
     private method(Entity) pieceOf(t: Template, o: Entity, c: Copying, template: string, head: Entity?) {
+        if (head == null) { number(o, c); }
         let own = c.changes[o.id] ?? Block { };
-        // Une copie prend d'autres numéros ; seul le premier objet a déjà reçu le sien.
-        let known = if (c.isNew && head != null) null else c.ids[o.id];
-        let e = Entity(this, known ?? freshId(), (own.fields["name"] ?? Json.Null).text() ?? o.name, pointIn(own, "position") ?? o.position);
-        if (known != null) { lastId = max(lastId, known); }
+        let e = Entity { id: c.ids[o.id]!, name: (own.fields["name"] ?? Json.Null).text() ?? o.name, position: pointIn(own, "position") ?? o.position };
+        e.enter(this);
         e.rotation = pointIn(own, "rotation") ?? o.rotation;
         e.scale = pointIn(own, "scale") ?? o.scale;
         e.follow(head ?? e, o.id, template);
@@ -840,12 +1154,19 @@ class World {
             for (let i, p in parts) {
                 let rank = rankIn(parts, i);
                 let change = own.blocks.find(x => x.kind == "change" && x.name == p.kind && (x.id ?? 0) == rank);
-                e.add(read(p.kind, if (change == null) p.data else merged(p.data, change.data())));
+                let data = readdressed(p.data, id => c.ids[id]);
+                e.add(read(p.kind, if (change == null) data else merged(data, change.data())));
             }
         }
         for (let child in o.children()) { if (!(c.gone[child.id] ?? false)) { e.hold(pieceOf(t, child, c, child.template, head ?? e), null); } }
-        addAll(e, own, c.isNew);
+        addAll(e, own);
         return e;
+    }
+
+    // Donne un numéro à chaque objet de cet exemplaire : il faut tous les connaître pour savoir ce qu'ils désignent les uns chez les autres.
+    private method number(o: Entity, c: Copying) {
+        if (let id = c.ids[o.id]) { lastId = max(lastId, id); } else { c.ids[o.id] = freshId(); }
+        for (let child in o.children()) { if (!(c.gone[child.id] ?? false)) { number(child, c); } }
     }
 
     method save(path: string) { if (!writeFile(path, toText())) { throw EngineError { message: "impossible d'écrire « ${path} »" }; } }

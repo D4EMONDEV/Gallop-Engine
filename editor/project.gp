@@ -114,19 +114,41 @@ private method(string[]) sourcesOf(folder: string) { return filesOf(folder).filt
 // Écrit ce fichier s'il a changé : sinon, il serait reconstruit pour rien.
 private method keep(path: string, text: string) { if (readFile(path) != text && !writeFile(path, text)) { throw EngineError { message: "impossible d'écrire « ${path} »" }; } }
 
+// Ce que le monde doit savoir de plus d'une classe : voir World.link.
+private method(string) tiesOf(guide: Guide, kind: string) {
+    var text = "";
+    for (let f in guide.fieldsOf(kind)) {
+        let n = f.name;
+        if (let t = guide.targetOf(f)) {
+            let isEntity = t == "Entity";
+            let types = if (isEntity) kind else "${kind}, ${t}";
+            text += if (Guide.isMany(f)) "    w.${if (isEntity) "linkEntities" else "links"}<${types}>(\"${n}\", p => p.${n});\n"
+                else "    w.${if (isEntity) "linkEntity" else "link"}<${types}>(\"${n}\", p => p.${n}, (p, x) => { p.${n} = x; });\n";
+        } else if (Guide.signalOf(f) != null) { text += "    w.signal<${kind}>(\"${n}\", p => p.${n});\n"; }
+    }
+    for (let a in guide.actsOf(kind)) {
+        text += if (a.type == "") "    w.act<${kind}>(\"${a.name}\", p => p.${a.name}());\n" else "    w.act<${kind}, ${a.type}>(\"${a.name}\", (p, x) => p.${a.name}(x));\n";
+    }
+    return text;
+}
+
 method writeGlue(folder: string) {
     let guide = Guide { };
     guide.readEngine();
     for (let f in sourcesOf(folder)) { if (!(f is "main.gp" or "components.gp")) { guide.read(f, readFile(folder + "/" + f) ?? ""); } }
     let own = guide.parts(false);
     let files: string[] = [];
-    for (let k in own) { if (!files.contains(k.file)) { files.push(k.file); } }
+    var body = "";
+    for (let k in own) {
+        body += "    w.know<${k.name}>(\"${k.name}\");\n" + tiesOf(guide, k.name);
+        // Une classe que ses champs désignent peut être abstraite : elle n'est alors pas dans la liste.
+        let named = guide.fieldsOf(k.name).map(f => guide.targetOf(f) ?? "") + guide.actsOf(k.name).map(a => a.type);
+        for (let n in [k.name] + named) { if (let t = guide.kinds[n]) { if (!t.isOurs && !files.contains(t.file)) { files.push(t.file); } } }
+    }
     files.sort();
     var text = WRITTEN + "import engine;\n";
     for (let f in files) { text += "import ${f.substring(0, f.length - 3).replace("/", ".")};\n"; }
-    text += "\n// Les composants de ce jeu.\nmethod know(w: World) {\n";
-    for (let k in own) { text += "    w.know<${k.name}>(\"${k.name}\");\n"; }
-    keep(folder + "/components.gp", text + "}\n");
+    keep(folder + "/components.gp", text + "\n// Les composants de ce jeu, ce qu'ils désignent, leurs signaux, et ce qu'un signal peut leur demander.\nmethod know(w: World) {\n" + body + "}\n");
     // L'éditeur se construisait autrefois avec le jeu : ce fichier ne sert plus.
     if ((readFile(folder + "/edit.gp") ?? "").startsWith(WRITTEN)) { deleteFile(folder + "/edit.gp"); }
 }

@@ -4,8 +4,15 @@
 //
 // Une scène ne retient d'un exemplaire que ce qu'il a de différent : changer le modèle les change tous, sauf là où l'un d'eux a été réglé à part.
 import blocks;
+import links;
 import maths.space;
 import scene;
+
+// Une scène se pose de même dans une autre : world().instantiate("scenes/tribune.scene", place). Un objet de plus y porte tous les siens ; son ciel ne compte pas.
+method(bool) isSceneFile(path: string) { return path.endsWith(".scene"); }
+
+// Ce qui est écrit d'une scène.
+struct SavedPart { kind: string; data: Json; }
 
 // Un modèle, tel que son fichier le dit, dans un monde à lui où personne ne joue.
 class Template {
@@ -43,11 +50,10 @@ struct Copying {
     ids: int[int] = [];                     // le numéro ici de chaque objet du modèle
     gone: bool[int] = [];                   // ceux que l'on a effacés de cet exemplaire
     changes: Block[int] = [];               // ce qu'il a de différent, par le numéro de l'objet dans le modèle
-    isNew: bool = false;                    // tous ses objets prennent un nouveau numéro
 }
 
-method(Copying) copyingOf(b: Block, root: int, isNew: bool) {
-    let c = Copying { isNew: isNew, ids: idsIn(b), changes: [root: b] };
+method(Copying) copyingOf(b: Block, root: int) {
+    let c = Copying { ids: idsIn(b), changes: [root: b] };
     for (let id in (b.fields["gone"] ?? Json.Null).items()) { c.gone[id.toInt() ?? continue] = true; }
     for (let p in b.every("piece")) { c.changes[p.id ?? continue] = p; }
     return c;
@@ -62,8 +68,8 @@ method(int[int]) idsIn(b: Block) {
     return all;
 }
 
-// Ce que cet objet a de différent de celui du modèle dont il est la copie ; null si c'est le même.
-method(Block?) changeOf(world: World, e: Entity, t: Template) {
+// Ce que cet objet a de différent de celui du modèle dont il est la copie ; null si c'est le même. `ids` : le numéro, dans ce monde, de chaque objet du modèle.
+method(Block?) changeOf(world: World, e: Entity, t: Template, ids: int[int]) {
     let o = t.pieces[e.origin] ?? return null;
     let all = Block { kind: "piece", id: o.id };
     if (e.head() != e) {
@@ -78,7 +84,7 @@ method(Block?) changeOf(world: World, e: Entity, t: Template) {
     if (isLike) { for (let i, p in before) { if (now[i].kind != p.kind) { isLike = false; } } }
     if (isLike) {
         for (let i, p in before) {
-            let own = differences(p.data, now[i].data);
+            let own = differences(readdressed(p.data, id => ids[id]), now[i].data);
             let rank = rankIn(before, i);
             if (own.length > 0) { all.blocks.push(Block { kind: "change", id: if (rank == 0) null else rank, name: p.kind, fields: own }); }
         }

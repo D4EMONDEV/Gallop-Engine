@@ -178,7 +178,7 @@ class Files {
         // Le nom d'un code garde sa fin, qui le distingue d'un modèle du même nom.
         tile(ui, "file ${f}", if (isTemplate(f) || isScene(f) || isImage(f) || isModel(f) || isSound(f)) baseOf(f) else nameIn(f), a, f == picked);
         face(ui, f, area(a.x + 6, a.y + 6, 96, 96));
-        ui.explain(a, "${f}\n${if (isScene(f)) "Un double clic l'ouvre" else if (isTemplate(f)) "Un double clic l'ouvre ; tire-le dans la scène pour en poser un exemplaire"
+        ui.explain(a, "${f}\n${if (isScene(f)) "Un double clic l'ouvre ; tire-la dans une autre pour l'y poser tout entière" else if (isTemplate(f)) "Un double clic l'ouvre ; tire-le dans la scène pour en poser un exemplaire"
             else if (isImage(f)) "Tire-la sur un objet pour la coller dessus" else if (isModel(f)) "Tire-le dans la scène pour l'y poser" else if (isSound(f)) "Un double clic l'écoute ; tire-le dans la scène pour l'y poser"
             else if (isCode(f)) "Un double clic l'ouvre ; tire-le sur un objet pour lui donner ses composants" else "Un double clic l'ouvre"}");
         if (ui.wasRightClicked(a)) { picked = f; ed.askFile(f, ui.x, ui.y); return; }

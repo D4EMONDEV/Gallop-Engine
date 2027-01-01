@@ -120,7 +120,7 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 64 | la complétion proposait aussi ce qu'un paquet garde pour lui | dans un jeu, `ve` donnait `SavedDoc`, `leave`, `Server`, venus de l'éditeur. D'un paquet qui dit ce qu'il montre, par `shows`, elle ne propose plus que cela — **corrigé** |
 | 65 | un nom inconnu était expliqué par un nom « private » d'un paquet | « Je ne connais pas la méthode « between » » ajoutait « ce nom est « private » dans packages/maths/noise.gp », un hasard, alors que le jeu avait la sienne dans un autre fichier — **corrigé** |
 | 66 | `gallop debug` ne se laissait joindre que par une « socket unix » | un programme en Gallop, qui sait écouter sur un port, ne pouvait pas s'en servir ; et rien sous Windows — **corrigé** : `gallop debug --editor PORT`, sous les deux systèmes |
-| 67 | le débogueur n'appelle aucune méthode | `entity().turn.y` ne se lit pas ; l'éditeur le traduit donc en `owner.turn.y`, un champ qu'il connaît. Une méthode qui ne fait que rendre un champ pourrait se lire d'elle-même |
+| 67 | le débogueur n'appelle aucune méthode | `entity().turn.y` ne se lit pas ; l'éditeur le traduit donc en `myEntity.rotation.y`, un champ qu'il connaît. Une méthode qui ne fait que rendre un champ pourrait se lire d'elle-même |
 | 68 | deux tâches ne peuvent pas travailler sur les mêmes objets | chacune reçoit une copie de ce qu'on lui donne : c'est ce qui rend une tâche sûre. Mais la physique, où des centaines de chocs se calculent chacun de leur côté, ne peut donc pas se partager entre les cœurs : recopier le monde à chaque pas coûterait plus que le calcul |
 | 69 | une struct ne se change pas sur place quand elle vient d'un `let` | `let size = skin.size; size.y = 0;` demande un `var`. C'est voulu, et le message le dit ; seulement noté parce que je m'y suis pris trois fois |
 | 71 | le paquet `native` ne donnait ni `SDL_free`, ni `SDL_filesystem.h` | un son lu par `SDL_LoadWAV` se rend par `SDL_free`, que `platform/sound.gp` a d'abord déclaré lui-même. Ce qui écrit le paquet sautait « system.h », et « filesystem.h » finit pareil : onze fonctions manquaient — **corrigé** dans `native` 1.2.1 |
@@ -130,6 +130,13 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 75 | un objet ne devient un `Json` qu'en passant par un texte : `parseJson(toJson(x))` | `fromJson<T>(json)` existe, et pas l'inverse. Enregistrer une scène le fait pour chaque composant : 0,4 s pour 100 000 objets, dont une bonne part à écrire du texte pour le relire aussitôt | aucun : cela marche, en plus lent |
 | 76 | dans un `Json`, le cas d'un enum et un texte sont la même chose | le paquet `blocks` ne peut pas savoir si `Box` est une forme ou un mot | un mot qui commence par une majuscule, sans espace ni accent, s'écrit sans guillemets ; les deux se relisent pareil |
 | 77 | renommer un nom courant est lent : 21 s pour `Entity.place`, et 19 s pour trois `Hit.place` | Gallop réanalyse en entier, l'un après l'autre, chaque programme où le mot se trouve, essais et exemples compris, même s'il y désigne autre chose | aucun : 50 noms ont pris quatre minutes et demie |
+| 79 | un champ `private` d'une classe interdit ce nom à toutes celles qui en héritent | `Component` avait un champ caché `owner` : un jeu qui écrivait `var owner: Entity?` recevait « Component, dont Bullet hérite, a déjà un champ « owner » », à propos d'un nom qu'il ne peut ni voir ni utiliser | le moteur donne à ses champs cachés des noms que personne ne prendra : `myEntity`, `amStarted` |
+| 80 | un nom montré par un paquet est pris dans le jeu aussi, même quand le jeu déclare le sien | une classe `Link` ou une struct `Call` du jeu : « est déclaré dans a.gp et dans links.gp : je ne sais pas lequel choisir », à chaque emploi, dans le fichier même qui la déclare. Le moteur ne peut donc plus ajouter un nom sans risquer de casser un jeu | ne montrer que ce dont un jeu se sert : `signals.gp` est dans `shows`, `links.gp` non |
+| 81 | une classe ne peut pas dire comment elle s'écrit en JSON | un composant qui en désigne un autre doit s'écrire `{ entity = 12 }`, et non avec tout ce que l'autre contient | vider ces champs le temps de `toJson`, puis les remettre ; et l'éditeur écrit, pour chaque classe, de quoi le faire |
+| 82 | `fromJson` refuse toute classe qui a un constructeur, même sans paramètre | un signal s'écrit donc `Signal { }`, et non `Signal()` ; et `Entity` a perdu le sien, pour qu'un champ `Entity?` soit permis | aucun besoin de mieux : `X { }` va très bien |
+| 83 | `Signal` et `Signal<T>` ne peuvent pas exister tous les deux | « Le type « Signal » existe déjà » | `Signal` et `SignalOf<T>` |
+| 84 | rien ne peut être commun à tout le programme, sauf des constantes | un signal veut savoir quel composant est en train de s'y brancher, pour l'oublier quand il s'en va ; ni `var` ni objet hors d'une méthode | c'est le monde qui le sait, et le signal connaît le monde par celui qui l'envoie. C'est plus propre : deux mondes ne se mélangent pas |
+| 85 | `a?[k]` n'existe pas, alors que `a?.b` existe | `p.ties()?["door"]` | `(p.ties() ?? [])["door"]` |
 
 ### Messages d'erreur qui pourraient aider davantage
 
@@ -145,12 +152,15 @@ Il répond maintenant : « Tu ne peux pas changer « p » : c'est une copie de l
 | 70 | `t.slice(12, 5)`, en croyant donner un début et un nombre | « « slice(12, 5) » sort du tableau, qui a 34 éléments » : aucun des deux n'en sort. Il manquait de dire que la fin, 5, vient avant le début, 12 — **corrigé** : il propose aussi `t.slice(12, 17)` |
 | 78 | `r.key(F9)`, où l'on attend un `int` et où `F9` n'existe pas | « Solution : écris « Key.F9 » » : ce n'est pas un `int`, et le suivre donne une autre erreur |
 
-Les lignes 10, 13, 14, 19, 20, 27 et 28 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
+Les lignes 10, 13, 14, 19, 20, 27, 28 et 85 touchent à l'écriture du langage : ce sont des constats, pas des demandes.
 
 ## Ce qui marche bien
 
 - **Retrouver un composant par son type** : `e.get<Health>()`, avec `p is T(t)`, marche du premier coup.
 - **Signaux** : un `Signal<T>` qui garde des fonctions tient en quatre lignes, sans fuite.
+- **Parler d'un champ sans que le langage sache le faire** : `w.link<Alarm, Door>("door", p => p.door, (p, x) => { p.door = x; })`. Gallop vérifie chaque ligne avec les vraies classes : un champ qui change de nom ou de type est une faute à la
+  construction, et non une surprise pendant le jeu. L'éditeur écrit ces lignes tout seul.
+- **`--leak-check`, encore** : deux composants qui se désignent et s'écoutent l'un l'autre ne laissent rien derrière eux quand ils s'en vont, et la preuve tient en une commande.
 - **Du calcul serré** : la physique, 3 000 lignes sans une bibliothèque, fait tomber et rouler 500 objets en 3,6 ms par image.
 - **Un vrai format de fichier** : lire du `.ogg` tient en 620 lignes, donne la même chose que libvorbis à 1/32768 près, et 345 000 fichiers abîmés au hasard n'ont jamais arrêté le programme. L'arrêt sur un `int` trop grand et sur un indice hors du
   tableau y a servi : chaque oubli de vérification s'est montré tout de suite, avec sa ligne.

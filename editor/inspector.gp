@@ -9,6 +9,7 @@ import editor.look;
 import editor.panels;
 import editor.stage;
 import editor.things;
+import links;
 import platform.input;
 import scene;
 import template;
@@ -46,7 +47,7 @@ private method(string?) nameOf(name: string, owner: string) {
         "hasShadows" => "Ombres"; "ambient" => "Clarté à l'ombre"; "fog" => "Brouillard"; "halo" => "Halo"; "exposure" => "Exposition";
         "spotAngle" => "Faisceau"; "range" => "Portée"; "shape" => "Contour"; "friction" => "Accroche"; "bounce" => "Rebond"; "mass" => "Poids";
         "drag" => "Frein de l'air"; "freezeRotation" => "Ne tourne pas"; "velocity" => "Vitesse"; "angularVelocity" => "Tourne à";
-        "volume" => "Volume"; "isLooping" => "En boucle"; "isOn" => "Allumé";
+        "entered" => "Quand on entre"; "exited" => "Quand on sort"; "volume" => "Volume"; "isLooping" => "En boucle"; "isOn" => "Allumé";
         else => null;
     };
 }
@@ -63,6 +64,12 @@ private method(string?) valueName(name: string) {
         "Polished" => "Polie"; "Metal" => "Métal"; "Glass" => "Verre"; "Light" => "Lumière"; "Same" => "Comme l'objet"; "Capsule" => "Gélule";
         else => null;
     };
+}
+// Ce que fait une méthode, pour qui branche un signal : « Alarm.ring », et « Son, jouer » pour ce que le moteur sait faire.
+method(string) actName(kind: string, act: string) {
+    let own = match (act) { "play" => "jouer"; "stop" => "arrêter"; "push" => "pousser"; else => null; };
+    let of = kindName(kind);
+    return if (own != null && of != null) "${of}, ${own}" else "${kind}.${act}";
 }
 private let WORDS = 112.0;                  // la largeur des noms
 private let SUN = ["sunHeight", "sunTurn", "hasShadows"];          // du ciel, ce qui est au soleil
@@ -89,6 +96,7 @@ class Inspector {
     private var shownAt: double? = null;    // à quelle hauteur il est,
     private var lit: string = "";           // et celui que l'on vient de montrer, qui s'éclaire un instant
     private var litAt: double = -10;
+    private var note: string = "";          // ce que le jeu dit du champ en cours, à écrire sous sa première ligne
 
     // Montre ce composant de l'objet choisi, dès la prochaine image.
     method reveal(kind: string) { wanted = kind; folded[kind] = false; }
@@ -206,14 +214,15 @@ class Inspector {
         let r = area(a.x, top - 3, a.width, 20);
         top += 22;
         if (e.lost != null) {
-            ui.label(r, "Son modèle, ${file}, manque.", SMALL, Ink.Bad.color());
+            ui.label(r, "${if (isScene(file)) "Sa scène" else "Son modèle"}, ${file}, manque.", SMALL, Ink.Bad.color());
             ui.label(row(a), "Ce qu'en dit la scène est gardé.", SMALL, Ink.Pale.color());
             return;
         }
-        let link = r.atRight(ui.textWidth("Ouvrir le modèle", SMALL) + 2);
+        let open = openName(file);
+        let link = r.atRight(ui.textWidth(open, SMALL) + 2);
         ui.label(r.beforeRight(link.width + 8), "${if (e.isPiece()) "Une partie de" else "Un exemplaire de"} « ${baseOf(file)} »", SMALL, Ink.Pale.color());
-        ui.put("Ouvrir le modèle", link);
-        ui.label(link, "Ouvrir le modèle", SMALL, (if (ui.isOver(link)) Ink.Text else Ink.Blue).color());
+        ui.put(open, link);
+        ui.label(link, open, SMALL, (if (ui.isOver(link)) Ink.Text else Ink.Blue).color());
         if (ui.isOver(link)) { ui.show(Pointer.Hand); }
         if (ui.wasClicked(link)) { ed.openDoc(file); }
     }
@@ -272,15 +281,19 @@ class Inspector {
         let own = if (like != null && like!.kind == kind) differences(like!.data, data) else [];
         for (let name, value in data.fields()) {
             if (name == "isActive" || isIdle(kind, name, data)) { continue; }
-            field(ed, a, "${rank} ${name}", ed.guide.field(kind, name) ?? FieldInfo { name: name, type: "", help: "" }, value,
-                if (own[name] == null) null else (() => change("Revenir au modèle", name, like!.data[name])), v => change("Régler", name, v));
             // Ce que dit le jeu de ses propres champs se lit dessous ; ce que dit le moteur des siens, en s'y attardant.
             let help = (ed.guide.field(kind, name)?.help ?? "").trim();
-            if (help != "" && info != null && !info!.isOurs && ed.guide.kinds[ed.guide.ownerOf(kind, name) ?? kind]?.isOurs == false) {
-                ui.label(area(a.x + WORDS + 1, top - 6, a.width - WORDS, 18), "${help[0].toUpper()}${help.substring(1)}", SMALL, Ink.Faint.color());
-                gap(14);
-            }
+            note = if (info != null && !info!.isOurs && ed.guide.kinds[ed.guide.ownerOf(kind, name) ?? kind]?.isOurs == false) help else "";
+            field(ed, a, "${rank} ${name}", ed.guide.field(kind, name) ?? FieldInfo { name: name, type: "", help: "" }, value,
+                if (own[name] == null) null else (() => change("Revenir au modèle", name, like!.data[name])), v => change("Régler", name, v));
+            explain(ui, a);
         }
+    }
+    private method explain(ui: Ui, a: Area) {
+        if (note == "") { return; }
+        ui.label(area(a.x + WORDS + 1, top - 6, a.width - WORDS, 18), "${note[0].toUpper()}${note.substring(1)}", SMALL, Ink.Faint.color());
+        gap(14);
+        note = "";
     }
 
     // Ce réglage d'une forme ne sert-il à rien en ce moment ? Il reviendra avec la matière ou l'image qui s'en sert.
@@ -301,6 +314,8 @@ class Inspector {
             ui.choice(r, cases.map(c => valueName(c) ?? spaced(c)), cases.indexOf(now) ?? -1, i => change(Json.Text(cases[i])));
             return;
         }
+        if (let kind = ed.guide.targetOf(info)) { if (Guide.isMany(info)) { targets(ed, a, id, r, kind, value, change); } else { target(ed, id, r, kind, value, change); } return; }
+        if (let type = Guide.signalOf(info)) { plugs(ed, a, id, r, type, value, change); return; }
         if (info.type == "Color") { ui.tint(r, colorOf(value), c => change(parseJson(toJson(c)))); return; }
         match (value) {
             Bool(b) => { let now = ui.check(r, b); if (now != b) { change(Json.Bool(now)); } }
@@ -330,6 +345,98 @@ class Inspector {
             }
             else => raw(ui, id, r, value, change);
         }
+    }
+
+    // L'objet que l'on désigne : un clic en choisit un autre, et on peut aussi en tirer un de la liste. `kind` : Entity, ou la classe du composant qu'il doit avoir.
+    private static method target(ed: Editor, id: string, r: Area, kind: string, value: Json, change: (Json) => void) {
+        let ui = ed.ui;
+        let isNone = value is Null;
+        let b = if (isNone) r else r.beforeRight(26);
+        designated(ed, b, kind, value);
+        if (!isNone) { ui.put("none ${id}", r.atRight(22)); }
+        if (!isNone && ui.mark(r.atRight(22), Sign.Close, 12, Ink.Pale.color())) { change(Json.Null); return; }
+        if (let e = dropped(ed, r)) {
+            if (isFit(ed, e, kind)) { change(refTo(e.id)); } else { ed.note("« ${e.name} » n'a pas de ${titleOf(kind)}", true); }
+            return;
+        }
+        if (ui.wasClicked(b)) { ed.askEntity(kind, e => change(refTo(e.id))); return; }
+        if (ui.wasRightClicked(b)) { if (let n = refIn(value)) { if (let e = ed.world.find(n)) { ui.menu(ui.x, ui.y, 200, ["Aller à « ${e.name} »"], -1, i => ed.choose(e, false)); } } }
+    }
+
+    // Plusieurs objets : un par ligne.
+    private method targets(ed: Editor, a: Area, id: string, r: Area, kind: string, value: Json, change: (Json) => void) {
+        let all = if (value is List(l)) l else [];
+        let put = (e: Entity) => {
+            if (!isFit(ed, e, kind)) { ed.note("« ${e.name} » n'a pas de ${titleOf(kind)}", true); return; }
+            if (!all.any(v => refIn(v) == e.id)) { change(Json.List(all + [refTo(e.id)])); }
+        };
+        if (let e = dropped(ed, r)) { put(e); return; }
+        if (plus(ed.ui, id, r, if (all.length == 0) "Aucun" else if (all.length == 1) "1 objet" else "${all.length} objets")) { ed.askEntity(kind, put); return; }
+        explain(ed.ui, a);
+        for (let i, v in all) {
+            let line = row(a).afterLeft(WORDS);
+            designated(ed, line.beforeRight(26), kind, v);
+            if (isCut(ed.ui, "${id} ${i}", line)) { change(Json.List(all.filter(x => x != v))); return; }
+        }
+    }
+
+    // Ce que ce signal fait faire : une méthode d'un composant par ligne.
+    private method plugs(ed: Editor, a: Area, id: string, r: Area, type: string, value: Json, change: (Json) => void) {
+        let all = value["calls"].items().map(v => v.text() ?? "");
+        let set = (calls: string[]) => change(Json.Object(["calls": Json.List(calls.map(c => Json.Text(c)))]));
+        let put = (c: string) => { if (!all.contains(c)) { set(all + [c]); } };
+        if (let e = dropped(ed, r)) { ed.askAct(type, e, put); return; }
+        if (plus(ed.ui, id, r, if (all.length == 0) "Rien de branché" else if (all.length == 1) "1 branché" else "${all.length} branchés")) { ed.askAct(type, null, put); return; }
+        explain(ed.ui, a);
+        for (let i, text in all) {
+            let line = row(a).afterLeft(WORDS);
+            let b = line.beforeRight(26);
+            let c = orderIn(text);
+            let e = if (c == null) null else ed.world.find(c.entity);
+            let isRight = c != null && e != null && e.all().any(p => ed.guide.isOf(ed.world.kindOf(p), c.kind)) && ed.guide.actsOf(c.kind).any(x => x.name == c.act && (x.type == "" || x.type == type));
+            let name = if (c == null) text else "${e?.name ?? "Objet parti"} : ${actName(c.kind, c.act)}";
+            held(ed.ui, b, if (isRight) lookOf(e!) else Look { sign: Sign.Warning, ink: Ink.Bad }, name, isRight);
+            ed.ui.put("plug ${id} ${i}", b);
+            ed.ui.explain(b, if (isRight) name else "${name}\nCette méthode, ce composant ou cet objet n'est plus là : rien ne se passera");
+            if (e != null && ed.ui.wasClicked(b)) { ed.choose(e, false); return; }
+            if (isCut(ed.ui, "${id} ${i}", line)) { set(all.filter(x => x != text)); return; }
+        }
+    }
+
+    // Une case qui montre un objet.
+    private static method held(ui: Ui, a: Area, look: Look, name: string, isRight: bool) {
+        ui.box(a, Ink.Field.color(), 6);
+        if (ui.isOver(a) && !ui.isBusy()) { ui.frame(a, Ink.Line.color(), 6); ui.show(Pointer.Hand); }
+        ui.sign(look.sign, a.x + 7, a.y + 5, 16, look.ink.color());
+        ui.label(a.afterLeft(29).beforeRight(5), name, NORMAL, (if (isRight) Ink.Text else Ink.Bad).color());
+    }
+    private static method designated(ed: Editor, a: Area, kind: string, value: Json) {
+        let wish = if (kind == "Entity") "Un objet" else titleOf(kind);
+        let n = refIn(value) ?? { held(ed.ui, a, Look { sign: Sign.Empty, ink: Ink.Faint }, "Aucun", true); ed.ui.explain(a, "${wish} : un clic le choisit, ou tire-le de la liste des objets"); return; };
+        let e = ed.world.find(n) ?? { held(ed.ui, a, Look { sign: Sign.Warning, ink: Ink.Bad }, "Objet parti", false); ed.ui.explain(a, "L'objet ${n} n'est plus dans la scène"); return; };
+        let isRight = isFit(ed, e, kind);
+        held(ed.ui, a, if (isRight) lookOf(e) else Look { sign: Sign.Warning, ink: Ink.Bad }, e.name, isRight);
+        ed.ui.explain(a, if (isRight) "${e.name}\nUn clic en choisit un autre, un clic droit y va" else "« ${e.name} » n'a plus de ${titleOf(kind)}");
+    }
+    static method(bool) isFit(ed: Editor, e: Entity, kind: string) { return kind == "Entity" || e.all().any(p => ed.guide.isOf(ed.world.kindOf(p), kind)); }
+
+    // L'objet que l'on vient de lâcher ici. Tant qu'on le tient au-dessus, la case s'éclaire.
+    private static method(Entity?) dropped(ed: Editor, r: Area) {
+        let all = Things.moving(ed);
+        if (all.length == 0) { return null; }
+        ed.ui.frame(r, Ink.Blue.color(), 6);
+        return if (r.has(ed.ui.x, ed.ui.y) && ed.ui.wasDropped()) all[0] else null;
+    }
+
+    // Combien il y en a, et de quoi en ajouter un. Vrai si l'on vient de le demander.
+    private static method(bool) plus(ui: Ui, id: string, r: Area, text: string) {
+        ui.label(r.beforeRight(30), text, NORMAL, Ink.Pale.color());
+        ui.put("plus ${id}", r.atRight(24));
+        return ui.mark(r.atRight(24), Sign.Plus, 15, Ink.Blue.color());
+    }
+    private static method(bool) isCut(ui: Ui, id: string, line: Area) {
+        ui.put("none ${id}", line.atRight(22));
+        return ui.mark(line.atRight(22), Sign.Close, 12, Ink.Pale.color());
     }
 
     // Écouter ce son, ou le faire taire.

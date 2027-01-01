@@ -119,19 +119,20 @@ class Follower {
     // Fait de même dans ce monde-ci.
     method apply(n: News) {
         if (let s = n.sky) { world.sky = s; }
-        if (n.gone.length > 0 || n.arrivals.length > 0) {
-            for (let id in n.gone) {
-                let e = known[id]?.entity ?? continue;
-                if (e.parent() != null || world.tops().contains(e)) { world.delete(e); }
-            }
-            for (let a in n.arrivals) {
-                let holder = if (let id = a.parent) world.find(id) else null;
-                if (a.parent != null && holder == null) { continue; }       // celui qui le portait vient de partir
-                let room = if (let h = holder) h.children().length else world.tops().length;
-                world.fromText(a.text, holder, min(a.rank, room), false);
-            }
-        }
+        if (n.gone.length > 0 || n.arrivals.length > 0) { world.rebuilding(() => replace(n)); }
         learn();
+    }
+    private method replace(n: News) {
+        for (let id in n.gone) {
+            let e = known[id]?.entity ?? continue;
+            if (e.parent() != null || world.tops().contains(e)) { world.delete(e); }
+        }
+        for (let a in n.arrivals) {
+            let holder = if (let id = a.parent) world.find(id) else null;
+            if (a.parent != null && holder == null) { continue; }           // celui qui le portait vient de partir
+            let room = if (let h = holder) h.children().length else world.tops().length;
+            world.fromText(a.text, holder, min(a.rank, room), false);
+        }
     }
 }
 

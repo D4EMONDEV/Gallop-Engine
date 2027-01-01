@@ -6,6 +6,7 @@ class FieldInfo {
     let type: string;
     let help: string;
     let owner: string = "";                 // la classe qui le déclare
+    let isFixed: bool = false;              // écrit avec `let` : il ne peut rien recevoir d'autre
 
     // Entre quoi il se règle, si son commentaire le dit : « de 0 à 10 ». L'éditeur montre alors un curseur.
     method(double[]?) span() {
@@ -28,6 +29,9 @@ class FieldInfo {
     }
 }
 
+// Une méthode qu'un signal peut appeler. `type` : ce qu'elle reçoit ; vide, rien.
+class ActInfo { let name: string; let type: string; let help: string; let owner: string; }
+
 class KindInfo {
     let name: string;
     let base: string;                       // la classe dont il hérite
@@ -37,6 +41,7 @@ class KindInfo {
     let isAbstract: bool;
     let isOurs: bool;                       // du moteur, et non du jeu
     let fields: FieldInfo[] = [];
+    let acts: ActInfo[] = [];
 }
 
 class Guide {
@@ -61,36 +66,38 @@ class Guide {
         var cases = "";
         for (let i, line in text.split("\n")) {
             let cut = cutComment(line);
-            let code = cut[0].trim();
             let note = cut[1];
-            if (code == "") { help = if (note == "") "" else if (help == "") note else help + " " + note; continue; }
-            let words = code.replace("{", " { ").replace(":", " : ").replace(",", " , ").split(" ").filter(w => w != "");
-            if (depth == 0) {
-                let at = words.indexOf("class");
-                if (at != null && words[0] != "private" && words.length > at + 3 && words[at + 2] == "extends") {
-                    let k = KindInfo { name: words[at + 1], base: words[at + 3], help: help, file: file, line: i + 1, isAbstract: words.contains("abstract"), isOurs: isOurs };
-                    kinds[k.name] = k;
-                    kind = k;
-                } else if (words[0] == "struct" && words.length > 1) {
-                    let k = KindInfo { name: words[1], base: "", help: help, file: file, line: i + 1, isAbstract: true, isOurs: isOurs };
-                    kinds[k.name] = k;
-                    kind = k;
-                } else if (words[0] == "enum" && words.length > 2) { list = words[1]; cases = ""; }
-            } else if (depth == 1 && kind != null && (words[0] is "var" or "let" && words.length > 3 && words[2] == ":" || kind.base == "" && words.length > 2 && words[1] == ":")) {
-                let type = code.substring(code.indexOf(":")! + 1, code.indexOf("=") ?? (code.indexOf(";") ?? code.length)).trim();
-                kind.fields.push(FieldInfo { name: if (words[1] == ":") words[0] else words[1], type: type, help: if (note != "") note else help, owner: kind.name });
-            }
-            if (let name = list) {
-                cases += " " + code;
-                if (cases.contains("}")) {
-                    let inside = cases.substring(cases.indexOf("{")! + 1, cases.indexOf("}")!);
-                    if (!inside.contains("(")) { enums[name] = inside.split(",").map(c => c.trim()).filter(c => c != ""); }
-                    list = null;
+            if (cut[0].trim() == "") { help = if (note == "") "" else if (help == "") note else help + " " + note; continue; }
+            for (let code in if (depth == 0) spreadOut(cut[0]) else [cut[0].trim()]) {
+                let all = code.replace("{", " { ").replace(":", " : ").replace(",", " , ").split(" ").filter(w => w != "");
+                let words = if (all[0] == "weak") all.slice(1, all.length) else all;
+                if (depth == 0) {
+                    let at = words.indexOf("class");
+                    if (at != null && words[0] != "private" && words.length > at + 3 && words[at + 2] == "extends") {
+                        let k = KindInfo { name: words[at + 1], base: words[at + 3], help: help, file: file, line: i + 1, isAbstract: words.contains("abstract"), isOurs: isOurs };
+                        kinds[k.name] = k;
+                        kind = k;
+                    } else if (words[0] == "struct" && words.length > 1) {
+                        let k = KindInfo { name: words[1], base: "", help: help, file: file, line: i + 1, isAbstract: true, isOurs: isOurs };
+                        kinds[k.name] = k;
+                        kind = k;
+                    } else if (words[0] == "enum" && words.length > 2) { list = words[1]; cases = ""; }
+                } else if (depth == 1 && kind != null && (words[0] is "var" or "let" && words.length > 3 && words[2] == ":" || kind.base == "" && words.length > 2 && words[1] == ":")) {
+                    let type = code.substring(code.indexOf(":")! + 1, code.indexOf("=") ?? (code.indexOf(";") ?? code.length)).trim();
+                    kind.fields.push(FieldInfo { name: if (words[1] == ":") words[0] else words[1], type: type, help: if (note != "") note else help, owner: kind.name, isFixed: words[0] == "let" });
+                } else if (depth == 1 && kind != null && kind.base != "" && words[0] == "method") { if (let a = actIn(code, if (note != "") note else help, kind.name)) { kind.acts.push(a); } }
+                if (let name = list) {
+                    cases += " " + code;
+                    if (cases.contains("}")) {
+                        let inside = cases.substring(cases.indexOf("{")! + 1, cases.indexOf("}")!);
+                        if (!inside.contains("(")) { enums[name] = inside.split(",").map(c => c.trim()).filter(c => c != ""); }
+                        list = null;
+                    }
                 }
+                for (let c in code) { if (c == '{') { depth++; } else if (c == '}') { depth--; } }
+                if (depth <= 0) { depth = 0; kind = null; }
+                help = "";
             }
-            for (let c in code) { if (c == '{') { depth++; } else if (c == '}') { depth--; } }
-            if (depth <= 0) { depth = 0; kind = null; }
-            help = "";
         }
     }
 
@@ -122,6 +129,38 @@ class Guide {
     }
     method(FieldInfo?) field(kind: string, name: string) { return fieldsOf(kind).find(f => f.name == name); }
 
+    // Ce que désigne ce champ : « Entity », ou une classe de composants ; null s'il ne désigne rien. Une liste en désigne plusieurs.
+    method(string?) targetOf(f: FieldInfo) {
+        let t = f.type;
+        let isOne = t.endsWith("?") && !f.isFixed;
+        if (!isOne && !isMany(f)) { return null; }
+        let name = t.substring(0, t.length - (if (isOne) 1 else 2));
+        return if (name == "Entity" || isPart(name)) name else null;
+    }
+    static method(bool) isMany(f: FieldInfo) { return f.type.endsWith("[]"); }
+
+    // Ce qu'apporte ce signal : vide, rien ; null si ce champ n'en est pas un.
+    static method(string?) signalOf(f: FieldInfo) {
+        if (f.type == "Signal") { return ""; }
+        return if (f.type.startsWith("SignalOf<") && f.type.endsWith(">")) f.type.substring(9, f.type.length - 1) else null;
+    }
+
+    // Ce qu'un signal peut demander à ce composant, à commencer par ce dont il hérite.
+    method(ActInfo[]) actsOf(name: string) {
+        let k = kinds[name] ?? return [];
+        return actsOf(k.base) + k.acts.filter(a => a.type is "" or "int" or "double" or "bool" or "string" or "Vec3" or "Color" or "Entity" || isPart(a.type));
+    }
+
+    // Ce composant est-il de cette classe, ou d'une qui en hérite ?
+    method(bool) isOf(kind: string, name: string) {
+        var k = kind;
+        for (let i in 1..50) {
+            if (k == name) { return true; }
+            k = kinds[k]?.base ?? return false;
+        }
+        return false;
+    }
+
     // La classe qui déclare ce champ : celle-ci, ou l'une de celles dont elle hérite.
     method(string?) ownerOf(kind: string, field: string) {
         var k = kinds[kind] ?? return null;
@@ -146,6 +185,33 @@ method(string[]) filesOf(folder: string) {
     let from = if (folder.endsWith("/")) folder else folder + "/";
     return (listAllFiles(from) ?? []).map(f => if (f.startsWith(from)) f.substring(from.length, f.length) else f)
         .filter(f => !f.startsWith("packages/") && !f.startsWith(".") && !f.contains("/.") && !f.endsWith(".dll") && !f.endsWith(".exe"));
+}
+
+// Une classe écrite sur une seule ligne, comme si elle l'était sur plusieurs.
+private method(string[]) spreadOut(line: string) {
+    if (!line.contains("class ")) { return [line.trim()]; }
+    let all = [""];
+    var depth = 0;
+    var isText = false;
+    for (let c in line) {
+        all[all.length - 1] += "${c}";
+        if (c == '"') { isText = !isText; }
+        if (isText) { continue; }
+        if (c == '{') { depth++; } else if (c == '}') { depth--; }
+        if (c == '{' && depth == 1 || c is ';' or '}' && depth <= 1) { all.push(""); }
+    }
+    return all.map(s => s.trim()).filter(s => s != "" && s != ";");
+}
+
+// Ce que dit cette ligne d'une méthode qui ne rend rien, et reçoit au plus une valeur ; null si elle en reçoit d'autres.
+private method(ActInfo?) actIn(code: string, help: string, owner: string) {
+    let open = code.indexOf("(") ?? return null;
+    let close = code.indexOf(")") ?? return null;
+    let name = code.substring(7, open).trim();
+    let inside = code.substring(open + 1, close).trim();
+    if (name == "" || name.contains("<") || inside.contains(",") || inside.contains("(")) { return null; }
+    if (inside == "") { return ActInfo { name: name, type: "", help: help, owner: owner }; }
+    return ActInfo { name: name, type: inside.substring((inside.indexOf(":") ?? return null) + 1).trim(), help: help, owner: owner };
 }
 
 // Une ligne, et le commentaire qui la finit.
@@ -196,6 +262,43 @@ test "le guide lit les composants, leurs champs et leurs commentaires" {
     check(g.enums["Shape"] == null);
     check(g.isPart("Boss") && !g.isPart("Hidden") && !g.isPart("Other"));
     check(g.parts(false).map(k => k.name) == ["Boss", "Enemy"]);
+}
+
+test "le guide sait ce qu'un composant désigne, envoie et sait faire" {
+    let g = Guide { };
+    g.readEngine();
+    g.read("jeu.gp", """
+        class Door extends Component {
+            let opened: Signal = Signal { };
+            let pushed: SignalOf<int> = SignalOf<int> { };
+            weak var owner: Entity? = null;             // à qui elle est
+            var next: Door? = null;
+            let all: Door[] = [];
+            let fixed: Door? = null;
+            var name: string? = null;
+            // Ouvre en grand.
+            method open() { opened.send(); }
+            method turn(angle: double) { }              // d'un cran
+            method follow(d: Door) { }
+            method both(a: int, b: int) { }
+            method call(f: () => void) { }
+            method other(s: Sky) { }
+            method(bool) isOpen() { return false; }
+            private method hide() { }
+            override method update(seconds: double) { }
+        }
+        class Gate extends Door { method lock() { } }
+        class Bell extends AudioSource { }
+        """);
+    let of = (name: string) => g.targetOf(g.field("Gate", name)!);
+    check(of("owner") == "Entity" && of("next") == "Door" && of("all") == "Door" && of("fixed") == null && of("name") == null && of("opened") == null);
+    check(g.field("Gate", "owner")!.help == "à qui elle est" && Guide.isMany(g.field("Gate", "all")!));
+    let signal = (kind: string, name: string) => Guide.signalOf(g.field(kind, name)!);
+    check(signal("Gate", "opened") == "" && signal("Gate", "pushed") == "int" && signal("Gate", "next") == null && signal("Trigger", "entered") == "Entity");
+    check(g.actsOf("Gate").map(a => "${a.name} ${a.type}") == ["open ", "turn double", "follow Door", "lock "]);
+    check(g.actsOf("Gate")[0].help == "Ouvre en grand." && g.actsOf("Gate")[1].help == "d'un cran");
+    check(g.isOf("Gate", "Door") && g.isOf("Door", "Door") && !g.isOf("Door", "Gate") && g.isOf("Bell", "AudioSource"));
+    check(g.actsOf("Bell").map(a => "${a.name} ${a.type}") == ["play ", "play string", "stop "]);
 }
 
 test "un commentaire dit entre quoi un nombre se règle, et ce qu'il mesure" {

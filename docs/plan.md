@@ -1,6 +1,6 @@
 # Le plan de Gallop Engine
 
-Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 22 700 aujourd'hui, essais compris.
+Le but : ce que fait [Devex Engine](https://github.com/D4EMONDEV/Devex-Engine), entièrement en Gallop. Devex compte environ 220 000 lignes de C++, 56 000 de tests et 16 000 de shaders ; Gallop Engine en a 24 400 aujourd'hui, essais compris.
 Il ne s'agit donc pas de le recopier d'un bloc, mais d'avancer par étapes, chacune finie, essayée et utilisable.
 
 Depuis le 1er janvier 2027, le but est plus précis : **un vrai moteur de jeu, capable comme Unity et Godot**, et qui éprouve Gallop. Chaque bug et chaque manque du langage trouvé ici est noté dans [journal-gallop.md](journal-gallop.md).
@@ -11,14 +11,14 @@ Les mêmes noms que dans Devex, pour s'y retrouver de l'un à l'autre.
 
 | Dossier | Ce qu'il contiendra | Dans Devex | Aujourd'hui |
 |---|---|---|---|
-| `core` | vecteurs, matrices, journal, signaux | `core`, `math` | vecteurs, angles, places, caméra |
+| `core` | vecteurs, matrices, journal | `core`, `math` | vecteurs, angles, places, caméra |
 | `platform/` | fenêtre, clavier, souris, manettes | `platform` (SDL3) | fait |
 | `animation/` | os, mouvements, mélanges | `animation` | os et mouvements |
 | `asset/` | images, modèles, sons, et ce qui en est déjà préparé | `asset` | images, modèles et sons ; rien n'est préparé d'avance |
 | `render/` | ce qu'il faut montrer : matières, lampes, ombres, ciel | `render` | fait |
 | `render/vulkan/` | comment la carte graphique le dessine | `render/vulkan` | fait |
 | `ui` | les écrans d'un jeu : textes, boutons, barres | `ui` | textes et rectangles |
-| `scene`, `template` | le monde, les objets, les composants, les scènes enregistrées, les modèles | `scene`, `serialization` | fait ; l'écriture des fichiers est dans le paquet `blocks` |
+| `scene`, `template`, `signals`, `links` | le monde, les objets, les composants, les scènes enregistrées, les modèles, ce qui relie les objets | `scene`, `serialization` | fait ; l'écriture des fichiers est dans le paquet `blocks` |
 | `physics` | chocs, corps, articulations, en 3D puis en 2D | `physics` (Jolt), `physics2d` (Box2D) | en 3D, sans les articulations |
 | `audio` | ce que l'on entend, et d'où | `audio` | fait, sans échos |
 | `particles/`, `navigation/`, `net/` | un dossier chacun | de même, `net` par ENet | |
@@ -39,11 +39,12 @@ Choisi le 1er janvier 2027, dans l'esprit de Rocket League. Sa première version
 |---|---|---|
 | 1 | **Nos propres fichiers.** Fait le 1er janvier 2027. Les scènes, les modèles et les commandes ne sont plus en JSON, mais dans un texte court fait de blocs. Le paquet `blocks` les lit et les écrit ; il sert aussi aux sauvegardes d'un jeu | un stade se relit, se corrige à la main et se compare dans git |
 | 2 | **Les noms connus.** Fait le 1er janvier 2027. `position`, `rotation`, `scale`, `Collider`, `RigidBody`, `Trigger`, `Camera`, `Light`, `Model`, `AudioSource`, `CharacterController`, `instantiate`, `raycast`, `loadScene` | qui vient de Unity ou de Godot s'y retrouve |
-| 3 | **Des signaux**, que l'on branche dans l'éditeur ; un composant qui en désigne un autre ; une scène dans une scène | le but prévient le score, qui prévient l'écran et les sons |
+| 3 | **Des signaux**, que l'on branche dans l'éditeur ; un composant qui en désigne un autre ; une scène dans une scène. Fait le 1er janvier 2027 | le but prévient le score, qui prévient l'écran et les sons |
 | 4 | **Une physique de voiture** : roues et suspensions, rebonds et adhérence, un ballon rapide qui ne traverse jamais un mur, et les articulations qui manquaient | c'est le jeu |
 | 5 | **Les écrans** : menus, boutons, compteurs, qui se posent dans l'éditeur | le chronomètre, le score, la pause |
 | 6 | **Les particules**, le mélange des mouvements, les sons qui changent de hauteur | le turbo, le moteur, l'explosion d'un but |
-| 7 | **Livrer.** Une archive prête pour Windows et pour Linux, où les scènes sont en binaire ; et le moteur lui-même devient une application, avec un installateur et un écran d'accueil | le donner à quelqu'un |
+| 7 | **Les réglages du projet**, dans une fenêtre de l'éditeur et un fichier `projet.blocks` : le nom, l'icône et la version du jeu ; la scène de départ ; la taille de la fenêtre et le plein écran ; le nombre d'images par seconde et la synchronisation verticale ; le lissage des bords (aucun, FXAA, TAA), les ombres, le halo ; le pas de la physique et la pesanteur ; le volume ; les langues | aujourd'hui, la scène de départ est écrite dans `main.gp`, et le reste n'est pas réglable |
+| 8 | **Livrer.** Une archive prête pour Windows et pour Linux, où les scènes sont en binaire ; et le moteur lui-même devient une application, avec un installateur et un écran d'accueil | le donner à quelqu'un |
 
 Viendront ensuite : jouer à deux sur un écran, contre l'ordinateur, puis en ligne ; et la 2D.
 
@@ -139,6 +140,8 @@ Tout ceci existe : `start`, `update` et `paint` ; `entity()`, `world()`, `say` ;
 | `after(2, () => ...)` | plus tard, si l'objet est encore là |
 | `input().isDown("Sauter")` | une action, et non une touche : le joueur choisit la sienne, au clavier ou à la manette |
 | `playSound("sons/ding.ogg")` | un son, placé dans l'espace |
+| `var door: Door? = null` | un autre objet, choisi dans l'éditeur ; `null` quand il s'en va |
+| `opened.send()`, `opened.connect(() => ...)` | un signal : qui l'envoie ne sait pas qui l'écoute, et il se branche aussi dans l'éditeur |
 
 **Et pour les foules**, des tableaux. Le même calcul coûte 80 fois moins dans quatre tableaux de nombres que dans des composants : 0,1 ms au lieu de 8 pour 100 000 objets. Les particules, l'herbe, une nuée d'oiseaux se feront donc ainsi,
 dans un seul composant qui les tient toutes. Le reste du jeu n'a pas à le savoir.

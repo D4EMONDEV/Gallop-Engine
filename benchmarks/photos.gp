@@ -1,6 +1,6 @@
 // Refait les images de l'éditeur que montre le README : gallop run benchmarks/photos.gp
 //
-// Un robot ouvre les exemples, et photographie ce qu'il voit : un jeu qui tourne, une faute dans un code, puis un jeu arrêté sur une ligne.
+// Un robot ouvre les exemples, et photographie ce qu'il voit : un jeu qui tourne, un signal branché, une faute dans un code, puis un jeu arrêté sur une ligne.
 import core;
 import editor.code.text;
 import tests.robot;
@@ -25,6 +25,15 @@ private method stand() {
         r.release(1);
         wait(r, () => r.ed.chosen()[0].worldPosition().y < high - 0.9, "la boîte du haut n'est pas tombée");
         save(r, "chamboule-tout");
+    });
+}
+
+// Le score désigne le joueur, et son signal fait jouer la fanfare.
+private method signals() {
+    sample("chamboule-tout", r => {
+        r.ed.choose(r.named("Score"), false);
+        r.wait(20);
+        save(r, "signaux");
     });
 }
 
@@ -59,6 +68,7 @@ private method steps() {
 
 method main() {
     stand();
+    signals();
     fault();
     steps();
 }

@@ -24,9 +24,11 @@ import editor.meter;
 import editor.panels;
 import editor.play;
 import editor.project;
+import editor.search;
 import editor.stage;
 import editor.steps;
 import editor.things;
+import links;
 import maths.space;
 import platform.controls;
 import platform.screen;
@@ -206,6 +208,7 @@ class Editor {
         doc.touch(what, key);
         attempt(action);
         if (doc.isTemplate()) { keepWhole(); }
+        keepApart();
     }
 
     // Change les objets choisis, sans le retenir : le changement a déjà commencé.
@@ -221,7 +224,7 @@ class Editor {
         try { action(); } catch (e: JsonError) { note(e.message, true); } catch (e: BlocksError) { note(e.message, true); } catch (e: EngineError) { note(e.message, true); }
     }
 
-    // Un modèle est un seul objet, qui porte les autres ; et il ne peut pas se contenir lui-même.
+    // Un modèle est un seul objet, qui porte les autres.
     private method keepWhole() {
         let tops = world.tops().copy();
         if (tops.length == 0) { doc.refuse(); note("« ${doc.title()} » est cet objet : il ne s'efface pas d'ici", true); return; }
@@ -230,9 +233,20 @@ class Editor {
             world.put(e, tops[0], null);
             e.poseAs(pose);
         }
-        if (world.all().any(e => e.template != "" && e.lost == null && world.isMadeOf(e.template, doc.path))) {
-            doc.refuse();
-            note("Un modèle ne peut pas se contenir lui-même : « ${doc.title()} » y serait dans « ${doc.title()} »", true);
+    }
+
+    // Ni un modèle ni une scène ne peuvent se contenir eux-mêmes.
+    private method keepApart() {
+        if (doc.path == "") { return; }
+        let isSafe: bool[string] = [];
+        for (let e in world.all()) {
+            if (e.template == "" || e.lost != null || (isSafe[e.template] ?? false)) { continue; }
+            if (world.isMadeOf(e.template, doc.path)) {
+                doc.refuse();
+                note("${if (isScene(doc.path)) "Une scène" else "Un modèle"} ne peut pas se contenir ${if (isScene(doc.path)) "elle" else "lui"}-même : « ${doc.title()} » y serait dans « ${doc.title()} »", true);
+                return;
+            }
+            isSafe[e.template] = true;
         }
     }
 
@@ -276,11 +290,17 @@ class Editor {
 
     // Le menu des nouveaux objets.
     method askObject(x: double, y: double, parent: Entity?) {
-        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Objet modèle...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
+        let names = ["Cube", "Boule", "Cylindre", "Cône", "Sol", "Caisse qui tombe", "Zone", "Son", "", "Objet modèle...", "Scène...", "Fichier 3D...", "", "Lampe", "Projecteur", "", "Joueur", "Caméra", "Vide"];
         ui.menu(x, y, 170, names, -1, i => {
             if (names[i] == "Objet modèle...") {
                 let all = files.filter(f => isTemplate(f));
                 if (all.length == 0) { note("Le projet n'a aucun objet modèle : un clic droit sur un objet de la scène en fait un", true); return; }
+                ui.menu(x, y, 200, all.map(f => baseOf(f)), -1, k => addCopy(all[k], parent, null));
+                return;
+            }
+            if (names[i] == "Scène...") {
+                let all = files.filter(f => isScene(f) && f != doc.path);
+                if (all.length == 0) { note("Le projet n'a pas d'autre scène que celle-ci", true); return; }
                 ui.menu(x, y, 200, all.map(f => baseOf(f)), -1, k => addCopy(all[k], parent, null));
                 return;
             }
@@ -355,11 +375,11 @@ class Editor {
         } catch (e: EngineError) { note(e.message, true); }
     }
 
-    // Un exemplaire de cet objet modèle, posé sur ce que l'on montre.
+    // Un exemplaire de cet objet modèle, posé sur ce que l'on montre ; ou toute une scène, dont le sol reste à sa hauteur.
     private method addCopy(file: string, parent: Entity?, at: Vec3?) {
         change("Ajouter « ${baseOf(file)} »", "", () => {
             let e = world.copyOf(file, at ?? (if (parent == null) stage.spot() else vec(0, 0, 0)), parent);
-            if (parent == null) { e.position.y -= bottomOf(e, stage.view.files) - e.position.y; }
+            if (parent == null && isTemplate(file)) { e.position.y -= bottomOf(e, stage.view.files) - e.position.y; }
             choose(e, false);
         });
     }
@@ -381,10 +401,11 @@ class Editor {
         if (let h = e.head()) {
             let isStill = !isRunning();
             let isOther = isStill && isDifferent(h);
-            add(Item { name: "Ouvrir le modèle", sign: Sign.Template, isActive: isStill }, () => openDoc(h.template));
-            add(Item { name: "Revenir au modèle", isActive: isOther }, () => renew(h));
-            add(Item { name: "Donner au modèle", isActive: isOther }, () => teach(h));
-            add(Item { name: "Détacher du modèle", isActive: isStill }, () => change("Détacher du modèle", "", () => world.detach(h)));
+            let isWhole = isScene(h.template);
+            add(Item { name: openName(h.template), sign: if (isWhole) Sign.Scene else Sign.Template, isActive: isStill }, () => openDoc(h.template));
+            add(Item { name: if (isWhole) "Revenir à la scène" else "Revenir au modèle", isActive: isOther }, () => renew(h));
+            add(Item { name: if (isWhole) "Donner à la scène" else "Donner au modèle", isActive: isOther }, () => teach(h));
+            add(Item { name: if (isWhole) "Détacher de la scène" else "Détacher du modèle", isActive: isStill }, () => change("Détacher", "", () => world.detach(h)));
         } else { add(Item { name: "En faire un modèle...", sign: Sign.Template, isActive: !isRunning() && e.lost == null }, () => askTemplate(e)); }
         ui.menu(x, y, 200, items, i => acts[i]());
     }
@@ -406,22 +427,24 @@ class Editor {
     }
 
     // Remet cet exemplaire comme son modèle.
-    method renew(e: Entity) { change("Revenir au modèle", "", () => { choose(world.renew(e), false); }); }
+    method renew(e: Entity) { change(if (isScene(e.template)) "Revenir à la scène" else "Revenir au modèle", "", () => { choose(world.renew(e), false); }); }
 
     // Donne à son modèle ce que cet exemplaire a de différent.
     method teach(e: Entity) {
         let file = e.template;
         if (docs.any(d => d.path == file && d.isChanged)) { note("Enregistre d'abord « ${baseOf(file)} », qui est ouvert et a changé", true); return; }
-        change("Donner au modèle", "", () => { choose(world.teach(e), false); });
+        var isDone = false;
+        change(if (isScene(file)) "Donner à la scène" else "Donner au modèle", "", () => { choose(world.teach(e), false); isDone = true; });
+        if (!isDone) { return; }
         spread(file, doc);
-        note("${file} a changé, et ses exemplaires avec lui", false);
+        note("${file} a changé${if (isScene(file)) "" else ", et ses exemplaires avec lui"}", false);
     }
 
-    // Ce modèle vient de changer sur le disque : tous ceux qui s'en servent le suivent, sauf cet onglet-là, qui le sait déjà.
+    // Ce modèle, ou cette scène, vient de changer sur le disque : tous ceux qui s'en servent le suivent, sauf cet onglet-là, qui le sait déjà.
     private method spread(file: string, source: Doc) {
         for (let d in docs) {
             if (d == source) { continue; }
-            if (d.path == file) { attempt(() => d.world.loadTemplate(file)); }
+            if (d.path == file) { attempt(() => { if (isScene(file)) { d.world.load(folder + file); } else { d.world.loadTemplate(file); } }); }
             else if (d.world.all().any(e => e.template == file)) { d.world.refresh(); }
         }
     }
@@ -458,6 +481,41 @@ class Editor {
 
     // Ajoute ce composant à tous les objets choisis.
     method addPart(kind: string) { change("Ajouter « ${titleOf(kind)} »", "", () => { for (let e in chosen()) { e.add(newPart(kind)); } }); }
+
+    // --- Relier des objets ---
+
+    // Fait choisir un objet de la scène : n'importe lequel, ou l'un de ceux qui ont ce composant.
+    method askEntity(kind: string, pick: (Entity) => void) {
+        let all = world.all().filter(e => Inspector.isFit(this, e, kind)).map(e => entityFound(e, e.name, () => pick(e)));
+        if (all.length == 0) { note("Aucun objet de la scène n'a de ${titleOf(kind)}", true); return; }
+        bar.pick(this, if (kind == "Entity") "Un objet de la scène" else "Un objet qui a ${titleOf(kind)}", all);
+    }
+
+    // Fait choisir ce qu'un signal demande : une méthode d'un composant de la scène, ou de cet objet seul. `type` : ce que le signal apporte.
+    method askAct(type: string, only: Entity?, pick: (string) => void) {
+        let all: Found[] = [];
+        for (let e in if (let o = only) [o] else world.all()) {
+            let isTold: bool[string] = [];
+            for (let p in e.all()) {
+                let kind = world.kindOf(p);
+                for (let a in guide.actsOf(kind)) {
+                    let text = Order { entity: e.id, kind: kind, act: a.name }.text();
+                    if (a.type != "" && a.type != type || (isTold[text] ?? false)) { continue; }
+                    isTold[text] = true;
+                    all.push(entityFound(e, "${e.name} : ${actName(kind, a.name)}", () => pick(text)));
+                }
+            }
+        }
+        if (all.length == 0) {
+            note("${if (let o = only) "« ${o.name} » n'a" else "Rien dans la scène n'a"} de méthode à brancher : écris-en une dans un composant, comme « method ring() { ... } »", true);
+            return;
+        }
+        bar.pick(this, "Que faire quand ce signal est envoyé ?", all);
+    }
+    private static method(Found) entityFound(e: Entity, name: string, go: () => void) {
+        let k = lookOf(e);
+        return Found { name: name, detail: if (let p = e.parent()) "dans ${p.name}" else "", sign: k.sign, ink: k.ink, go: go };
+    }
 
     // --- Demander ---
 
@@ -763,7 +821,7 @@ class Editor {
         if (d.path == "") { d.path = "scenes/depart.scene"; }
         createFolder(folder + "scenes");
         try { if (d.isTemplate()) { d.world.writeTemplate(d.path); } else { d.world.save(folder + d.path); } } catch (e: EngineError) { note(e.message, true); return; }
-        if (d.isTemplate()) { spread(d.path, d); }
+        spread(d.path, d);
         d.isChanged = false;
         filesAt = 0;
         note("${d.path} est enregistré${if (d.isTemplate()) "" else "e"}", false);
@@ -1059,11 +1117,10 @@ class Editor {
 
     // Pose ce fichier là où est la souris, ou sur cet objet : un modèle dans la scène, une image sur une forme, les composants d'un code sur un objet.
     method dropFile(f: string, on: Entity?) {
-        if (isScene(f)) { openDoc(f); return; }
         let e = on ?? stage.under(this);
-        if (isTemplate(f) || isModel(f) || isSound(f)) {
+        if (isTemplate(f) || isScene(f) || isModel(f) || isSound(f)) {
             let at = if (on == null) stage.touched(this) else null;
-            if (isTemplate(f)) { addCopy(f, on, at); } else if (isModel(f)) { addModel(f, on, at); } else { addSound(f, on, at); }
+            if (isTemplate(f) || isScene(f)) { addCopy(f, on, at); } else if (isModel(f)) { addModel(f, on, at); } else { addSound(f, on, at); }
         } else if (isImage(f)) {
             if (e == null || !e.all().any(p => shown(p) is Shape)) { note("Tire cette image sur un objet qui a une forme", true); return; }
             choose(e, false);
@@ -1084,7 +1141,7 @@ class Editor {
         let line = () => add(Item { name: "" }, () => { });
         if (isSound(f)) { add(Item { name: if (hearing.isPlaying(f)) "Arrêter" else "Écouter", sign: if (hearing.isPlaying(f)) Sign.Stop else Sign.Play }, () => hear(f)); }
         else if (!isModel(f)) { add(Item { name: "Ouvrir" }, () => openFile(f)); }
-        if (isTemplate(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addCopy(f, null, null)); }
+        if (isTemplate(f) || isScene(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus, isActive: f != doc.path }, () => addCopy(f, null, null)); }
         if (isModel(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addModel(f, null, null)); }
         if (isSound(f)) { add(Item { name: "Poser dans la scène", sign: Sign.Plus }, () => addSound(f, null, null)); }
         if (isCode(f)) { add(Item { name: "Ouvrir dans un autre éditeur" }, () => elsewhere(folder + f)); }

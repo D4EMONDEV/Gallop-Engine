@@ -560,7 +560,7 @@ class Rigid implements Forces {
             if (m.isMoving) { arrive(t); } else if (m.isFree() && !m.isAsleep) { land(t, time); }
         }
         rest(moving, time);
-        tellAll();
+        tellAll(world);
     }
 
     // Celui qui est éveillé arrive-t-il sur l'autre ? Ceux qui se touchaient déjà dorment et s'éveillent ensemble.
@@ -678,16 +678,19 @@ class Rigid implements Forces {
     }
     private method(Thing?) wholeOf(p: Piece) { let e = p.whole ?? return null; return thingOf[e]; }
 
-    private method tellAll() {
+    private method tellAll(world: World) {
         if (events.length == 0) { return; }
         let all = events.copy();
         events.clear();
         for (let e in all) {
             for (let p in e.to.all().copy()) {
                 if (!p.isPlaying()) { continue; }
+                world.acting = p;
+                if (p is Trigger(t)) { (if (e.isStart) t.entered else t.exited).send(e.other); }
                 if (e.isStart) { p.touched(e.other); } else { p.left(e.other); }
             }
         }
+        world.acting = null;
     }
 
     // --- Regarder devant soi ---
